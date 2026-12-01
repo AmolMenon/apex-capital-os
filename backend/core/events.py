@@ -27,7 +27,7 @@ class DomainEventBus:
             self.event_handlers[event_type] = []
         self.event_handlers[event_type].append(handler)
 
-    async def publish(self, event_type: str, entity_type: str, entity_id: int, actor: str, metadata: dict):
+    async def publish(self, event_type: str, entity_type: str, entity_id: int, actor: str, metadata: dict, decision_id: int = None):
         """
         Publish an event to all streaming subscribers and persist to DB.
         """
@@ -35,6 +35,7 @@ class DomainEventBus:
         db: Session = SessionLocal()
         try:
             domain_event = DomainEvent(
+                decision_id=decision_id,
                 event_type=event_type,
                 entity_type=entity_type,
                 entity_id=entity_id,
@@ -56,6 +57,7 @@ class DomainEventBus:
         # 2. Construct Payload
         payload = {
             "id": event_id,
+            "decision_id": decision_id,
             "event_type": event_type,
             "entity_type": entity_type,
             "entity_id": entity_id,
@@ -65,8 +67,11 @@ class DomainEventBus:
         }
 
         # 3. Stream to frontend subscribers
-        for queue in self.subscribers:
-            await queue.put(payload)
+        for queue in list(self.subscribers):
+            try:
+                queue.put_nowait(payload)
+            except asyncio.QueueFull:
+                pass  # slow consumer: drop rather than block publishers
 
         # 4. Trigger backend handlers (e.g., updating recommendations, generating claims)
         handlers = self.event_handlers.get(event_type, [])
