@@ -1,7 +1,10 @@
-import axios from "axios";
+import { apiRequest } from "@/lib/apiClient";
 import { InvestmentCaseResponse } from "../types/investment-case";
+import type { Claim } from "@/types";
 
-// Define the base URL
+// NOTE (Phase 0): not mounted by any page. The investment-case, assumptions,
+// claim-links and conflicts endpoints do not exist in the backend yet; these
+// components are kept for re-use in Phase 1 (TARGET_ARCHITECTURE section 14.2).
 const API_BASE = "/api/v1";
 
 export const InvestmentCaseService = {
@@ -9,8 +12,7 @@ export const InvestmentCaseService = {
    * Fetch the canonical investment case for a decision.
    */
   async getInvestmentCase(decisionId: string | number): Promise<InvestmentCaseResponse> {
-    const res = await axios.get(`${API_BASE}/decisions/${decisionId}/investment-case`);
-    return res.data;
+    return apiRequest<InvestmentCaseResponse>(`${API_BASE}/decisions/${decisionId}/investment-case`);
   },
 
   /**
@@ -18,31 +20,29 @@ export const InvestmentCaseService = {
    * This is an independent data source representing all extracted deal claims,
    * used for linked/unlinked discovery and analyst workflows.
    */
-  async getClaimInventory(decisionId: string | number): Promise<any[]> {
-    const res = await axios.get(`${API_BASE}/decisions/${decisionId}/claims`);
-    return res.data;
+  async getClaimInventory(decisionId: string | number): Promise<Claim[]> {
+    return apiRequest<Claim[]>(`${API_BASE}/decisions/${decisionId}/claims`);
   },
 
   /**
    * Create a new assumption for the deal.
    */
   async createAssumption(decisionId: string | number, statement: string, category: string = "Other"): Promise<{ id: number }> {
-    const res = await axios.post(`${API_BASE}/decisions/${decisionId}/assumptions`, {
-      statement,
-      category
+    return apiRequest<{ id: number }>(`${API_BASE}/decisions/${decisionId}/assumptions`, {
+      method: "POST",
+      body: { statement, category },
     });
-    return res.data;
   },
 
   /**
    * Update safe editable fields of an assumption.
    */
   async updateAssumption(decisionId: string | number, assumptionId: number, statement?: string, category?: string): Promise<void> {
-    const payload: any = {};
+    const payload: { statement?: string; category?: string } = {};
     if (statement) payload.statement = statement;
     if (category) payload.category = category;
-    
-    await axios.patch(`${API_BASE}/decisions/${decisionId}/assumptions/${assumptionId}`, payload);
+
+    await apiRequest<void>(`${API_BASE}/decisions/${decisionId}/assumptions/${assumptionId}`, { method: "PATCH", body: payload });
   },
 
   /**
@@ -54,9 +54,9 @@ export const InvestmentCaseService = {
     claimId: number,
     relationship: "SUPPORTS" | "CONTRADICTS" | "CONTEXT"
   ): Promise<void> {
-    await axios.post(`${API_BASE}/decisions/${decisionId}/assumptions/${assumptionId}/claim-links`, {
-      claim_id: claimId,
-      relationship
+    await apiRequest<void>(`${API_BASE}/decisions/${decisionId}/assumptions/${assumptionId}/claim-links`, {
+      method: "POST",
+      body: { claim_id: claimId, relationship },
     });
   },
 
@@ -64,26 +64,23 @@ export const InvestmentCaseService = {
    * Log an analyst-identified conflict between two claims.
    */
   async logConflict(decisionId: string | number, claimAId: number, claimBId: number): Promise<{ id: number }> {
-    const res = await axios.post(`${API_BASE}/decisions/${decisionId}/conflicts`, {
-      claim_a_id: claimAId,
-      claim_b_id: claimBId
+    return apiRequest<{ id: number }>(`${API_BASE}/decisions/${decisionId}/conflicts`, {
+      method: "POST",
+      body: { claim_a_id: claimAId, claim_b_id: claimBId },
     });
-    return res.data;
   },
 
   /**
    * Trigger diligence analysis to evaluate evidence conflicts and assumptions.
    */
-  async runDiligenceAnalysis(decisionId: string | number): Promise<any> {
-    const res = await axios.post(`${API_BASE}/decisions/${decisionId}/evaluate_adaptive`);
-    return res.data;
+  async runDiligenceAnalysis(decisionId: string | number): Promise<Record<string, unknown>> {
+    return apiRequest<Record<string, unknown>>(`${API_BASE}/decisions/${decisionId}/evaluate_adaptive`, { method: "POST" });
   },
 
   /**
    * Get the current status of diligence analysis
    */
   async getDiligenceStatus(decisionId: string | number): Promise<{status: string, run_id?: number}> {
-    const res = await axios.get(`${API_BASE}/decisions/${decisionId}/status`);
-    return res.data;
+    return apiRequest<{ status: string; run_id?: number }>(`${API_BASE}/decisions/${decisionId}/status`);
   }
 };

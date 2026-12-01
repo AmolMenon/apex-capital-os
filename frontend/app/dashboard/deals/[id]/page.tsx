@@ -1,222 +1,274 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
-import { EvidenceBlock } from "@/components/EvidenceBlock";
-import { InsightCard } from "@/components/InsightCard";
-import { AutonomousAgentStatus } from "@/components/AutonomousAgentStatus";
-import { DecisionControls } from "@/components/DecisionControls";
-import { useEventStream } from "@/hooks/useEventStream";
-import { Clock } from "lucide-react";
+import Link from "next/link";
+import { DealsService } from "@/services/deals";
+import { DecisionsService, type HumanDecisionRecord } from "@/services/decisions";
+import { ApiError, errorMessage } from "@/lib/apiClient";
+import { formatDateTime } from "@/lib/format";
+import { ErrorNotice, NotYetAvailable } from "@/components/NotYetAvailable";
+import { Button } from "@/components/ui/button";
+import type { Claim, Deal, EvidenceItem, WorkQueueItem } from "@/types";
 
-const TABS = [
-  "Timeline",
-  "Research",
-  "Founder Analysis",
-  "Market Mapping",
-  "Competition",
-  "Financial Review",
-  "Risks",
-  "Missing Diligence",
-  "Investment Memo"
-];
+/**
+ * Deal workspace (Phase 0).
+ *
+ * Previously every deal id rendered the same hard-coded "Nova AI Investment
+ * Case" with fixed market/financial text and permanent "autonomous agents are
+ * compiling data" spinners. This page now shows only data the API returns for
+ * this deal, plus clearly labelled placeholders for analysis that is not built.
+ */
+async function fetchDealData(dealId: string) {
+  const [deal, evidence, claims, wq] = await Promise.all([
+    DealsService.getDeal(dealId),
+    DealsService.getEvidence(dealId),
+    DealsService.getClaims(dealId),
+    DealsService.getWorkQueue(dealId),
+  ]);
+  let icDecision: HumanDecisionRecord | null = null;
+  try {
+    icDecision = await DecisionsService.getHumanDecision(dealId);
+  } catch (e) {
+    if (!(e instanceof ApiError && e.status === 404)) throw e;
+  }
+  return { deal, evidence, claims, workQueue: wq.work_queue, icDecision };
+}
 
 export default function DealWorkspacePage() {
-  const params = useParams();
-  const [activeTab, setActiveTab] = useState(TABS[0]);
-  const liveEvents = useEventStream();
-  
-  const dealEvents = liveEvents.filter(e => 
-    e.entity_type === "Company" && e.entity_id === parseInt(params.id as string)
-  );
+  const params = useParams<{ id: string }>();
+  const dealId = params.id;
+
+  const [deal, setDeal] = useState<Deal | null>(null);
+  const [evidence, setEvidence] = useState<EvidenceItem[]>([]);
+  const [claims, setClaims] = useState<Claim[]>([]);
+  const [workQueue, setWorkQueue] = useState<WorkQueueItem[]>([]);
+  const [icDecision, setIcDecision] = useState<HumanDecisionRecord | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
+
+  const [version, setVersion] = useState(0);
+  const reload = useCallback(async () => setVersion((v) => v + 1), []);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchDealData(dealId)
+      .then((data) => {
+        if (cancelled) return;
+        setDeal(data.deal);
+        setEvidence(data.evidence);
+        setClaims(data.claims);
+        setWorkQueue(data.workQueue);
+        setIcDecision(data.icDecision);
+        setError(null);
+      })
+      .catch((e) => {
+        if (!cancelled) setError(errorMessage(e, "Could not load this deal."));
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [dealId, version]);
+
+  const documents = evidence.filter((e) => typeof e.id === "string" && e.id.startsWith("doc_"));
+
+  const extract = async (documentId: number) => {
+    setBusy(true);
+    setNotice(null);
+    try {
+      const result = await DealsService.extractClaims(dealId, documentId);
+      setNotice(`Extracted ${result.extracted_claims} claims from ${result.chunks_processed} of ${result.total_chunks} sections.`);
+      await reload();
+    } catch (e) {
+      setNotice(`Claim extraction failed: ${errorMessage(e)}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const upload = async (file: File) => {
+    setBusy(true);
+    setNotice(null);
+    try {
+      const res = await DealsService.uploadDeck(dealId, file);
+      setNotice(`Uploaded ${res.filename}.`);
+      await reload();
+    } catch (e) {
+      setNotice(`Upload failed: ${errorMessage(e)}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (loading) return <div role="status" className="text-sm text-muted-foreground">Loading deal…</div>;
+  if (error || !deal) return <ErrorNotice message={error ?? "Deal not found."} />;
 
   return (
-    <div className="max-w-5xl space-y-8 pb-12 animate-in fade-in duration-300">
-      {/* Header */}
-      <div className="flex items-center justify-between pb-6 border-b border-border/50">
-        <div>
-          <h1 className="text-3xl font-semibold tracking-tight">Nova AI Investment Case</h1>
-          <div className="flex items-center gap-4 mt-3 text-sm text-muted-foreground">
-            <span className="flex items-center gap-1.5"><div className="w-2 h-2 rounded-full bg-success"></div> Active</span>
-            <span>Seed Round</span>
-            <span>Enterprise SaaS</span>
-            <span>Updated 2 hours ago</span>
+    <div className="max-w-5xl space-y-8 pb-12">
+      <header className="pb-6 border-b border-border/50">
+        <Link href="/dashboard/deals" className="text-xs text-muted-foreground hover:underline">← Pipeline</Link>
+        <h1 className="text-3xl font-semibold tracking-tight mt-2">{deal.title}</h1>
+        <dl className="flex flex-wrap gap-x-6 gap-y-1 mt-3 text-sm text-muted-foreground">
+          <div><dt className="inline">Company: </dt><dd className="inline text-foreground">{deal.subject?.name ?? "—"}</dd></div>
+          <div><dt className="inline">Status: </dt><dd className="inline text-foreground">{deal.status ?? "—"}</dd></div>
+          <div><dt className="inline">Created: </dt><dd className="inline">{formatDateTime(deal.created_at)}</dd></div>
+          <div><dt className="inline">Updated: </dt><dd className="inline">{formatDateTime(deal.updated_at)}</dd></div>
+        </dl>
+        {deal.description && <p className="mt-3 text-sm">{deal.description}</p>}
+      </header>
+
+      {notice && <div role="status" className="rounded-md border border-border bg-secondary/40 p-3 text-sm">{notice}</div>}
+
+      <section aria-labelledby="docs" className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 id="docs" className="text-lg font-medium">Documents ({documents.length})</h2>
+          <div>
+            <input
+              ref={fileInput}
+              type="file"
+              accept=".pdf,.txt,.md"
+              className="hidden"
+              aria-label="Upload document"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) void upload(f);
+                e.target.value = "";
+              }}
+            />
+            <Button variant="outline" size="sm" disabled={busy} onClick={() => fileInput.current?.click()}>
+              Upload document
+            </Button>
           </div>
         </div>
-        <div className="flex flex-col items-end justify-center">
-          <DecisionControls />
-        </div>
-      </div>
-
-      {/* Agents Status */}
-      <div className="flex gap-4 overflow-x-auto pb-2">
-        <AutonomousAgentStatus status="complete" message="Web research complete." />
-        <AutonomousAgentStatus status="working" message="Analyzing updated financial model." />
-      </div>
-
-      {/* Main Workspace */}
-      <div className="flex flex-col md:flex-row gap-8">
-        
-        {/* Navigation Sidebar */}
-        <aside className="w-full md:w-48 shrink-0">
-          <nav className="flex flex-row md:flex-col gap-1 overflow-x-auto pb-4 md:pb-0">
-            {TABS.map(tab => (
-              <button
-                key={tab}
-                onClick={() => setActiveTab(tab)}
-                className={`text-left px-3 py-2 rounded-md text-sm font-medium whitespace-nowrap transition-colors ${activeTab === tab ? 'bg-secondary text-foreground' : 'text-muted-foreground hover:bg-secondary/50 hover:text-foreground'}`}
-              >
-                {tab}
-              </button>
+        {documents.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No documents uploaded yet (PDF, TXT or MD).</p>
+        ) : (
+          <ul className="divide-y divide-border/50 border border-border/50 rounded-lg">
+            {documents.map((d) => (
+              <li key={d.id} className="p-3 flex items-center justify-between text-sm">
+                <div>
+                  <div className="font-medium">{d.title}</div>
+                  <div className="text-xs text-muted-foreground">{d.content} · {formatDateTime(d.created_at)}</div>
+                </div>
+                <Button size="sm" disabled={busy} onClick={() => void extract(Number(String(d.id).slice(4)))}>
+                  Extract claims
+                </Button>
+              </li>
             ))}
-          </nav>
-        </aside>
+          </ul>
+        )}
+      </section>
 
-        {/* Content Area */}
-        <div className="flex-1 min-w-0 space-y-6">
-          
-          {activeTab === "Timeline" && (
-            <div className="space-y-6">
-              <div className="flex items-center gap-2">
-                <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
-                <h2 className="text-xl font-medium">Live Activity Timeline</h2>
-              </div>
-              <div className="border-l-2 border-border/50 ml-3 space-y-8">
-                {dealEvents.length > 0 ? (
-                  dealEvents.map((event) => (
-                    <div key={event.id} className="relative pl-6 animate-in fade-in slide-in-from-left-4 duration-300">
-                      <div className="absolute w-3 h-3 bg-secondary border border-border rounded-full -left-[7px] top-1.5" />
-                      <p className="text-sm font-medium">{event.metadata?.headline || event.event_type}</p>
-                      <div className="flex items-center gap-2 mt-1">
-                        <span className="text-xs text-muted-foreground flex items-center gap-1">
-                          <Clock className="w-3 h-3" />
-                          {new Date(event.created_at).toLocaleTimeString()}
-                        </span>
-                        <span className="text-[10px] bg-secondary px-1.5 py-0.5 rounded text-muted-foreground">
-                          {event.actor}
-                        </span>
-                      </div>
-                      <p className="text-sm text-muted-foreground mt-2">{event.metadata?.summary}</p>
-                    </div>
-                  ))
-                ) : (
-                  <div className="pl-6 text-sm text-muted-foreground">
-                    Listening for background intelligence...
-                  </div>
-                )}
-                
-                {/* Historical static items (for context during transition) */}
-                <div className="relative pl-6 opacity-60">
-                  <div className="absolute w-3 h-3 bg-secondary border border-border rounded-full -left-[7px] top-1.5" />
-                  <p className="text-sm font-medium">Partner Review Requested</p>
-                  <p className="text-xs text-muted-foreground mt-1">2 hours ago</p>
-                </div>
-              </div>
-            </div>
-          )}
+      <section aria-labelledby="claims" className="space-y-3">
+        <h2 id="claims" className="text-lg font-medium">Extracted claims ({claims.length})</h2>
+        {claims.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No claims yet. Extract claims from an uploaded document.</p>
+        ) : (
+          <table className="w-full text-sm text-left border border-border/50 rounded-lg overflow-hidden">
+            <thead className="bg-secondary/30">
+              <tr>
+                <th scope="col" className="px-3 py-2 font-medium text-muted-foreground">Claim</th>
+                <th scope="col" className="px-3 py-2 font-medium text-muted-foreground">Provenance</th>
+                <th scope="col" className="px-3 py-2 font-medium text-muted-foreground">Source span check</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border/50">
+              {claims.map((c) => (
+                <tr key={c.id}>
+                  <td className="px-3 py-2">{c.statement}</td>
+                  <td className="px-3 py-2 text-muted-foreground">{c.provenance_type}</td>
+                  <td className="px-3 py-2">{c.verification_status === "Verified" ? "Span found in source" : c.verification_status ?? "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
 
-          {activeTab === "Market Mapping" && (
-            <div className="space-y-6">
-              <h2 className="text-xl font-medium">Ecosystem Map</h2>
-              <InsightCard 
-                title="Market Position"
-                content="Nova AI positions itself in the Enterprise Data layer, competing primarily on integration speed rather than advanced LLM capabilities. This avoids direct competition with OpenAI/Anthropic."
-                sourceAttribution="Automated Market Analysis"
-              />
-              <EvidenceBlock 
-                confidence="Medium"
-                lastUpdated="10 mins ago"
-                reasonConfidenceChanged="Competitor 'DataScale' announced a similar integration framework, reducing Nova AI's uniqueness."
-                sources={[{id: "1", title: "Slide 8: Market Architecture", type: "Pitch Deck"}]}
-                missingInformation={["Need verifiable proof of average integration time compared to incumbents."]}
-              />
-              <div className="h-64 border rounded-lg bg-secondary/20 flex flex-col items-center justify-center text-muted-foreground mt-6 border-dashed">
-                [ Interactive Ecosystem Map Visualization ]
-                <span className="text-xs mt-2 opacity-50">Rendering data from market research agents</span>
-              </div>
-            </div>
-          )}
+      {workQueue.length > 0 && (
+        <section aria-labelledby="queue" className="space-y-3">
+          <h2 id="queue" className="text-lg font-medium">Open work items ({workQueue.length})</h2>
+          <ul className="list-disc pl-5 text-sm space-y-1">
+            {workQueue.map((w) => (
+              <li key={w.id}>{w.title}{w.priority ? ` (${w.priority})` : ""}</li>
+            ))}
+          </ul>
+        </section>
+      )}
 
-          {activeTab === "Financial Review" && (
-            <div className="space-y-6">
-              <h2 className="text-xl font-medium">Financial Thesis</h2>
-              <InsightCard 
-                title="Unit Economics Inconsistency"
-                type="destructive"
-                content="The financial model projects a $10B TAM by capturing 5% of mid-market SMEs. However, their proposed CAC of $4,500 means they would need $2.25B in capital to acquire that market share."
-                recommendation="Challenge founder on Go-To-Market efficiency and capital requirements."
-                sourceAttribution="Automated Financial Audit"
-              />
-              <EvidenceBlock 
-                confidence="High"
-                lastUpdated="1 hour ago"
-                reasonConfidenceChanged="Both the raw financial model and the pitch deck explicitly state these numbers. The contradiction is mathematical."
-                sources={[
-                  {id: "1", title: "Financial_Model_v3.xlsx", type: "Data Room"},
-                  {id: "2", title: "Slide 12: Go-To-Market", type: "Pitch Deck"}
-                ]}
-                conflicts={["Pitch deck claims organic growth will drive 80% of acquisition, but financial model allocates 60% of budget to paid marketing."]}
-              />
-            </div>
-          )}
-          
-          {activeTab === "Research" && (
-            <div className="space-y-6">
-              <h2 className="text-xl font-medium">Live Intelligence Research</h2>
-              <p className="text-sm text-muted-foreground mb-4">
-                Agents are continuously sourcing and analyzing intelligence across the web, regulatory databases, and private networks.
-              </p>
-              {dealEvents.filter(e => ["NEWS_UPDATE", "DOCUMENT_ANALYZED", "ENGINEERING_VELOCITY_UPDATE", "TALENT_SIGNAL", "REGULATORY_FILING", "MARKET_SIGNAL"].includes(e.event_type)).length > 0 ? (
-                <div className="grid gap-4">
-                  {dealEvents.filter(e => ["NEWS_UPDATE", "DOCUMENT_ANALYZED", "ENGINEERING_VELOCITY_UPDATE", "TALENT_SIGNAL", "REGULATORY_FILING", "MARKET_SIGNAL"].includes(e.event_type)).map(event => (
-                    <div key={event.id} className="p-4 border rounded-lg bg-card shadow-sm animate-in fade-in slide-in-from-bottom-4 duration-300">
-                      <div className="flex items-start justify-between mb-2">
-                        <div className="flex flex-col">
-                          <span className="text-xs font-semibold text-primary/80 uppercase tracking-wide">{event.event_type.replace(/_/g, ' ')}</span>
-                          <h3 className="text-md font-medium mt-1">{event.metadata?.headline}</h3>
-                        </div>
-                        <span className="text-xs bg-secondary text-secondary-foreground px-2 py-1 rounded-md">
-                          Conf: {event.metadata?.confidence || 80}%
-                        </span>
-                      </div>
-                      <p className="text-sm text-muted-foreground mt-2">{event.metadata?.summary}</p>
-                      
-                      {event.metadata?.impact_assessment && (
-                        <div className={`mt-4 text-xs font-medium px-2 py-1 inline-flex rounded-md ${
-                          event.metadata.impact_assessment === 'POSITIVE_SIGNAL' ? 'bg-success/20 text-success' :
-                          event.metadata.impact_assessment === 'NEGATIVE_SIGNAL' ? 'bg-destructive/20 text-destructive' :
-                          'bg-secondary text-muted-foreground'
-                        }`}>
-                          Impact: {event.metadata.impact_assessment.replace(/_/g, ' ')}
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="h-64 flex flex-col items-center justify-center p-6 border rounded-lg bg-card text-muted-foreground border-dashed">
-                  <div className="w-8 h-8 rounded-full border-2 border-primary/20 border-t-primary animate-spin mb-4" />
-                  <p className="text-sm">Autonomous agents are actively compiling data for this section.</p>
-                  <p className="text-xs opacity-60 mt-1">Check back later or request specific research.</p>
-                </div>
-              )}
-            </div>
-          )}
+      <IcDecisionPanel dealId={dealId} current={icDecision} onSaved={reload} />
 
-          {/* Fallback for other tabs */}
-          {["Founder Analysis", "Competition", "Risks", "Missing Diligence", "Investment Memo"].includes(activeTab) && (
-            <div className="space-y-6">
-              <h2 className="text-xl font-medium">{activeTab}</h2>
-              <div className="h-64 flex flex-col items-center justify-center p-6 border rounded-lg bg-card text-muted-foreground border-dashed">
-                <div className="w-8 h-8 rounded-full border-2 border-primary/20 border-t-primary animate-spin mb-4" />
-                <p className="text-sm">Autonomous agents are actively compiling data for this section.</p>
-                <p className="text-xs opacity-60 mt-1">Check back later or request specific research.</p>
-              </div>
-            </div>
-          )}
-
-        </div>
-      </div>
+      <section aria-labelledby="analysis" className="space-y-3">
+        <h2 id="analysis" className="text-lg font-medium">Diligence analysis</h2>
+        <NotYetAvailable title="Specialist diligence agents are not available yet">
+          <p>
+            Founder, market, competition, financial, legal, valuation, fund-fit and red-team analysis are planned
+            (see docs/IMPLEMENTATION_ROADMAP.md, phases P4–P7). No analysis is shown until it is produced from
+            this deal&apos;s evidence.
+          </p>
+        </NotYetAvailable>
+      </section>
     </div>
+  );
+}
+
+function IcDecisionPanel({ dealId, current, onSaved }: { dealId: string; current: HumanDecisionRecord | null; onSaved: () => Promise<void> }) {
+  const [verdict, setVerdict] = useState("INVEST");
+  const [rationale, setRationale] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!rationale.trim()) {
+      setMessage("A rationale is required.");
+      return;
+    }
+    setSaving(true);
+    setMessage(null);
+    try {
+      await DecisionsService.recordHumanDecision(dealId, { human_final_decision: verdict, human_rationale: rationale.trim() });
+      setRationale("");
+      setMessage("Decision recorded.");
+      await onSaved();
+    } catch (err) {
+      setMessage(`Could not record decision: ${errorMessage(err)}`);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <section aria-labelledby="ic" className="space-y-3">
+      <h2 id="ic" className="text-lg font-medium">Investment committee decision</h2>
+      {current ? (
+        <p className="text-sm">
+          Current: <strong>{current.human_final_decision}</strong> — {current.human_rationale}{" "}
+          <span className="text-muted-foreground">({formatDateTime(current.created_at)})</span>
+        </p>
+      ) : (
+        <p className="text-sm text-muted-foreground">No decision recorded.</p>
+      )}
+      <form onSubmit={save} className="flex flex-col gap-2 max-w-xl">
+        <label htmlFor="ic-verdict" className="text-sm font-medium">Decision</label>
+        <select id="ic-verdict" value={verdict} onChange={(e) => setVerdict(e.target.value)} className="rounded-md border border-border bg-background px-3 py-2 text-sm">
+          <option value="INVEST">Invest</option>
+          <option value="PASS">Pass</option>
+          <option value="HOLD">Hold</option>
+        </select>
+        <label htmlFor="ic-rationale" className="text-sm font-medium">Rationale</label>
+        <textarea id="ic-rationale" value={rationale} onChange={(e) => setRationale(e.target.value)} rows={3} className="rounded-md border border-border bg-background px-3 py-2 text-sm" />
+        <div className="flex items-center gap-3">
+          <Button type="submit" size="sm" disabled={saving}>{current ? "Revise decision" : "Record decision"}</Button>
+          {message && <span role="status" className="text-sm text-muted-foreground">{message}</span>}
+        </div>
+      </form>
+    </section>
   );
 }
