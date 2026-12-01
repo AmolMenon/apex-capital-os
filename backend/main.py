@@ -1,5 +1,6 @@
 from fastapi import FastAPI, Depends, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 import logging
 from db.database import engine, Base
 
@@ -45,6 +46,27 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# LLM errors: never leak provider details (URLs, keys, raw payloads) to clients.
+from services.llm_provider import LLMNotConfiguredError, LLMProviderException
+
+
+@app.exception_handler(LLMNotConfiguredError)
+async def llm_not_configured_handler(request: Request, exc: LLMNotConfiguredError):
+    return JSONResponse(status_code=503, content={"detail": {
+        "code": "LLM_NOT_CONFIGURED",
+        "message": "No language model is configured for this environment, so AI analysis is unavailable.",
+    }})
+
+
+@app.exception_handler(LLMProviderException)
+async def llm_provider_error_handler(request: Request, exc: LLMProviderException):
+    logger.error("LLM provider failure on %s: %s", request.url.path, exc)
+    return JSONResponse(status_code=502, content={"detail": {
+        "code": "LLM_PROVIDER_ERROR",
+        "message": "The language model provider request failed. No analysis was produced.",
+    }})
+
 
 # Custom Logging Middleware
 app.add_middleware(LoggingMiddleware)

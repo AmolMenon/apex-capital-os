@@ -4,14 +4,18 @@ import logging
 import time
 from typing import Dict, Any, List, Optional
 import requests
-import google.generativeai as genai
 
 from core.config import settings
 
 logger = logging.getLogger(__name__)
 
 class LLMProviderException(Exception):
-    pass
+    """The LLM provider call failed. Messages may contain provider details and
+    must never be returned verbatim to API clients (see main.py handlers)."""
+
+
+class LLMNotConfiguredError(LLMProviderException):
+    """No usable LLM is configured for this environment. Mapped to HTTP 503."""
 
 class BaseLLMProvider:
     def generate_structured(self, system_prompt: str, user_prompt: str, schema: dict, model_name: str = None) -> tuple[dict, dict]:
@@ -40,7 +44,7 @@ class LLMProvider(BaseLLMProvider):
         model_name = model_name or settings.APEX_REASONING_MODEL
         
         if is_live and not api_key:
-            raise LLMProviderException(
+            raise LLMNotConfiguredError(
                 "LIVE MODEL VERIFICATION: BLOCKED BY MISSING CREDENTIAL\n"
                 "SYSTEM IS IN LIVE MODE BUT NO API KEY CONFIGURED. "
                 "Apex refuses to fall back to mocked reasoning. "
@@ -51,8 +55,10 @@ class LLMProvider(BaseLLMProvider):
             raise LLMProviderException("LLMProvider used in non-live mode! Use DeterministicTestProvider instead.")
         # (Test implementation moved to DeterministicTestProvider)
 
-        # Live Mode Implementation
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={api_key}"
+        # Live Mode Implementation. The API key travels in a header, never in the
+        # URL, so it cannot leak through exception messages or logs (SYSTEM_AUDIT S3).
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent"
+        headers = {"x-goog-api-key": api_key, "Content-Type": "application/json"}
         
         # We instruct Gemini to return JSON and provide the schema in the prompt
         full_system = f"{system_prompt}\n\nCRITICAL INSTRUCTION: You MUST output ONLY valid JSON matching this schema:\n{json.dumps(schema)}"
@@ -74,7 +80,7 @@ class LLMProvider(BaseLLMProvider):
         for attempt in range(max_total_attempts):
             try:
                 t0 = time.time()
-                response = requests.post(url, json=payload, timeout=30)
+                response = requests.post(url, json=payload, headers=headers, timeout=30)
                 
                 if response.status_code != 200:
                     error_msg = f"LLM API Error: {response.status_code} - {response.text}"
@@ -156,7 +162,17 @@ class DeterministicTestProvider(BaseLLMProvider):
     """
     Test Provider that returns deterministic outputs without hitting the LLM API.
     Zero-live-call guarantee.
+
+    Its outputs are canned fixtures (e.g. a fixed memo about an unrelated
+    company). It must never serve real users, so it can only be constructed
+    when APP_ENV == "test" (SYSTEM_AUDIT 4.3).
     """
+
+    def __init__(self):
+        if settings.APP_ENV != "test":
+            raise RuntimeError(
+                "DeterministicTestProvider returns canned fixtures and is only allowed when APP_ENV=test."
+            )
     def generate_structured(self, system_prompt: str, user_prompt: str, schema: Dict[str, Any], max_retries: int = 2, model_name: str = None) -> tuple[Dict[str, Any], Dict[str, Any]]:
         # Explicit Test Mode Path
         if "items" in schema.get("properties", {}):
@@ -304,3 +320,23 @@ class DeterministicTestProvider(BaseLLMProvider):
                 ]
             }, {"input": 400, "output": 800, "latency_ms": 1200}
         return {}, {"input": 0, "output": 0, "latency_ms": 0}
+
+
+def get_llm_provider() -> BaseLLMProvider:
+    """
+    Single entry point for obtaining the configured LLM (also a FastAPI dependency).
+
+    - APEX_LLM_MODE=live -> the real provider; requires an API key.
+    - APEX_LLM_MODE=test -> deterministic fixtures, only when APP_ENV=test.
+    Anything else raises LLMNotConfiguredError (HTTP 503). There is no silent
+    fallback to canned output.
+    """
+    if settings.APEX_LLM_MODE == "live":
+        if not (os.environ.get("GEMINI_API_KEY") or settings.GEMINI_API_KEY):
+            raise LLMNotConfiguredError("APEX_LLM_MODE=live but no GEMINI_API_KEY is configured.")
+        return LLMProvider()
+    if settings.APEX_LLM_MODE == "test" and settings.APP_ENV == "test":
+        return DeterministicTestProvider()
+    raise LLMNotConfiguredError(
+        "No language model is configured. Set APEX_LLM_MODE=live and provide an API key."
+    )

@@ -114,7 +114,7 @@ class EvaluationHarness:
                 for doc_id in doc_ids:
                     doc_record = self.db.query(Document).filter(Document.id == doc_id).first()
                     for chunk in doc_record.chunks:
-                        extracted = ExtractionService.extract_claims_from_chunk(self.db, decision.id, chunk.id, chunk.content)
+                        extracted = ExtractionService.extract_claims_from_chunk(self.db, decision.id, chunk)
                         claims.extend(extracted)
                     
                 # Grade Claims

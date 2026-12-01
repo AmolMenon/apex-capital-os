@@ -5,6 +5,10 @@ from db.database import SessionLocal
 import database.crud as crud
 from services.similarity_service import SimilarityService
 from services.llm_provider import LLMProvider, BaseLLMProvider, LLMProviderException
+
+
+class ReasoningNotConfiguredError(ValueError):
+    """The domain pack / reasoning agents required for evaluation are not configured (HTTP 409)."""
 from db.models import Pattern, Claim, ReasoningRun, Assumption
 import datetime
 from core.config import settings
@@ -30,11 +34,11 @@ class UniversalReasoningEngine:
             
         domain_pack = crud.get_domain_pack(self.db, decision.domain_pack_id)
         if not domain_pack:
-            raise ValueError(f"Domain pack {decision.domain_pack_id} not found.")
+            raise ReasoningNotConfiguredError(f"Domain pack {decision.domain_pack_id} not found.")
             
         agents = crud.get_reasoning_agents(self.db, domain_pack.id)
         if not agents:
-            raise ValueError(f"No agents configured for domain pack {domain_pack.id}.")
+            raise ReasoningNotConfiguredError(f"No agents configured for domain pack {domain_pack.id}.")
             
         subject = decision.subject
         
@@ -184,7 +188,8 @@ class UniversalReasoningEngine:
             run.errors_json = json.dumps({"error": str(e)})
             run.end_time = datetime.datetime.utcnow()
             self.db.commit()
-            raise ValueError(f"Reasoning engine failed: {str(e)}")
+            # Re-raise unchanged: mapped to a sanitised HTTP 502 in main.py.
+            raise
             
     def _run_agent_perspective(self, agent, decision, subject, claims, assumptions, memory_context):
         claims_text = "\\n".join([f"- [ID: {c.id}] {c.statement} (Provenance: {c.provenance_type})" for c in claims])

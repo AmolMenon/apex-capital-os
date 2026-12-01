@@ -5,7 +5,8 @@ from db.database import get_db
 from auth.dependencies import get_current_active_user, require_decision_access
 import database.crud as crud
 from db.models import Decision
-from reasoning_engine.engine import UniversalReasoningEngine
+from reasoning_engine.engine import ReasoningNotConfiguredError, UniversalReasoningEngine
+from services.llm_provider import BaseLLMProvider, get_llm_provider
 
 router = APIRouter()
 
@@ -13,13 +14,14 @@ router = APIRouter()
 def evaluate_decision(
     decision_id: int,
     db: Session = Depends(get_db),
-    decision: Decision = Depends(require_decision_access)
+    decision: Decision = Depends(require_decision_access),
+    llm: BaseLLMProvider = Depends(get_llm_provider),
 ):
-        
-    engine = UniversalReasoningEngine(db=db)
+    engine = UniversalReasoningEngine(db=db, llm_provider=llm)
     try:
-        result = engine.evaluate_decision(decision_id)
-        return result
+        return engine.evaluate_decision(decision_id)
+    except ReasoningNotConfiguredError as e:
+        raise HTTPException(status_code=409, detail=str(e))
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
 
@@ -27,15 +29,17 @@ def evaluate_decision(
 def evaluate_decision_adaptive(
     decision_id: int,
     db: Session = Depends(get_db),
-    decision: Decision = Depends(require_decision_access)
+    decision: Decision = Depends(require_decision_access),
+    llm: BaseLLMProvider = Depends(get_llm_provider),
 ):
+    import json
     from reasoning_engine.adaptive_controller import AdaptiveReasoningController
-        
-    controller = AdaptiveReasoningController(db=db)
+
+    controller = AdaptiveReasoningController(db=db, llm_provider=llm)
     try:
-        result_json = controller.evaluate_decision_adaptive(decision_id)
-        import json
-        return json.loads(result_json)
+        return json.loads(controller.evaluate_decision_adaptive(decision_id))
+    except ReasoningNotConfiguredError as e:
+        raise HTTPException(status_code=409, detail=str(e))
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
 

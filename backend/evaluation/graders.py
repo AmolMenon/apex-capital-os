@@ -15,7 +15,7 @@ class SemanticGrader:
         Uses the dedicated grading LLM model to evaluate semantic metrics.
         """
         # In a real environment, LLMProvider would read settings.APEX_GRADER_MODEL
-        result, _ = LLMProvider.generate_structured(system_prompt, user_prompt, schema, model_name=settings.APEX_GRADER_MODEL)
+        result, _ = LLMProvider().generate_structured(system_prompt, user_prompt, schema, model_name=settings.APEX_GRADER_MODEL)
         return result
 
     @staticmethod
