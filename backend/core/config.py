@@ -3,10 +3,13 @@ from pydantic import model_validator
 from typing import Optional
 
 class Settings(BaseSettings):
-    APP_ENV: str = "development"
-    APP_MODE: str = "mock"
-    APEX_LLM_MODE: str = "test"  # live or test
-    ENABLE_REAL_LLM: bool = False
+    APP_ENV: str = "development"  # development | test | staging | production
+    # "live": call the configured LLM provider (requires an API key).
+    # "test": deterministic test provider; only honoured when APP_ENV == "test".
+    APEX_LLM_MODE: str = "test"
+
+    # Mock intelligence connectors (fabricated news/LinkedIn/etc.). Development only, off by default.
+    ENABLE_DEMO_CONNECTORS: bool = False
     
     # Decoupled Provider Configuration
     APEX_EXTRACTION_PROVIDER: str = "gemini"
@@ -42,6 +45,8 @@ class Settings(BaseSettings):
     ENABLE_AUTH: bool = False
     ENABLE_WORKSPACES: bool = False
 
+    MAX_UPLOAD_BYTES: int = 25 * 1024 * 1024
+
     FILE_STORAGE_PROVIDER: str = "local"
     LOCAL_UPLOAD_DIR: str = "./data/uploads"
     S3_BUCKET: Optional[str] = None
@@ -55,9 +60,6 @@ class Settings(BaseSettings):
     OPENAI_MODEL: str = "gpt-4o-mini"
     ANTHROPIC_API_KEY: Optional[str] = None
     ANTHROPIC_MODEL: str = "claude-3-5-sonnet-latest"
-
-    RATE_LIMIT_ENABLED: bool = True
-    RATE_LIMIT_PER_MINUTE: int = 600
 
     LOG_LEVEL: str = "INFO"
 
@@ -78,8 +80,12 @@ class Settings(BaseSettings):
                 raise ValueError("ENABLE_WORKSPACES must be True in staging/production")
             if self.CORS_ORIGINS == "*":
                 raise ValueError("CORS_ORIGINS cannot be '*' in staging/production")
-            if self.JWT_SECRET_KEY == "change_me":
-                raise ValueError("JWT_SECRET_KEY must be changed in staging/production")
+            if self.JWT_SECRET_KEY in ("change_me", "dev_secret_key_change_in_prod") or len(self.JWT_SECRET_KEY) < 32:
+                raise ValueError("JWT_SECRET_KEY must be a unique secret of at least 32 characters in staging/production")
+            if self.APEX_LLM_MODE != "live":
+                raise ValueError("APEX_LLM_MODE must be 'live' in staging/production (test providers are forbidden)")
+        if self.ENABLE_DEMO_CONNECTORS and self.APP_ENV != "development":
+            raise ValueError("ENABLE_DEMO_CONNECTORS is only permitted when APP_ENV=development")
         return self
 
 settings = Settings()

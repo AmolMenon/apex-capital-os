@@ -11,7 +11,6 @@ from routes.reasoning import router as reasoning_router
 from routes.execution import router as execution_router
 from routes.investor_review import router as investor_review_router
 from routes.events import router as events_router
-from core.connectors.mock_news import MockNewsConnector
 import asyncio
 
 from routes.users import router as users_router
@@ -83,47 +82,37 @@ def readiness_check(db: Session = Depends(get_db)):
 def root_health_check():
     return {"status": "ok", "service": "Apex Capital OS API"}
 
-from core.connectors.mock_news import MockNewsConnector
-from core.connectors.mock_github import MockGitHubConnector
-from core.connectors.mock_linkedin import MockLinkedInConnector
-from core.connectors.mock_regulatory import MockRegulatoryConnector
-from core.connectors.mock_rss import MockRSSConnector
-
-async def background_connector_loop():
-    """
-    Simulates a daemon that periodically triggers connectors.
-    In production, this might be handled by Celery/Temporal/etc.
-    """
-    connectors = [
-        MockNewsConnector(),
-        MockGitHubConnector(),
-        MockLinkedInConnector(),
-        MockRegulatoryConnector(),
-        MockRSSConnector()
-    ]
-    
-    while True:
-        try:
-            # Staggered fetch to simulate real-time irregular events
-            for connector in connectors:
-                await connector.publish(event_bus)
-                await asyncio.sleep(2)
-                
-            # Wait before next polling cycle
-            await asyncio.sleep(10)
-        except asyncio.CancelledError:
-            logger.info("Connector loop cancelled.")
-            break
-        except Exception as e:
-            logger.error(f"Connector loop error: {e}")
-
-from core.intelligence_engine import setup_intelligence_engine
-
 @app.on_event("startup")
 async def startup_event():
-    setup_intelligence_engine()
-    if settings.APP_ENV in ["development", "test"]:
-        asyncio.create_task(background_connector_loop())
+    # Demo connectors publish fabricated intelligence (mock news, LinkedIn, etc.).
+    # They and the intelligence handlers that write their output into deals are
+    # opt-in and development-only (enforced in core.config).
+    if settings.ENABLE_DEMO_CONNECTORS:
+        from core.connectors.mock_github import MockGitHubConnector
+        from core.connectors.mock_linkedin import MockLinkedInConnector
+        from core.connectors.mock_news import MockNewsConnector
+        from core.connectors.mock_regulatory import MockRegulatoryConnector
+        from core.connectors.mock_rss import MockRSSConnector
+        from core.connectors.runner import connector_loop
+        from core.intelligence_engine import setup_intelligence_engine
+
+        logger.warning("ENABLE_DEMO_CONNECTORS is on: mock intelligence will be generated (development only).")
+        setup_intelligence_engine()
+        app.state.connector_task = asyncio.create_task(connector_loop([
+            MockNewsConnector(),
+            MockGitHubConnector(),
+            MockLinkedInConnector(),
+            MockRegulatoryConnector(),
+            MockRSSConnector(),
+        ]))
+
+
+@app.on_event("shutdown")
+async def shutdown_event():
+    task = getattr(app.state, "connector_task", None)
+    if task:
+        task.cancel()
+
 
 if __name__ == "__main__":
     import uvicorn
