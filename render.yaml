@@ -9,10 +9,12 @@ services:
     healthCheckPath: /api/v1/health/liveness
     envVars:
       - key: PYTHON_VERSION
-        value: 3.9.6
+        value: 3.13.18
       - key: APP_ENV
         value: staging
-      - key: APP_MODE
+      # Required outside development. Without an API key, AI endpoints return
+      # 503 LLM_NOT_CONFIGURED instead of canned output.
+      - key: APEX_LLM_MODE
         value: live
       - key: DATABASE_URL
         fromDatabase:
@@ -25,7 +27,7 @@ services:
       - key: CORS_ORIGINS
         sync: false # Must be set to the frontend URL manually
       - key: JWT_SECRET_KEY
-        sync: false
+        sync: false # must be a unique secret of at least 32 characters
       - key: GEMINI_API_KEY
         sync: false
       - key: OPENAI_API_KEY
