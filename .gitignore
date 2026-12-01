@@ -21,3 +21,7 @@ testenv/
 venv/
 backend/venv/
 .venv/
+
+# Test artefacts
+test-results/
+playwright-report/
