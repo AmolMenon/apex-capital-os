@@ -1,4 +1,4 @@
-import { Loader2, BrainCircuit } from "lucide-react"
+import { BrainCircuit } from "lucide-react"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Card, CardContent } from "@/components/ui/card"
 

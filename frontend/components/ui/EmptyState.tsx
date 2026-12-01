@@ -3,7 +3,7 @@
 import React from 'react';
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Bot, Plus, ArrowRight } from "lucide-react";
+import { Bot, ArrowRight } from "lucide-react";
 
 interface EmptyStateProps {
   title: string;

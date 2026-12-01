@@ -3,6 +3,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogD
 import { Button } from "@/components/ui/button";
 import { InvestmentCaseService } from "@/services/investment-case";
 import { useInvestmentCase } from "@/context/InvestmentCaseContext";
+import { errorMessage } from "@/lib/apiClient";
+import type { Claim } from "@/types";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Loader2 } from "lucide-react";
 
@@ -14,8 +16,8 @@ interface ConflictLogModalProps {
 
 export function ConflictLogModal({ isOpen, onClose, decisionId }: ConflictLogModalProps) {
   const { refreshInvestmentCase } = useInvestmentCase();
-  const [allClaims, setAllClaims] = useState<any[]>([]);
-  const [isLoadingClaims, setIsLoadingClaims] = useState(false);
+  const [allClaims, setAllClaims] = useState<Claim[]>([]);
+  const [isLoadingClaims, setIsLoadingClaims] = useState(true);
   
   const [claimAId, setClaimAId] = useState<string>("");
   const [claimBId, setClaimBId] = useState<string>("");
@@ -24,18 +26,31 @@ export function ConflictLogModal({ isOpen, onClose, decisionId }: ConflictLogMod
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (isOpen) {
-      setIsLoadingClaims(true);
-      InvestmentCaseService.getClaimInventory(decisionId)
-        .then(setAllClaims)
-        .catch(() => setError("Failed to load claims inventory"))
-        .finally(() => setIsLoadingClaims(false));
-    } else {
-      setClaimAId("");
-      setClaimBId("");
-      setError(null);
-    }
+    if (!isOpen) return;
+    let cancelled = false;
+    InvestmentCaseService.getClaimInventory(decisionId)
+      .then((claims) => {
+        if (!cancelled) setAllClaims(claims);
+      })
+      .catch(() => {
+        if (!cancelled) setError("Failed to load claims inventory");
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoadingClaims(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [isOpen, decisionId]);
+
+  // Reset form state when the dialog is closed (previously done synchronously inside an effect).
+  const close = () => {
+    setClaimAId("");
+    setClaimBId("");
+    setError(null);
+    setIsLoadingClaims(true);
+    onClose();
+  };
 
   const handleSubmit = async () => {
     if (!claimAId || !claimBId) {
@@ -56,9 +71,9 @@ export function ConflictLogModal({ isOpen, onClose, decisionId }: ConflictLogMod
         parseInt(claimBId, 10)
       );
       await refreshInvestmentCase();
-      onClose();
-    } catch (err: any) {
-      setError(err.response?.data?.detail || err.message || "Failed to log conflict");
+      close();
+    } catch (err) {
+      setError(errorMessage(err, "Failed to log conflict"));
     } finally {
       setIsSubmitting(false);
     }
@@ -68,7 +83,7 @@ export function ConflictLogModal({ isOpen, onClose, decisionId }: ConflictLogMod
   const claimBObj = allClaims.find((c) => String(c.id) === claimBId);
 
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+    <Dialog open={isOpen} onOpenChange={(open) => !open && close()}>
       <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>Log Evidence Conflict</DialogTitle>
@@ -126,7 +141,7 @@ export function ConflictLogModal({ isOpen, onClose, decisionId }: ConflictLogMod
         </div>
 
         <DialogFooter>
-          <Button variant="outline" onClick={onClose} disabled={isSubmitting}>
+          <Button variant="outline" onClick={close} disabled={isSubmitting}>
             Cancel
           </Button>
           <Button onClick={handleSubmit} disabled={isSubmitting} className="bg-orange-600 hover:bg-orange-700 text-white">

@@ -1,5 +1,5 @@
 import React from "react";
-import { Assumption, Conflict, DiligenceTask, Finding, ClaimLink } from "@/types/investment-case";
+import { Assumption, Conflict, DiligenceTask, Finding } from "@/types/investment-case";
 import { InvestmentStatus } from "./InvestmentStatus";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { FileText, AlertTriangle, HelpCircle, CornerDownRight } from "lucide-react";
@@ -18,7 +18,6 @@ export function AssumptionDrawer({ isOpen, onClose, assumption, allConflicts, al
 
   const supports = assumption.claims.filter((c) => c.relationship === "SUPPORTS");
   const contradicts = assumption.claims.filter((c) => c.relationship === "CONTRADICTS");
-  const contexts = assumption.claims.filter((c) => c.relationship === "CONTEXT");
 
   const claimIds = assumption.claims.map((c) => c.claim_id);
   

@@ -1,7 +1,7 @@
 "use client"
 
 import React, { useState, useEffect } from "react"
-import { CheckCircle, XCircle, AlertTriangle, ShieldCheck, FileSignature, Save, Loader2, ArrowRight } from "lucide-react"
+import { CheckCircle, XCircle, AlertTriangle, ShieldCheck, FileSignature, Save, Loader2 } from "lucide-react"
 import { DecisionsService, HumanDecisionInput } from "@/services/decisions"
 import { Button } from "@/components/ui/button"
 import { useInvestmentCase } from "@/context/InvestmentCaseContext"
@@ -28,7 +28,7 @@ export function DecisionWorkspace({ decisionId }: { decisionId: string }) {
           setSaved(true)
         }
       })
-      .catch(err => {
+      .catch(() => {
         // 404 is fine (no decision recorded yet)
       })
   }, [decisionId])
@@ -131,9 +131,9 @@ export function DecisionWorkspace({ decisionId }: { decisionId: string }) {
               <div className="bg-rose-100/50 p-4 rounded-lg border border-rose-200">
                 <p className="text-sm font-bold text-rose-800 mb-2">Active Conflicts:</p>
                 <ul className="space-y-2">
-                  {investmentCase.decision_integrity.blocking_conditions.map((cond: any, i: number) => (
+                  {investmentCase.decision_integrity.blocking_conditions.map((cond, i: number) => (
                     <li key={i} className="text-sm text-rose-700 flex items-start">
-                      <span className="mr-2">•</span> {cond.description || cond.message || cond}
+                      <span className="mr-2">•</span> {typeof cond === "string" ? cond : cond.description || cond.message}
                     </li>
                   ))}
                 </ul>
