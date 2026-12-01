@@ -15,7 +15,7 @@ def get_current_user(db: Session = Depends(get_db), token: str = Depends(oauth2_
     if not token:
         raise HTTPException(status_code=401, detail="Not authenticated")
         
-    token_data = decode_access_token(token)
+    token_data = decode_access_token(token)  # raises 401 on any invalid token
     user = db.query(User).filter(User.id == int(token_data.user_id)).first()
     if user is None:
         raise HTTPException(
@@ -60,14 +60,20 @@ def require_decision_access(
     if not decision:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Decision not found")
         
-    if decision.workspace_id:
-        membership = db.query(WorkspaceMembership).filter(
-            WorkspaceMembership.user_id == current_user.id,
-            WorkspaceMembership.workspace_id == decision.workspace_id
-        ).first()
-        if not membership:
+    if decision.workspace_id is None:
+        # Legacy rows without a workspace were previously readable by every
+        # authenticated user (SYSTEM_AUDIT S7). Only platform Admins may see them.
+        if current_user.role != RoleEnum.ADMIN.value:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Decision not found")
-            
+        return decision
+
+    membership = db.query(WorkspaceMembership).filter(
+        WorkspaceMembership.user_id == current_user.id,
+        WorkspaceMembership.workspace_id == decision.workspace_id
+    ).first()
+    if not membership:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Decision not found")
+
     return decision
 
 def require_evidence_access(

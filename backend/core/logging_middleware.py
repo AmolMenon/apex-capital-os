@@ -3,7 +3,6 @@ import logging
 from fastapi import Request
 from starlette.middleware.base import BaseHTTPMiddleware
 from auth.jwt_handler import decode_access_token
-from jose import JWTError
 
 logger = logging.getLogger("apex_audit")
 
@@ -17,12 +16,14 @@ class LoggingMiddleware(BaseHTTPMiddleware):
         
         auth_header = request.headers.get("Authorization")
         if auth_header and auth_header.startswith("Bearer "):
-            token = auth_header.split(" ")[1]
+            token = auth_header[len("Bearer "):].strip()
             try:
                 token_data = decode_access_token(token)
                 user_id = token_data.user_id
                 role = token_data.role
-            except JWTError:
+            except Exception:
+                # Invalid tokens are rejected (401) by the route dependency;
+                # the logging middleware must never turn them into a 500.
                 pass
                 
         response = await call_next(request)

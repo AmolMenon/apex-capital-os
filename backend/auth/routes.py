@@ -5,12 +5,14 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict
 
 from db.database import get_db
-from db.models import User
+from db.models import RoleEnum, User
 from auth.jwt_handler import (
     verify_password,
     get_password_hash,
     create_access_token,
-    create_refresh_token
+    create_refresh_token,
+    credentials_exception,
+    decode_refresh_token,
 )
 from auth.dependencies import get_current_active_user
 
@@ -22,10 +24,20 @@ class TokenResponse(BaseModel):
     token_type: str = "bearer"
 
 class UserCreate(BaseModel):
+    # Note: no `role` field. Self-registration can never choose a privileged
+    # role (SYSTEM_AUDIT S2); unknown fields such as "role" are ignored.
     email: str
     password: str
     name: str
-    role: str = "Viewer"
+
+
+class RefreshRequest(BaseModel):
+    refresh_token: str
+
+
+# Role granted to self-registered users. Global elevated roles (e.g. Admin) are
+# assigned by an operator: `python scripts/set_user_role.py <email> <role>`.
+SELF_REGISTERED_ROLE = RoleEnum.ANALYST.value
 
 class UserResponse(BaseModel):
     id: int
@@ -50,14 +62,26 @@ def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depend
     if not user.is_active:
         raise HTTPException(status_code=400, detail="Inactive user")
 
-    access_token = create_access_token(data={"sub": str(user.id), "role": user.role})
-    refresh_token = create_refresh_token(data={"sub": str(user.id), "role": user.role})
+    return _issue_tokens(user)
 
+
+def _issue_tokens(user: User) -> dict:
+    claims = {"sub": str(user.id), "role": user.role}
     return {
-        "access_token": access_token,
-        "refresh_token": refresh_token,
-        "token_type": "bearer"
+        "access_token": create_access_token(data=claims),
+        "refresh_token": create_refresh_token(data=claims),
+        "token_type": "bearer",
     }
+
+
+@router.post("/refresh", response_model=TokenResponse)
+def refresh_tokens(body: RefreshRequest, db: Session = Depends(get_db)) -> Any:
+    """Exchange a valid refresh token for a new access/refresh token pair."""
+    token_data = decode_refresh_token(body.refresh_token)
+    user = db.query(User).filter(User.id == int(token_data.user_id)).first()
+    if not user or not user.is_active:
+        raise credentials_exception()
+    return _issue_tokens(user)
 
 @router.post("/register", response_model=UserResponse)
 def register(user_in: UserCreate, db: Session = Depends(get_db)) -> Any:
@@ -75,7 +99,7 @@ def register(user_in: UserCreate, db: Session = Depends(get_db)) -> Any:
         email=user_in.email,
         hashed_password=get_password_hash(user_in.password),
         name=user_in.name,
-        role=user_in.role
+        role=SELF_REGISTERED_ROLE,
     )
     db.add(new_user)
     db.commit()
