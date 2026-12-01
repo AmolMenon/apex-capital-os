@@ -504,3 +504,40 @@ python3 -m venv $SCRATCH/venv && $SCRATCH/venv/bin/pip install -r $SCRATCH/backe
 (cd $SCRATCH/backend && timeout 25 $SCRATCH/venv/bin/uvicorn main:app --port 8765 &) ; sleep 6; curl -m 4 localhost:8765/api/v1/health/liveness
 # Production-mode walkthrough: see §2.6 for env vars and calls
 ```
+
+---
+
+## Appendix B: Phase 0 report (2026-12-01)
+
+Phase 0 ("Stabilise & make honest") was implemented in commits `23d2bd6`…`fccde96` on top of safety tag `pre-phase-0` (`4fe8686`). No database schema or migration changed (`git diff pre-phase-0 HEAD -- backend/db/models.py backend/alembic/` is empty; head remains `b4b2d545a4e0`).
+
+### Verification (independent, on a `git archive HEAD` export)
+
+| Check | Before Phase 0 | After Phase 0 |
+|---|---|---|
+| Backend `pytest` | 41 passed | **71 passed** (41 existing + 30 regression tests) on a clean venv from the pinned lock |
+| `tsc --noEmit` | 2 errors | **0 errors** |
+| `eslint .` | "passes" (no rules loaded) | **0 errors, 0 warnings** with `core-web-vitals` + `typescript` rule sets |
+| `next build` | passes only with type checking disabled | **passes with type checking** |
+| `npm audit` | 21 (2 critical, 11 high) | **0** (frontend and root) |
+| `pip-audit` | `python-jose`, `ecdsa` advisories; 28 unpinned deps | **no known vulnerabilities**; 48 pinned |
+| Dev server (default settings) | never answered; ~99% CPU; ~900k log lines / 8 s | liveness **200 in 47 ms**, **0 CPU ticks** idle over 5 s, 8 log lines |
+| Production-mode walkthrough (§2.6 + preserved features) | 7 of 14 audit calls defective | **37/37 checks pass**, 0 tracebacks |
+| Browser e2e (Playwright, real API + production build) | spec targeted deleted routes | **2/2 pass** (register → deal → upload → extract → IC decision → sign-out; auth guard) |
+
+### §2.6 walkthrough: before → after
+| # | Call | Before | After |
+|---|---|---|---|
+| 1 | register with `role: Admin` | Admin granted | role ignored → Analyst |
+| 3 | malformed bearer token | 500 | 401 |
+| 4 | `/auth/refresh` | 404 | 200 (rotates tokens) |
+| 5 | create deal with title | title replaced | title kept |
+| 6–7 | new deal evidence / work queue | fabricated deck + "$10B TAM" item | empty |
+| 9 | extract-claims | `'int' object has no attribute 'content'` | 200 with an LLM; 503 `LLM_NOT_CONFIGURED` without |
+| 10 | investor review without key | canned "AcmeCorp" memo | 503 `LLM_NOT_CONFIGURED` |
+| 11 | evaluate_adaptive | 500 NoneType | 503 without LLM; 409 if reasoning not configured; failed runs marked Failed |
+| 13 | `/users` | listed all tenants' users | Admin only (403) |
+| 14 | `/events/stream` unauthenticated | 200 | 401; JSON payloads; scoped to caller's deals |
+
+### Remaining known issues (carried into Phase 1+)
+See the Phase 0 summary in the pull request / session notes; the principal items are listed in `IMPLEMENTATION_ROADMAP.md` P1–P2 (tenancy via RLS, cookie sessions, LLM gateway, async job runtime).
