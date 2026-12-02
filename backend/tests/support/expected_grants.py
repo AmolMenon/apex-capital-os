@@ -6,7 +6,7 @@ one, a new table without a decision) fails CI. Later stages add their rows here
 as grants tighten (e.g. Stage 1.1 makes the workspace tables SELECT-only).
 """
 
-STAGE = "1.0a"
+STAGE = "1.0b"
 
 # Default for every application table not listed below.
 DEFAULT_TABLE_PRIVILEGES = frozenset({"SELECT", "INSERT", "UPDATE", "DELETE"})
