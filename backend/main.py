@@ -2,7 +2,6 @@ from fastapi import FastAPI, Depends, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 import logging
-from db.database import engine, Base
 
 # Import Routers
 from auth.routes import router as auth_router
@@ -25,9 +24,9 @@ logger = logging.getLogger(__name__)
 import db.models as models
 from core.config import settings
 
-# Create DB tables ONLY in development/mock modes, not staging/prod
-if settings.APP_ENV in ["development", "test"]:
-    Base.metadata.create_all(bind=engine)
+# The schema is created and changed only by Alembic migrations (`alembic upgrade
+# head`), in every environment. The application never issues DDL at start-up:
+# it must be able to run as a role without CREATE privileges (Phase 1, Stage 1.0a).
 
 app = FastAPI(
     title="Apex Decision Intelligence OS API",

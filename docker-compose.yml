@@ -1,0 +1,30 @@
+# Local development and test database (Phase 1, Stage 1.0a).
+#
+#   docker compose up -d db
+#
+# Creates two databases on localhost:5432 as the local superuser `postgres`:
+#   apex_dev   - for `uvicorn` / `alembic upgrade head` during development
+#   apex_test  - for `pytest` (TEST_DATABASE_URL); rebuilt by every test session
+#
+# Synthetic data only. These credentials are for local use and are not used in
+# any deployed environment.
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: apex_dev
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - apex_pgdata:/var/lib/postgresql/data
+      - ./scripts/docker/create-test-db.sql:/docker-entrypoint-initdb.d/01-create-test-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d apex_dev"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  apex_pgdata:
