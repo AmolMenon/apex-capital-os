@@ -13,6 +13,18 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  boundaries:
+    name: Production boundary guard (no test or mock providers in production paths)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      # Static analysis only (stdlib, never imports app code): every backend module
+      # reachable from main.py and the frontend production sources.
+      - run: python scripts/check_production_boundaries.py
+
   backend:
     name: Backend tests, startup smoke, dependency audit
     runs-on: ubuntu-latest
@@ -29,15 +41,19 @@ jobs:
       - run: pip install -r requirements-dev.txt
       - name: Test suite
         run: python -m pytest -q
-      - name: Dev server answers liveness and does not spin (regression for the connector busy loop)
+      - name: Dev server answers liveness in < 2 s and idles below 10% CPU for 60 s (connector busy-loop regression)
         run: |
           DATABASE_URL=sqlite:///./ci_smoke.db uvicorn main:app --port 8765 > uvicorn.log 2>&1 &
-          for i in $(seq 1 30); do curl -sf localhost:8765/api/v1/health/liveness && break; sleep 1; done
-          curl -sf --max-time 2 localhost:8765/api/v1/health/liveness
+          for i in $(seq 1 30); do curl -sf localhost:8765/api/v1/health/liveness > /dev/null && break; sleep 1; done
+          LATENCY=$(curl -sf --max-time 2 -o /dev/null -w '%{time_total}' localhost:8765/api/v1/health/liveness)
+          echo "Liveness answered in ${LATENCY}s (limit 2s)"
           PID=$(pgrep -f "uvicorn main:app --port 8765")
-          T1=$(awk '{print $14+$15}' /proc/$PID/stat); sleep 5; T2=$(awk '{print $14+$15}' /proc/$PID/stat)
-          echo "CPU ticks over 5s idle: $((T2-T1))"
-          test $((T2-T1)) -lt 100
+          # Roadmap P0 acceptance criterion 1: CPU < 10% idle over 60 s.
+          CLK=$(getconf CLK_TCK); WINDOW=60; LIMIT=$((WINDOW * CLK / 10))
+          T1=$(awk '{print $14+$15}' /proc/$PID/stat); sleep $WINDOW; T2=$(awk '{print $14+$15}' /proc/$PID/stat)
+          kill -0 "$PID"
+          echo "Idle CPU over ${WINDOW}s: $((T2-T1)) ticks; limit ${LIMIT} ticks (10% at CLK_TCK=${CLK})"
+          test $((T2-T1)) -lt $LIMIT
       - name: Production config fails closed
         run: |
           if APP_ENV=production python -c "import main"; then echo "expected startup refusal"; exit 1; fi
@@ -72,7 +88,7 @@ jobs:
   e2e:
     name: End-to-end smoke (browser + API)
     runs-on: ubuntu-latest
-    needs: [backend, frontend]
+    needs: [boundaries, backend, frontend]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
