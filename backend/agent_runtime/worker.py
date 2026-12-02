@@ -12,8 +12,9 @@ Run: ``python -m agent_runtime.worker`` (not deployed in Phase 2).
 from __future__ import annotations
 
 import logging
+import signal
 import socket
-import time
+import threading
 import uuid
 from datetime import timedelta
 from typing import Callable, Optional
@@ -180,16 +181,59 @@ class Worker:
                      input_tokens=row.input_tokens, output_tokens=row.output_tokens)
 
 
+class WorkerProcess:
+    """Long-running worker: polls, runs one job at a time, stops gracefully.
+
+    SIGTERM/SIGINT set a stop flag; the current job finishes (or reaches its next
+    cancellation checkpoint) before exit, so no job is abandoned mid-write. A job
+    interrupted by a hard kill is recovered by another worker when its lease expires.
+    """
+
+    def __init__(self, worker: Worker, poll_seconds: float):
+        self.worker = worker
+        self.poll_seconds = poll_seconds
+        self._stop = threading.Event()
+
+    def request_stop(self, *_):
+        logger.info("worker %s: stop requested; finishing current job", self.worker.worker_id)
+        self._stop.set()
+
+    def install_signal_handlers(self) -> None:
+        signal.signal(signal.SIGTERM, self.request_stop)
+        signal.signal(signal.SIGINT, self.request_stop)
+
+    def run(self, max_idle_polls: Optional[int] = None) -> int:
+        idle = 0
+        while not self._stop.is_set():
+            try:
+                busy = self.worker.run_once()
+            except Exception:  # noqa: BLE001 - a transient DB error must not kill the process
+                logger.exception("worker %s: poll failed", self.worker.worker_id)
+                busy = False
+            idle = 0 if busy else idle + 1
+            if max_idle_polls is not None and idle >= max_idle_polls:
+                break
+            if not busy:
+                self._stop.wait(self.poll_seconds)
+        logger.info("worker %s stopped", self.worker.worker_id)
+        return 0
+
+
 def main() -> int:  # pragma: no cover - long-running process
-    from db.database import SessionLocal
+    from core.config import settings
+    from db.database import SessionLocal, engine
     from llm_gateway.gateway import build_gateway
 
     logging.basicConfig(level=logging.INFO)
-    worker = Worker(SessionLocal, build_gateway())
+    if settings.DB_ROLE_ENFORCEMENT == "enforce":
+        from core.db_role_check import enforce_restricted_role
+
+        enforce_restricted_role(engine)  # same restricted-role guarantee as the API
+    worker = Worker(SessionLocal, build_gateway(), lease_seconds=settings.WORKER_LEASE_SECONDS)
+    process = WorkerProcess(worker, settings.WORKER_POLL_SECONDS)
+    process.install_signal_handlers()
     logger.info("agent worker %s started", worker.worker_id)
-    while True:
-        if not worker.run_once():
-            time.sleep(2)
+    return process.run()
 
 
 if __name__ == "__main__":  # pragma: no cover

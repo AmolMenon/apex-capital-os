@@ -54,6 +54,38 @@ services:
       mountPath: /opt/render/project/src/data/uploads
       sizeGB: 1
 
+  # Agent worker (Phase 2b): runs queued agent jobs. Restricted runtime role only;
+  # no migrations, no owner or privileged credentials. NOT ACTIVE until approved.
+  - type: worker
+    name: apex-agent-worker
+    env: python
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: python -m agent_runtime.worker
+    autoDeploy: false
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.18
+      - key: APP_ENV
+        value: staging
+      - key: APEX_LLM_MODE
+        value: live
+      # apex_app (restricted runtime role) internal URL, set as a secret. Never fromDatabase.
+      - key: DATABASE_URL
+        sync: false
+      - key: DB_ROLE_ENFORCEMENT
+        value: enforce
+      - key: ENABLE_AUTH
+        value: "True"
+      - key: ENABLE_WORKSPACES
+        value: "True"
+      - key: CORS_ORIGINS
+        sync: false
+      - key: JWT_SECRET_KEY
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+
   # Frontend Web Service (Next.js with SSR)
   - type: web
     name: apex-frontend

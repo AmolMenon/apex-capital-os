@@ -4,15 +4,16 @@
 Every workflow in .github/workflows:
   W1  never uses ``pull_request_target``;
   W2  privileged secrets (MIGRATION_DATABASE_URL, OPS_DATABASE_URL,
-      AUDIT_READER_DATABASE_URL, APEX_*_PASSWORD) appear only in PRIVILEGED files.
+      AUDIT_READER_DATABASE_URL, APEX_*_PASSWORD, LLM provider API keys) appear only
+      in PRIVILEGED files.
 
-Each privileged workflow (db-migrate.yml, db-ops.yml):
+Each privileged workflow (db-migrate.yml, db-ops.yml, llm-smoke.yml):
   P1  is triggered by ``workflow_dispatch`` only;
   P2  declares top-level ``permissions: {}`` and job permissions within
       {contents: read, actions: read};
-  P3  every job is gated: ``if`` requires vars.APEX_DB_WORKFLOWS_ENABLED == 'true'
+  P3  every job is gated: ``if`` requires the workflow's enable variable == 'true'
       and github.ref == 'refs/heads/main';
-  P4  every job runs on [self-hosted, apex-db-private] (private-network runner, §Q);
+  P4  every job runs on the expected runner (DB workflows: [self-hosted, apex-db-private]);
   P5  every job uses the expected protected environment (``<env>-migrate`` / ``<env>-ops``)
       and the environment input is a closed choice from ALLOWED_ENVIRONMENTS;
   P6  every ``uses:`` is pinned to a full 40-character commit SHA;
@@ -34,17 +35,23 @@ import yaml
 
 REPO = Path(__file__).resolve().parents[1]
 PRIVILEGED = {
-    "db-migrate.yml": {"env_suffix": "-migrate", "free_text": set()},
-    "db-ops.yml": {"env_suffix": "-ops", "free_text": {"reason"}},
+    "db-migrate.yml": {"environment": "${{ inputs.environment }}-migrate", "free_text": set(),
+                       "runner": ["self-hosted", "apex-db-private"], "gate": "vars.APEX_DB_WORKFLOWS_ENABLED == 'true'",
+                       "env_input": True},
+    "db-ops.yml": {"environment": "${{ inputs.environment }}-ops", "free_text": {"reason"},
+                   "runner": ["self-hosted", "apex-db-private"], "gate": "vars.APEX_DB_WORKFLOWS_ENABLED == 'true'",
+                   "env_input": True},
+    # Phase 2b: live provider smoke test. No database access, so a GitHub-hosted runner.
+    "llm-smoke.yml": {"environment": "llm-smoke", "free_text": set(), "runner": ["ubuntu-latest"],
+                      "gate": "vars.APEX_LLM_SMOKE_ENABLED == 'true'", "env_input": False},
 }
 ALLOWED_ENVIRONMENTS = {"staging"}
 ALLOWED_JOB_PERMISSIONS = {"contents": "read", "actions": "read"}
 PRIVILEGED_SECRET = re.compile(
-    r"secrets\.(MIGRATION_DATABASE_URL|OPS_DATABASE_URL|AUDIT_READER_DATABASE_URL|APEX_\w*PASSWORD)")
+    r"secrets\.(MIGRATION_DATABASE_URL|OPS_DATABASE_URL|AUDIT_READER_DATABASE_URL|APEX_\w*PASSWORD"
+    r"|ANTHROPIC_API_KEY|OPENAI_API_KEY|GEMINI_API_KEY)")
 SHA_PIN = re.compile(r"^[\w.-]+/[\w.-]+(/[\w./-]+)?@[0-9a-f]{40}$")
-GATE_VAR = "vars.APEX_DB_WORKFLOWS_ENABLED == 'true'"
 GATE_REF = "github.ref == 'refs/heads/main'"
-RUNNER = ["self-hosted", "apex-db-private"]
 
 
 def _on(doc):
@@ -61,8 +68,8 @@ def check_privileged(name: str, doc: dict) -> list[str]:
         p.append(f"P1 triggers must be workflow_dispatch only, got {sorted(map(str, triggers))}")
     inputs = ((on or {}).get("workflow_dispatch") or {}).get("inputs") or {} if isinstance(on, dict) else {}
     env_input = inputs.get("environment") or {}
-    if env_input.get("type") != "choice" or not set(env_input.get("options") or []) <= ALLOWED_ENVIRONMENTS \
-            or not env_input.get("options"):
+    if rules["env_input"] and (env_input.get("type") != "choice" or not env_input.get("options")
+                               or not set(env_input.get("options") or []) <= ALLOWED_ENVIRONMENTS):
         p.append(f"P5 'environment' input must be a choice within {sorted(ALLOWED_ENVIRONMENTS)}")
     for key, spec in inputs.items():
         if key not in rules["free_text"] and (spec or {}).get("type") != "choice":
@@ -78,12 +85,13 @@ def check_privileged(name: str, doc: dict) -> list[str]:
         if not isinstance(perms, dict) or any(ALLOWED_JOB_PERMISSIONS.get(k) != v for k, v in perms.items()):
             p.append(f"P2 {where}: permissions must be a subset of {ALLOWED_JOB_PERMISSIONS}")
         cond = str(job.get("if", ""))
-        if GATE_VAR not in cond or GATE_REF not in cond or "||" in cond:
-            p.append(f"P3 {where}: if must require {GATE_VAR} && {GATE_REF}")
-        if job.get("runs-on") != RUNNER:
-            p.append(f"P4 {where}: runs-on must be {RUNNER}")
-        if job.get("environment") != "${{ inputs.environment }}" + rules["env_suffix"]:
-            p.append(f"P5 {where}: environment must be '${{{{ inputs.environment }}}}{rules['env_suffix']}'")
+        if rules["gate"] not in cond or GATE_REF not in cond or "||" in cond:
+            p.append(f"P3 {where}: if must require {rules['gate']} && {GATE_REF}")
+        runs_on = job.get("runs-on")
+        if (runs_on if isinstance(runs_on, list) else [runs_on]) != rules["runner"]:
+            p.append(f"P4 {where}: runs-on must be {rules['runner']}")
+        if job.get("environment") != rules["environment"]:
+            p.append(f"P5 {where}: environment must be '{rules['environment']}'")
         if "continue-on-error" in job:
             p.append(f"P9 {where}: continue-on-error is not allowed")
         for i, step in enumerate(job.get("steps") or []):
