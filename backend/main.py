@@ -87,6 +87,9 @@ from routes.v2_jobs import router as v2_jobs_router  # noqa: E402
 
 _problems.install(app)
 app.include_router(v2_jobs_router, prefix="/api/v2", tags=["v2 Agent Jobs"])
+from routes.v2_documents import router as v2_documents_router  # noqa: E402
+
+app.include_router(v2_documents_router, prefix="/api/v2", tags=["v2 Documents"])
 
 @app.get(f"{api_prefix}/health/liveness", tags=["System"])
 def liveness_check():

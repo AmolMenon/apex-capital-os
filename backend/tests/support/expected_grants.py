@@ -21,6 +21,9 @@ TABLE_PRIVILEGES = {
     # Phase 2b: limits are operator-set; usage rows are never deleted by the app.
     "workspace_budgets": frozenset({"SELECT"}),
     "workspace_usage": frozenset({"SELECT", "INSERT", "UPDATE"}),
+    # Phase 3A: extracted evidence and version history are never deleted by the app.
+    "doc_versions": frozenset({"SELECT", "INSERT", "UPDATE"}),
+    "doc_segments": frozenset({"SELECT", "INSERT", "UPDATE"}),
 }
 
 # Privileges that must never be held on any table by the runtime role.

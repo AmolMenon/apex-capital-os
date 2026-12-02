@@ -218,6 +218,7 @@ def test_render_like_bootstrap_end_to_end(fresh_db, capsys):
     user): migrate -> bootstrap-owner -> migrate as apex_owner -> set a runtime password."""
     _ensure_render_sim()
     db_url = fresh_db("apex_boot_test", owner=RENDER_SIM)
+    _platform_enables_pgvector(db_url)
     sim_env = {"MIGRATION_DATABASE_URL": _url(db_url, RENDER_SIM, SIM_PASSWORD),
                "GITHUB_SHA": "abc123", "GITHUB_ACTOR": "operator-test", "GITHUB_RUN_ID": "42"}
 
@@ -251,6 +252,28 @@ def test_render_like_bootstrap_end_to_end(fresh_db, capsys):
         assert secret not in out.out + out.err
     stored = _exec_admin("SELECT rolpassword, rolcanlogin FROM pg_authid WHERE rolname = 'apex_audit_reader'")[0]
     assert stored[1] is True and _scram_matches(stored[0], reader_pw)
+
+
+def _platform_enables_pgvector(db_url):
+    """Managed platforms enable pgvector for the database (it is not a trusted
+    extension, so the non-superuser owner cannot create it itself)."""
+    eng = create_engine(db_url, poolclass=NullPool, isolation_level="AUTOCOMMIT")
+    with eng.connect() as c:
+        c.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
+    eng.dispose()
+
+
+def test_upgrade_without_pgvector_fails_clearly_and_applies_nothing(fresh_db, capsys):
+    _ensure_render_sim()
+    db_url = fresh_db("apex_novector_test", owner=RENDER_SIM)
+    env = {"MIGRATION_DATABASE_URL": _url(db_url, RENDER_SIM, SIM_PASSWORD)}
+    with pytest.raises(RuntimeError, match="pgvector extension is required"):
+        mr.main(["upgrade"], env=env)
+    eng = create_engine(db_url, poolclass=NullPool)
+    with eng.connect() as c:
+        tables = c.execute(text("SELECT count(*) FROM pg_tables WHERE schemaname = 'public'")).scalar()
+    eng.dispose()
+    assert tables == 0   # transactional DDL: the failed run left nothing behind
 
 
 def test_set_role_passwords_refuses_privileged_target(fresh_db, capsys):

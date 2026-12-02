@@ -42,6 +42,16 @@ class Settings(BaseSettings):
     # (None = unlimited; usage is always tracked).
     BUDGET_DEFAULT_MONTHLY_TOKENS: Optional[int] = None
     BUDGET_DEFAULT_MONTHLY_COST_USD: Optional[float] = None
+    # Document intelligence (docintel/): input safety limits and embeddings.
+    DOCINTEL_MAX_BYTES: int = 50 * 1024 * 1024
+    DOCINTEL_MAX_UNITS: int = 2000                 # pages / slides / sheets / body blocks
+    DOCINTEL_MAX_SEGMENTS: int = 20000
+    DOCINTEL_MAX_XLSX_CELLS: int = 2_000_000
+    DOCINTEL_ZIP_MAX_MEMBERS: int = 10000
+    DOCINTEL_ZIP_MAX_UNCOMPRESSED: int = 512 * 1024 * 1024
+    DOCINTEL_ZIP_MAX_RATIO: int = 200
+    # "local-hash-v1": deterministic local feature-hashing embedding (no network).
+    EMBEDDING_MODEL: str = "local-hash-v1"
     # Agent worker process (python -m agent_runtime.worker)
     WORKER_POLL_SECONDS: float = 2.0
     WORKER_LEASE_SECONDS: int = 300

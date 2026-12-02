@@ -1,0 +1,121 @@
+"""Tenant-scoped hybrid retrieval with verifiable citations.
+
+Every query is constrained to one workspace AND one decision, and to the latest
+READY version of each document. Keyword (PostgreSQL full-text, ts_rank_cd) and
+vector (pgvector cosine distance on the version's embedding model) rankings are
+fused with Reciprocal Rank Fusion. Each result is an Evidence item carrying the
+exact stored segment text, its source anchor, and the hashes needed to verify it.
+"""
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass
+from typing import Optional
+
+from sqlalchemy import text
+
+from docintel.embeddings import get_embedder
+from services.ingestion_service import IngestionService
+
+RRF_K = 60
+MODES = ("hybrid", "keyword", "semantic")
+MAX_QUERY_CHARS = 1000
+
+_LATEST_READY = """
+    SELECT DISTINCT ON (v.document_id) v.id FROM doc_versions v
+    WHERE v.workspace_id = :ws AND v.status = 'ready'
+    ORDER BY v.document_id, v.version_no DESC
+"""
+
+
+class SegmentNotFound(Exception):
+    pass
+
+
+@dataclass
+class Evidence:
+    segment_id: int
+    document_id: str
+    version_id: str
+    version_no: int
+    filename: str
+    content_sha256: str       # hash of the original file bytes of this version
+    text_sha256: str          # hash of `text`, to verify it was not altered
+    anchor: dict
+    anchor_label: str
+    kind: str
+    text: str
+    score: float
+    keyword_rank: Optional[int]
+    semantic_rank: Optional[int]
+    embedding_model: Optional[str]
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+
+def search(db, *, workspace_id: int, decision_id: int, query: str, k: int = 8, mode: str = "hybrid",
+           embedder=None) -> list[Evidence]:
+    query = (query or "").strip()
+    if not query or len(query) > MAX_QUERY_CHARS:
+        raise ValueError("query must be 1-1000 characters")
+    if mode not in MODES or not 1 <= k <= 50:
+        raise ValueError("invalid mode or k")
+    pool = k * 4
+    scope = {"ws": workspace_id, "dec": decision_id, "n": pool}
+    keyword, semantic = [], []
+    if mode in ("hybrid", "keyword"):
+        keyword = [r[0] for r in db.execute(text(f"""
+            SELECT s.id FROM doc_segments s, websearch_to_tsquery('english', :q) q
+            WHERE s.workspace_id = :ws AND s.decision_id = :dec AND s.version_id IN ({_LATEST_READY})
+              AND s.tsv @@ q
+            ORDER BY ts_rank_cd(s.tsv, q) DESC, s.id LIMIT :n"""), {**scope, "q": query})]
+    if mode in ("hybrid", "semantic"):
+        embedder = embedder or get_embedder()
+        qvec = "[" + ",".join(f"{x:.6f}" for x in embedder.embed(query)) + "]"
+        semantic = [r[0] for r in db.execute(text(f"""
+            SELECT s.id FROM doc_segments s JOIN doc_versions v ON v.id = s.version_id
+            WHERE s.workspace_id = :ws AND s.decision_id = :dec AND s.version_id IN ({_LATEST_READY})
+              AND v.embedding_model = :model AND s.embedding IS NOT NULL
+            ORDER BY s.embedding <=> CAST(:qv AS vector), s.id LIMIT :n"""),
+            {**scope, "qv": qvec, "model": embedder.name})]
+    scores: dict[int, float] = {}
+    for ranking in (keyword, semantic):
+        for rank, seg_id in enumerate(ranking, start=1):
+            scores[seg_id] = scores.get(seg_id, 0.0) + 1.0 / (RRF_K + rank)
+    ranked = sorted(scores, key=lambda i: (-scores[i], i))[:k]
+    if not ranked:
+        return []
+    rows = {r.id: r for r in _rows(db, workspace_id, decision_id, ranked)}
+    k_rank = {s: i for i, s in enumerate(keyword, start=1)}
+    s_rank = {s: i for i, s in enumerate(semantic, start=1)}
+    return [_evidence(rows[i], round(scores[i], 6), k_rank.get(i), s_rank.get(i)) for i in ranked if i in rows]
+
+
+def get_segment(db, *, workspace_id: int, decision_id: int, segment_id: int) -> Evidence:
+    rows = _rows(db, workspace_id, decision_id, [segment_id])
+    if not rows:
+        raise SegmentNotFound("segment not found")  # same answer for "absent" and "other tenant"
+    return _evidence(rows[0], 0.0, None, None)
+
+
+def verify_quote(db, *, workspace_id: int, decision_id: int, segment_id: int, quote: str) -> bool:
+    """True iff `quote` occurs (after canonical normalisation) in the stored segment text."""
+    seg = get_segment(db, workspace_id=workspace_id, decision_id=decision_id, segment_id=segment_id)
+    q = IngestionService.normalize_text(quote or "")
+    return bool(q) and q in IngestionService.normalize_text(seg.text)
+
+
+def _rows(db, workspace_id, decision_id, ids):
+    return db.execute(text("""
+        SELECT s.id, s.kind, s.anchor, s.anchor_label, s.text, s.text_sha256, v.public_id AS version_id,
+               v.version_no, v.content_sha256, v.embedding_model, d.public_id AS document_id, d.filename
+        FROM doc_segments s JOIN doc_versions v ON v.id = s.version_id JOIN doc_documents d ON d.id = s.document_id
+        WHERE s.id = ANY(:ids) AND s.workspace_id = :ws AND s.decision_id = :dec AND v.status = 'ready'"""),
+        {"ids": list(ids), "ws": workspace_id, "dec": decision_id}).all()
+
+
+def _evidence(r, score, k_rank, s_rank) -> Evidence:
+    return Evidence(segment_id=r.id, document_id=r.document_id, version_id=r.version_id, version_no=r.version_no,
+                    filename=r.filename, content_sha256=r.content_sha256, text_sha256=r.text_sha256,
+                    anchor=r.anchor, anchor_label=r.anchor_label, kind=r.kind, text=r.text, score=score,
+                    keyword_rank=k_rank, semantic_rank=s_rank, embedding_model=r.embedding_model)

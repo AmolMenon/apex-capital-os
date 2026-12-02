@@ -747,3 +747,109 @@ class WorkspaceUsage(Base):
     cost_used_usd = Column(Float, nullable=False, default=0.0)
     unpriced_tokens_used = Column(BigInteger, nullable=False, default=0)
     updated_at = Column(DateTime, nullable=False)
+
+
+# --------------------------------------------------------------------------- Phase 3A: document intelligence
+# New, additive tables alongside the v1 documents/chunks (which v1 keeps using).
+# Tenant scope: workspace (+ decision). Every segment carries a stable source
+# anchor; retrieval and agent tools only ever read within one workspace/decision.
+from sqlalchemy import FetchedValue  # noqa: E402
+from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR  # noqa: E402
+from sqlalchemy.ext.compiler import compiles  # noqa: E402
+from sqlalchemy.types import UserDefinedType  # noqa: E402
+
+
+class Vector(UserDefinedType):
+    """pgvector `vector` (unconstrained dimension; the model name records it)."""
+    cache_ok = True
+
+    def get_col_spec(self, **kw):
+        return "vector"
+
+    def bind_processor(self, dialect):
+        def process(value):
+            if value is None or isinstance(value, str):
+                return value
+            return "[" + ",".join(f"{float(x):.6f}" for x in value) + "]"
+        return process
+
+
+# The SQLite unit tier builds tables with create_all: map PostgreSQL-only types.
+@compiles(JSONB, "sqlite")
+def _jsonb_sqlite(type_, compiler, **kw):
+    return "JSON"
+
+
+@compiles(TSVECTOR, "sqlite")
+def _tsvector_sqlite(type_, compiler, **kw):
+    return "TEXT"
+
+
+@compiles(Vector, "sqlite")
+def _vector_sqlite(type_, compiler, **kw):
+    return "BLOB"
+
+
+class DocDocument(Base):
+    __tablename__ = "doc_documents"
+    __table_args__ = (UniqueConstraint("decision_id", "filename", name="uq_doc_documents_decision_filename"),)
+    id = Column(Integer, primary_key=True)
+    public_id = Column(String(36), nullable=False, unique=True, index=True)
+    workspace_id = Column(Integer, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    decision_id = Column(Integer, ForeignKey("decisions.id", ondelete="CASCADE"), nullable=False, index=True)
+    filename = Column(String(255), nullable=False)
+    created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime, nullable=False)
+    updated_at = Column(DateTime, nullable=False)
+
+
+class DocVersion(Base):
+    __tablename__ = "doc_versions"
+    __table_args__ = (
+        UniqueConstraint("document_id", "version_no", name="uq_doc_versions_document_version"),
+        UniqueConstraint("document_id", "content_sha256", name="uq_doc_versions_document_content"),
+    )
+    id = Column(Integer, primary_key=True)
+    public_id = Column(String(36), nullable=False, unique=True, index=True)
+    document_id = Column(Integer, ForeignKey("doc_documents.id", ondelete="CASCADE"), nullable=False, index=True)
+    workspace_id = Column(Integer, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    version_no = Column(Integer, nullable=False)
+    content_sha256 = Column(String(64), nullable=False)
+    size_bytes = Column(BigInteger, nullable=False)
+    format = Column(String(10), nullable=True)          # pdf | docx | pptx | xlsx
+    status = Column(String(20), nullable=False)          # processing | ready | failed | rejected
+    error_code = Column(String(60), nullable=True)
+    parser = Column(String(60), nullable=True)
+    unit_count = Column(Integer, nullable=True)          # pages / slides / sheets / body blocks
+    segment_count = Column(Integer, nullable=True)
+    details = Column(JSONB, nullable=True)               # counts and flags only, never content
+    embedding_model = Column(String(80), nullable=True)
+    created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime, nullable=False)
+    processed_at = Column(DateTime, nullable=True)
+
+
+class DocSegment(Base):
+    __tablename__ = "doc_segments"
+    __table_args__ = (
+        UniqueConstraint("version_id", "seq", name="uq_doc_segments_version_seq"),
+        Index("ix_doc_segments_tsv", "tsv", postgresql_using="gin"),
+        Index("ix_doc_segments_scope", "workspace_id", "decision_id"),
+    )
+    id = Column(Integer, primary_key=True)
+    version_id = Column(Integer, ForeignKey("doc_versions.id", ondelete="CASCADE"), nullable=False, index=True)
+    document_id = Column(Integer, ForeignKey("doc_documents.id", ondelete="CASCADE"), nullable=False)
+    workspace_id = Column(Integer, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False)
+    decision_id = Column(Integer, ForeignKey("decisions.id", ondelete="CASCADE"), nullable=False)
+    seq = Column(Integer, nullable=False)
+    kind = Column(String(20), nullable=False)            # text | table | title | notes
+    anchor = Column(JSONB, nullable=False)               # format-specific stable location
+    anchor_label = Column(String(200), nullable=False)   # human-readable, e.g. "p. 3", "Sheet1!A1:F20"
+    text = Column(Text, nullable=False)
+    table_data = Column(JSONB, nullable=True)            # rows of cell strings for tables / ranges
+    text_sha256 = Column(String(64), nullable=False)
+    # Generated in PostgreSQL by migration c9d0e1f2a3b4 (to_tsvector('english', text));
+    # never written by the application.
+    tsv = Column(TSVECTOR, nullable=True, server_default=FetchedValue(), server_onupdate=FetchedValue())
+    embedding = Column(Vector(), nullable=True)
+    created_at = Column(DateTime, nullable=False)

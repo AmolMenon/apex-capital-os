@@ -21,4 +21,40 @@ def document_chunks(ctx, document_id: int) -> list[dict]:
              "canonical_content": c.canonical_content} for c in rows]
 
 
-TOOLS: dict[str, Callable] = {"document_chunks": document_chunks}
+def _scope(ctx):
+    if ctx.decision_id is None:
+        raise ToolError("document tools require a decision-scoped job")
+    return {"workspace_id": ctx.workspace_id, "decision_id": ctx.decision_id}
+
+
+def search_documents(ctx, query: str, k: int = 8, mode: str = "hybrid") -> list[dict]:
+    """Hybrid retrieval over the job's own decision documents. Each item carries the
+    stored segment text and its verifiable source anchor (docintel.retrieval.Evidence)."""
+    from docintel.retrieval import search
+
+    try:
+        return [e.to_dict() for e in search(ctx.db, query=query, k=k, mode=mode, **_scope(ctx))]
+    except ValueError as exc:
+        raise ToolError(str(exc)) from None
+
+
+def get_segment(ctx, segment_id: int) -> dict:
+    from docintel.retrieval import SegmentNotFound, get_segment as _get
+
+    try:
+        return _get(ctx.db, segment_id=int(segment_id), **_scope(ctx)).to_dict()
+    except SegmentNotFound:
+        raise ToolError("segment not found for this job") from None
+
+
+def verify_quote(ctx, segment_id: int, quote: str) -> bool:
+    from docintel.retrieval import SegmentNotFound, verify_quote as _verify
+
+    try:
+        return _verify(ctx.db, segment_id=int(segment_id), quote=quote, **_scope(ctx))
+    except SegmentNotFound:
+        raise ToolError("segment not found for this job") from None
+
+
+TOOLS: dict[str, Callable] = {"document_chunks": document_chunks, "search_documents": search_documents,
+                              "get_segment": get_segment, "verify_quote": verify_quote}
