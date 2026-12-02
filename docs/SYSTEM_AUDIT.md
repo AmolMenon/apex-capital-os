@@ -541,3 +541,17 @@ Phase 0 ("Stabilise & make honest") was implemented in commits `23d2bd6`…`fccd
 
 ### Remaining known issues (carried into Phase 1+)
 See the Phase 0 summary in the pull request / session notes; the principal items are listed in `IMPLEMENTATION_ROADMAP.md` P1–P2 (tenancy via RLS, cookie sessions, LLM gateway, async job runtime).
+
+### Phase 0 closure (2026-12-02)
+Closes the gaps found when PR #1 was opened:
+
+| Roadmap P0 item | Resolution |
+|---|---|
+| Criterion 1: idle CPU < 10% over 60 s | CI smoke now measures 60 s against a `CLK_TCK`-derived 10% limit (was 5 s). Local: liveness 1 ms; 8 ticks / 60 s (limit 600) |
+| Criterion 3: no test/mock providers reachable from production entry points | `scripts/check_production_boundaries.py`, run as its own CI job. Static import-graph walk from `backend/main.py` plus frontend production sources. Reports 0 violations at head, 2 at the previous head, 13 at `4fe8686` |
+| Config: single LLM mode flag | `AdaptiveReasoningController` no longer reads `MOCK_LLM_PROVIDER`; it uses `get_llm_provider()`. `APEX_LLM_MODE` must be `live` or `test` |
+| Exit artefact: feature inventory diff | `docs/PHASE_0_FEATURE_INVENTORY.md` |
+| Exit artefact: CI badge | `README.md` |
+| Safety tags `pre-phase-0` / `pre-cleanup-archive` | Not on GitHub (the automated session cannot push tags; HTTP 403). The baseline is preserved as commit `4fe8686` on the branch, and its parent is `main`. See the inventory §6, including the squash-merge caveat |
+
+Backend suite after closure: 89 passed (71 + 18).
