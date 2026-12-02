@@ -12,22 +12,42 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# Synthetic, CI-only credentials for throwaway service containers. Not used by
+# any deployed environment.
+env:
+  PG_OWNER_URL: postgresql://postgres:postgres@localhost:5432
+
 jobs:
   boundaries:
-    name: Production boundary guard (no test or mock providers in production paths)
+    name: Static guards (production boundaries, runtime DDL, migration classification)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
-      # Static analysis only (stdlib, never imports app code): every backend module
-      # reachable from main.py and the frontend production sources.
-      - run: python scripts/check_production_boundaries.py
+      # Static analysis only (stdlib, never imports app code).
+      - name: Production boundary guard (no test or mock providers in production paths)
+        run: python scripts/check_production_boundaries.py
+      - name: Runtime DDL guard (no schema changes from application code)
+        run: python scripts/check_runtime_ddl.py
+      - name: Migration classification lint
+        run: python scripts/check_migration_classification.py
 
   backend:
-    name: Backend tests, startup smoke, dependency audit
+    name: Backend tests (PostgreSQL), migrations, startup smoke, dependency audit
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: apex_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres -d apex_test"
+          --health-interval 2s --health-timeout 3s --health-retries 30
     defaults:
       run:
         working-directory: backend
@@ -39,8 +59,19 @@ jobs:
           cache: pip
           cache-dependency-path: backend/requirements*.txt
       - run: pip install -r requirements-dev.txt
-      - name: Test suite
+      - name: Alembic upgrade head and schema-drift check (alembic check)
+        run: |
+          psql "$PG_OWNER_URL/postgres" -qc "CREATE DATABASE apex_check_test"
+          export DATABASE_URL="$PG_OWNER_URL/apex_check_test"
+          alembic upgrade head
+          alembic check
+      - name: Test suite (PostgreSQL tier as the unprivileged apex_app role + unit tier)
+        env:
+          TEST_DATABASE_URL: ${{ env.PG_OWNER_URL }}/apex_test
+          APEX_REQUIRE_POSTGRES_TESTS: "1"
         run: python -m pytest -q
+      - name: Unit tier stands alone without PostgreSQL
+        run: python -m pytest -q -m unit
       - name: Dev server answers liveness in < 2 s and idles below 10% CPU for 60 s (connector busy-loop regression)
         run: |
           DATABASE_URL=sqlite:///./ci_smoke.db uvicorn main:app --port 8765 > uvicorn.log 2>&1 &
@@ -86,9 +117,20 @@ jobs:
         run: npm audit --audit-level=high
 
   e2e:
-    name: End-to-end smoke (browser + API)
+    name: End-to-end smoke (browser + API on PostgreSQL as apex_app)
     runs-on: ubuntu-latest
     needs: [boundaries, backend, frontend]
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: apex_e2e_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres -d apex_e2e_test"
+          --health-interval 2s --health-timeout 3s --health-retries 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -102,11 +144,18 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: pip install -r backend/requirements.txt
-      - name: Start API (test LLM mode, auth enabled)
+      - name: Migrate (owner) and provision the runtime role
+        working-directory: backend
+        env:
+          TEST_DATABASE_URL: ${{ env.PG_OWNER_URL }}/apex_e2e_test
+        run: |
+          APP_URL=$(python -m tests.support.database provision | tail -n1)
+          echo "APP_DATABASE_URL=$APP_URL" >> "$GITHUB_ENV"
+      - name: Start API as apex_app (test LLM mode, auth enabled, no migrations at start)
         working-directory: backend
         run: |
           APP_ENV=test APEX_LLM_MODE=test ENABLE_AUTH=True CORS_ORIGINS=http://localhost:3000 \
-          DATABASE_URL=sqlite:///./e2e.db uvicorn main:app --port 8000 > ../api.log 2>&1 &
+          DATABASE_URL="$APP_DATABASE_URL" uvicorn main:app --port 8000 > ../api.log 2>&1 &
       - name: Build and start web app
         working-directory: frontend
         env:
@@ -120,8 +169,93 @@ jobs:
       - name: Install Chromium
         working-directory: frontend
         run: npx playwright install --with-deps chromium
-      - name: Playwright smoke
+      - name: Playwright smoke (P0 regression guard)
         working-directory: frontend
+        run: npx playwright test --trace off
+      - name: Server logs on failure
+        if: failure()
+        run: tail -n 200 api.log web.log
+
+  rollback-target:
+    # Phase 1 plan, Stage 1.0a/1.0b: after the runtime-role cutover the API may only
+    # ever be rolled back to an application commit that works as apex_app (never by
+    # restoring owner credentials). This deploys the target commit's API, exactly as
+    # 1.0b will start it (no migrations at start-up), against the current migrated
+    # schema with the runtime role, and runs that commit's own P0 browser smoke.
+    #   * this commit (candidate rollback floor R0): must pass.
+    #   * main @ e19d756 (Phase 0 merge): informational; records whether it would be a
+    #     valid rollback target too. It is given an explicit +psycopg2 URL because
+    #     that commit predates the driver fix.
+    name: Rollback-target compatibility (${{ matrix.label }})
+    runs-on: ubuntu-latest
+    needs: [backend]
+    continue-on-error: ${{ matrix.informational }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: "R0 candidate: this commit"
+            ref: ""
+            informational: false
+          - label: "main e19d756 (informational)"
+            ref: e19d7561051ca6a170e6688a283e7538456549b9
+            informational: true
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: apex_rollback_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres -d apex_rollback_test"
+          --health-interval 2s --health-timeout 3s --health-retries 30
+    steps:
+      - name: Check out this commit (migrations, grants and harness)
+        uses: actions/checkout@v4
+      - name: Check out the rollback target
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.ref || github.sha }}
+          path: target
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: target/frontend/.nvmrc
+      - name: Install the target's backend dependencies
+        run: pip install -r target/backend/requirements.txt
+      - name: Migrate to this commit's head (owner) and provision apex_app with its grants
+        working-directory: backend
+        env:
+          TEST_DATABASE_URL: ${{ env.PG_OWNER_URL }}/apex_rollback_test
+        run: |
+          APP_URL=$(python -m tests.support.database provision | tail -n1)
+          echo "APP_DATABASE_URL=$APP_URL" >> "$GITHUB_ENV"
+      - name: Start the target API as apex_app (1.0b start command; no migrations)
+        working-directory: target/backend
+        run: |
+          APP_ENV=test APEX_LLM_MODE=test ENABLE_AUTH=True CORS_ORIGINS=http://localhost:3000 \
+          DATABASE_URL="$APP_DATABASE_URL" uvicorn main:app --port 8000 > ../../api.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf localhost:8000/api/v1/health/readiness > /dev/null && break; sleep 1; done
+          curl -sf localhost:8000/api/v1/health/readiness
+      - name: Build and start the target web app
+        working-directory: target/frontend
+        env:
+          NEXT_PUBLIC_API_URL: http://127.0.0.1:8000
+          NEXT_TELEMETRY_DISABLED: "1"
+        run: |
+          npm ci
+          npm run build
+          npx next start -p 3000 > ../../web.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf localhost:3000 > /dev/null && break; sleep 2; done
+      - name: Install Chromium
+        working-directory: target/frontend
+        run: npx playwright install --with-deps chromium
+      - name: Target's P0 Playwright smoke as apex_app
+        working-directory: target/frontend
         run: npx playwright test --trace off
       - name: Server logs on failure
         if: failure()

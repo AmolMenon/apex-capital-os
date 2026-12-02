@@ -16,6 +16,7 @@ All data is synthetic and the database is rebuilt on every test session.
 from __future__ import annotations
 
 import os
+import sys
 from pathlib import Path
 from typing import Iterable
 
@@ -177,3 +178,31 @@ def truncate_all(engine: Engine) -> None:
             joined = ", ".join(f'"{t}"' for t in tables)
             conn.execute(text(f"TRUNCATE {joined} RESTART IDENTITY CASCADE"))
         _restore_reference_data(conn)
+
+
+# --------------------------------------------------------------------------- CLI (CI provisioning)
+def _cli(argv: list[str]) -> int:
+    """Provision a throwaway database for CI end-to-end jobs.
+
+    ``python -m tests.support.database provision`` rebuilds the database named by
+    TEST_DATABASE_URL (owner credentials; its name must contain "test") from
+    migrations, creates the runtime role with its grants, and prints the runtime
+    role's URL for the API to use. Synthetic CI databases only.
+    """
+    if argv[1:] != ["provision"]:
+        print("usage: python -m tests.support.database provision", file=sys.stderr)
+        return 2
+    url = os.environ.get("TEST_DATABASE_URL", "")
+    name = make_url(url).database if is_postgres_url(url) else ""
+    if not name or "test" not in name:
+        print("TEST_DATABASE_URL must be a Postgres URL whose database name contains 'test'", file=sys.stderr)
+        return 2
+    engine = owner_engine()
+    rebuild_schema(engine)
+    engine.dispose()
+    print(app_url(owner_url()))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(_cli(sys.argv))
