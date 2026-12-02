@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 from db.database import SessionLocal
 import database.crud as crud
 from services.similarity_service import SimilarityService
-from services.llm_provider import LLMProvider, BaseLLMProvider, LLMProviderException
+from services.llm_provider import BaseLLMProvider, LLMProviderException, get_llm_provider
 
 
 class ReasoningNotConfiguredError(ValueError):
@@ -18,8 +18,19 @@ from services.telemetry_service import TelemetryService
 class UniversalReasoningEngine:
     def __init__(self, db: Session = None, llm_provider: BaseLLMProvider = None):
         self.db = db or SessionLocal()
-        self.llm_provider = llm_provider or LLMProvider()
-        
+        self._llm_provider = llm_provider  # resolved lazily through get_llm_provider() (LLM gateway)
+
+    @property
+    def llm_provider(self) -> BaseLLMProvider:
+        # Resolved on first use, so constructing the object never requires a configured model.
+        if self._llm_provider is None:
+            self._llm_provider = get_llm_provider()
+        return self._llm_provider
+
+    @llm_provider.setter
+    def llm_provider(self, value: BaseLLMProvider) -> None:
+        self._llm_provider = value
+
     def _close_db(self):
         if self.db:
             self.db.close()

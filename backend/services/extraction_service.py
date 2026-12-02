@@ -2,7 +2,7 @@ import json
 from sqlalchemy.orm import Session
 from typing import List, Dict, Any
 from db.models import Claim, ProvenanceType
-from .llm_provider import BaseLLMProvider, LLMProvider
+from .llm_provider import BaseLLMProvider, get_llm_provider
 from .telemetry_service import TelemetryService
 
 class ExtractionService:
@@ -82,7 +82,7 @@ class ExtractionService:
                     "required": ["items"]
                 }
             
-            provider = llm_provider or LLMProvider()
+            provider = llm_provider or get_llm_provider()
             response_json, tokens = provider.generate_structured(
                 system_prompt=system_prompt,
                 user_prompt=f"Text to analyze:\n\n{chunk.content}",

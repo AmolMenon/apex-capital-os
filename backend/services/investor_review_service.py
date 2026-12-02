@@ -3,13 +3,24 @@ import json
 import datetime
 import time
 from db.models import Decision, Claim, Assumption, EvidenceConflict, EscalationSignal, ReviewRun, ReasoningRun
-from services.llm_provider import LLMProvider, BaseLLMProvider
+from services.llm_provider import BaseLLMProvider, get_llm_provider
 
 class InvestorReviewService:
     def __init__(self, db: Session, llm_provider: BaseLLMProvider = None):
         self.db = db
-        self.llm_provider = llm_provider or LLMProvider()
-        
+        self._llm_provider = llm_provider  # resolved lazily through get_llm_provider() (LLM gateway)
+
+    @property
+    def llm_provider(self) -> BaseLLMProvider:
+        # Resolved on first use, so constructing the object never requires a configured model.
+        if self._llm_provider is None:
+            self._llm_provider = get_llm_provider()
+        return self._llm_provider
+
+    @llm_provider.setter
+    def llm_provider(self, value: BaseLLMProvider) -> None:
+        self._llm_provider = value
+
     def generate_review(self, decision_id: int):
         t0 = time.time()
         

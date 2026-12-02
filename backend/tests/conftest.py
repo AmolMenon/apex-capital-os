@@ -28,6 +28,9 @@ import os
 
 os.environ["APP_ENV"] = "test"
 os.environ.setdefault("APEX_LLM_MODE", "test")
+# No real LLM calls from the test suite: provider keys are never visible to tests.
+for _key in ("ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY"):
+    os.environ.pop(_key, None)
 
 
 def assert_safe_test_database_url(url: str) -> None:

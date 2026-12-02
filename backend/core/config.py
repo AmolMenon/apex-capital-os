@@ -29,18 +29,26 @@ class Settings(BaseSettings):
     # Mock intelligence connectors (fabricated news/LinkedIn/etc.). Development only, off by default.
     ENABLE_DEMO_CONNECTORS: bool = False
     
-    # Decoupled Provider Configuration
-    APEX_EXTRACTION_PROVIDER: str = "gemini"
-    APEX_EXTRACTION_MODEL: str = "gemini-2.5-flash"
-    
-    APEX_REASONING_PROVIDER: str = "gemini"
-    APEX_REASONING_MODEL: str = "gemini-2.5-flash"
-    
-    APEX_SYNTHESIS_PROVIDER: str = "gemini"
-    APEX_SYNTHESIS_MODEL: str = "gemini-2.5-flash"
-    
-    APEX_GRADER_PROVIDER: str = "gemini"
-    APEX_GRADER_MODEL: str = "gemini-2.5-flash"
+    # LLM gateway (llm_gateway/config.py). Claude is the default provider; each
+    # purpose can be re-routed. Unset purpose values fall back to the default.
+    LLM_DEFAULT_PROVIDER: str = "anthropic"          # anthropic | openai | gemini
+    LLM_TIMEOUT_SECONDS: float = 60.0
+    LLM_MAX_RETRIES: int = 2
+    LLM_MAX_OUTPUT_TOKENS: int = 4096
+    # JSON {"provider:model": {"input_per_mtok": x, "output_per_mtok": y}} in USD.
+    # Unpriced models report cost as None (never guessed).
+    LLM_PRICES_JSON: str = ""
+
+    APEX_EXTRACTION_PROVIDER: Optional[str] = None
+    APEX_EXTRACTION_MODEL: Optional[str] = None
+    APEX_REASONING_PROVIDER: Optional[str] = None
+    APEX_REASONING_MODEL: Optional[str] = None
+    APEX_SYNTHESIS_PROVIDER: Optional[str] = None
+    APEX_SYNTHESIS_MODEL: Optional[str] = None
+    APEX_GRADER_PROVIDER: Optional[str] = None
+    APEX_GRADER_MODEL: Optional[str] = None
+    APEX_AGENT_PROVIDER: Optional[str] = None
+    APEX_AGENT_MODEL: Optional[str] = None
 
     # Safety Controls
     MAX_TOKENS_EXTRACTION: int = 8000
@@ -77,7 +85,7 @@ class Settings(BaseSettings):
     OPENAI_API_KEY: Optional[str] = None
     OPENAI_MODEL: str = "gpt-4o-mini"
     ANTHROPIC_API_KEY: Optional[str] = None
-    ANTHROPIC_MODEL: str = "claude-3-5-sonnet-latest"
+    ANTHROPIC_MODEL: str = "claude-sonnet-5-5"
 
     LOG_LEVEL: str = "INFO"
 
@@ -93,6 +101,16 @@ class Settings(BaseSettings):
         self.DATABASE_URL = normalize_database_url(self.DATABASE_URL)
         return self
         
+    @model_validator(mode='after')
+    def validate_llm_routing(self) -> 'Settings':
+        providers = ("anthropic", "openai", "gemini")
+        for name in ("LLM_DEFAULT_PROVIDER", "APEX_EXTRACTION_PROVIDER", "APEX_REASONING_PROVIDER",
+                     "APEX_SYNTHESIS_PROVIDER", "APEX_GRADER_PROVIDER", "APEX_AGENT_PROVIDER"):
+            value = getattr(self, name)
+            if value is not None and value not in providers:
+                raise ValueError(f"{name} must be one of {providers}")
+        return self
+
     @model_validator(mode='after')
     def validate_db_role_enforcement(self) -> 'Settings':
         if self.DB_ROLE_ENFORCEMENT not in ("off", "enforce"):
