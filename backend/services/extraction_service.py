@@ -5,26 +5,7 @@ from db.models import Claim, ProvenanceType
 from .llm_provider import BaseLLMProvider, get_llm_provider
 from .telemetry_service import TelemetryService
 
-class ExtractionService:
-    @staticmethod
-    def extract_claims_from_chunk(
-        db: Session,
-        decision_id: int,
-        chunk: Any,
-        run_record_id: int = None,
-        llm_provider: BaseLLMProvider = None,
-    ) -> List[Claim]:
-        """
-        Uses the LLM Provider to extract structured claims, assumptions, and facts
-        from a raw evidence chunk (a Chunk ORM object, not its id).
-
-        Phase 0 fix: previously called `LLMProvider.generate_structured` on the
-        class (no instance) and was invoked with (chunk.id, chunk.content) by the
-        route, so extraction failed on every call (SYSTEM_AUDIT 2.6 #9).
-        """
-        from services.ingestion_service import IngestionService
-        
-        system_prompt = """
+EXTRACTION_SYSTEM_PROMPT = """
         You are a disciplined institutional investment analyst.
         Extract the most important discrete statements from the provided text.
         Focus specifically on detecting:
@@ -55,7 +36,29 @@ class ExtractionService:
                 }
             ]
         }
+"""
+
+
+class ExtractionService:
+    @staticmethod
+    def extract_claims_from_chunk(
+        db: Session,
+        decision_id: int,
+        chunk: Any,
+        run_record_id: int = None,
+        llm_provider: BaseLLMProvider = None,
+    ) -> List[Claim]:
         """
+        Uses the LLM Provider to extract structured claims, assumptions, and facts
+        from a raw evidence chunk (a Chunk ORM object, not its id).
+
+        Phase 0 fix: previously called `LLMProvider.generate_structured` on the
+        class (no instance) and was invoked with (chunk.id, chunk.content) by the
+        route, so extraction failed on every call (SYSTEM_AUDIT 2.6 #9).
+        """
+        from services.ingestion_service import IngestionService
+        
+        system_prompt = EXTRACTION_SYSTEM_PROMPT
         import time
         t0 = time.time()
         try:

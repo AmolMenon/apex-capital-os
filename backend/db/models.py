@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Float, Text, ForeignKey, DateTime, Boolean, Enum, Table, UniqueConstraint
+from sqlalchemy import Column, Integer, String, Float, Text, ForeignKey, DateTime, Boolean, Enum, Table, UniqueConstraint, Index
 from sqlalchemy.orm import relationship
 from datetime import datetime
 import enum
@@ -646,3 +646,72 @@ class InvestorQuestion(Base):
     created_at = Column(DateTime, default=datetime.utcnow)
     
     meeting = relationship("InvestorMeeting", back_populates="questions")
+
+
+# --------------------------------------------------------------------------- Phase 2: agent runtime
+# Durable agent jobs, an append-only job event log, and an append-only LLM call
+# ledger. Tenant scope is the workspace (today's tenant unit; Phase 1 Stage 1.3
+# adds org_id). Runtime role grants: agent_job_events and llm_calls are
+# SELECT/INSERT only (migration a7b8c9d0e1f2).
+
+class AgentJob(Base):
+    __tablename__ = "agent_jobs"
+    __table_args__ = (
+        UniqueConstraint("workspace_id", "idempotency_key", name="uq_agent_jobs_workspace_idempotency"),
+        Index("ix_agent_jobs_claim", "status", "run_after"),
+    )
+    id = Column(Integer, primary_key=True)
+    public_id = Column(String(36), nullable=False, unique=True, index=True)
+    workspace_id = Column(Integer, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    decision_id = Column(Integer, ForeignKey("decisions.id", ondelete="CASCADE"), nullable=True, index=True)
+    created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    agent_name = Column(String(100), nullable=False)
+    agent_version = Column(String(40), nullable=False)
+    input_json = Column(Text, nullable=False)
+    input_hash = Column(String(64), nullable=False)
+    idempotency_key = Column(String(200), nullable=True)
+    status = Column(String(20), nullable=False, index=True)  # queued|running|succeeded|failed|cancelled
+    attempts = Column(Integer, nullable=False, default=0)
+    max_attempts = Column(Integer, nullable=False, default=3)
+    run_after = Column(DateTime, nullable=False)
+    lease_owner = Column(String(100), nullable=True)
+    lease_expires_at = Column(DateTime, nullable=True)
+    cancel_requested_at = Column(DateTime, nullable=True)
+    result_json = Column(Text, nullable=True)
+    error_code = Column(String(60), nullable=True)
+    error_message = Column(Text, nullable=True)
+    input_tokens = Column(Integer, nullable=False, default=0)
+    output_tokens = Column(Integer, nullable=False, default=0)
+    cost_usd = Column(Float, nullable=True)
+    created_at = Column(DateTime, nullable=False)
+    started_at = Column(DateTime, nullable=True)
+    finished_at = Column(DateTime, nullable=True)
+    updated_at = Column(DateTime, nullable=False)
+
+
+class AgentJobEvent(Base):
+    __tablename__ = "agent_job_events"
+    id = Column(Integer, primary_key=True)
+    job_id = Column(Integer, ForeignKey("agent_jobs.id", ondelete="CASCADE"), nullable=False, index=True)
+    workspace_id = Column(Integer, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    event_type = Column(String(60), nullable=False)
+    actor = Column(String(120), nullable=True)   # "user:<id>" or "worker:<id>"
+    detail_json = Column(Text, nullable=True)    # metadata only, never prompts or outputs
+    created_at = Column(DateTime, nullable=False)
+
+
+class LLMCall(Base):
+    __tablename__ = "llm_calls"
+    id = Column(Integer, primary_key=True)
+    workspace_id = Column(Integer, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    job_id = Column(Integer, ForeignKey("agent_jobs.id", ondelete="CASCADE"), nullable=True, index=True)
+    provider = Column(String(40), nullable=False)
+    model = Column(String(120), nullable=False)
+    purpose = Column(String(40), nullable=False)
+    attempt = Column(Integer, nullable=False)
+    status = Column(String(60), nullable=False)
+    input_tokens = Column(Integer, nullable=False, default=0)
+    output_tokens = Column(Integer, nullable=False, default=0)
+    cost_usd = Column(Float, nullable=True)
+    latency_ms = Column(Integer, nullable=False, default=0)
+    created_at = Column(DateTime, nullable=False)

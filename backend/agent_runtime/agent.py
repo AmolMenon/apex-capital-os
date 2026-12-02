@@ -1,0 +1,58 @@
+"""The agent contract."""
+from __future__ import annotations
+
+import abc
+from typing import ClassVar, Type
+
+from agent_runtime.schemas import AgentInput, AgentOutput
+
+
+class Agent(abc.ABC):
+    name: ClassVar[str]
+    version: ClassVar[str]
+    input_model: ClassVar[Type[AgentInput]]
+    output_model: ClassVar[Type[AgentOutput]]
+    # Tools this agent may call through AgentContext.tool(); anything else is refused.
+    allowed_tools: ClassVar[frozenset[str]] = frozenset()
+    max_attempts: ClassVar[int] = 3
+    # A job must belong to a decision (deal) for decision-scoped agents.
+    requires_decision: ClassVar[bool] = True
+
+    @abc.abstractmethod
+    def run(self, ctx, inp: AgentInput) -> AgentOutput:
+        """Do the work. Use ctx.llm() for model calls, ctx.tool() for data access,
+        ctx.check_cancelled() between steps. Never access providers directly."""
+
+
+class AgentRegistry:
+    def __init__(self, agents=()):
+        self._agents: dict[str, Agent] = {}
+        for a in agents:
+            self.register(a)
+
+    def register(self, agent: Agent) -> Agent:
+        for attr in ("name", "version", "input_model", "output_model"):
+            if not hasattr(agent, attr):
+                raise TypeError(f"agent {agent!r} must define {attr}")
+        if not issubclass(agent.output_model, AgentOutput) or not issubclass(agent.input_model, AgentInput):
+            raise TypeError("agent schemas must subclass AgentInput / AgentOutput")
+        if agent.name in self._agents:
+            raise ValueError(f"agent {agent.name} already registered")
+        self._agents[agent.name] = agent
+        return agent
+
+    def get(self, name: str) -> Agent:
+        from agent_runtime.errors import UnknownAgent
+
+        if name not in self._agents:
+            raise UnknownAgent(f"unknown agent {name!r}")
+        return self._agents[name]
+
+    def names(self) -> list[str]:
+        return sorted(self._agents)
+
+
+def default_registry() -> AgentRegistry:
+    from agent_runtime.agents.evidence_extraction import EvidenceExtractionAgent
+
+    return AgentRegistry([EvidenceExtractionAgent()])

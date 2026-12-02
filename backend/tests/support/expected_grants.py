@@ -15,6 +15,9 @@ DEFAULT_TABLE_PRIVILEGES = frozenset({"SELECT", "INSERT", "UPDATE", "DELETE"})
 TABLE_PRIVILEGES = {
     # Only migrations (the owner) may write the migration version.
     "alembic_version": frozenset({"SELECT"}),
+    # Phase 2: append-only audit trail and LLM ledger.
+    "agent_job_events": frozenset({"SELECT", "INSERT"}),
+    "llm_calls": frozenset({"SELECT", "INSERT"}),
 }
 
 # Privileges that must never be held on any table by the runtime role.
