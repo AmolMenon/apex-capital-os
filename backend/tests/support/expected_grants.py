@@ -18,6 +18,9 @@ TABLE_PRIVILEGES = {
     # Phase 2: append-only audit trail and LLM ledger.
     "agent_job_events": frozenset({"SELECT", "INSERT"}),
     "llm_calls": frozenset({"SELECT", "INSERT"}),
+    # Phase 2b: limits are operator-set; usage rows are never deleted by the app.
+    "workspace_budgets": frozenset({"SELECT"}),
+    "workspace_usage": frozenset({"SELECT", "INSERT", "UPDATE"}),
 }
 
 # Privileges that must never be held on any table by the runtime role.

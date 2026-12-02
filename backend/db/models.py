@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Float, Text, ForeignKey, DateTime, Boolean, Enum, Table, UniqueConstraint, Index
+from sqlalchemy import Column, Integer, BigInteger, String, Float, Text, ForeignKey, DateTime, Date, Boolean, Enum, Table, UniqueConstraint, Index, CheckConstraint
 from sqlalchemy.orm import relationship
 from datetime import datetime
 import enum
@@ -715,3 +715,35 @@ class LLMCall(Base):
     cost_usd = Column(Float, nullable=True)
     latency_ms = Column(Integer, nullable=False, default=0)
     created_at = Column(DateTime, nullable=False)
+
+
+# --------------------------------------------------------------------------- Phase 2b: tenant budgets
+class WorkspaceBudget(Base):
+    """Per-workspace monthly limits. NULL = no limit (usage is still tracked).
+    Runtime role: SELECT only (limits are set by operators, not by the app)."""
+    __tablename__ = "workspace_budgets"
+    __table_args__ = (
+        CheckConstraint("monthly_token_limit IS NULL OR monthly_token_limit >= 0", name="ck_budget_tokens_nonneg"),
+        CheckConstraint("monthly_cost_limit_usd IS NULL OR monthly_cost_limit_usd >= 0", name="ck_budget_cost_nonneg"),
+    )
+    workspace_id = Column(Integer, ForeignKey("workspaces.id", ondelete="CASCADE"), primary_key=True)
+    monthly_token_limit = Column(BigInteger, nullable=True)
+    monthly_cost_limit_usd = Column(Float, nullable=True)
+    updated_at = Column(DateTime, nullable=False)
+
+
+class WorkspaceUsage(Base):
+    """Per-workspace, per-month usage with in-flight reservations.
+    Cost is tracked only for priced models; unpriced token use is kept separately."""
+    __tablename__ = "workspace_usage"
+    __table_args__ = (
+        CheckConstraint("tokens_reserved >= 0 AND cost_reserved_usd >= 0", name="ck_usage_reserved_nonneg"),
+    )
+    workspace_id = Column(Integer, ForeignKey("workspaces.id", ondelete="CASCADE"), primary_key=True)
+    period_start = Column(Date, primary_key=True)
+    tokens_reserved = Column(BigInteger, nullable=False, default=0)
+    tokens_used = Column(BigInteger, nullable=False, default=0)
+    cost_reserved_usd = Column(Float, nullable=False, default=0.0)
+    cost_used_usd = Column(Float, nullable=False, default=0.0)
+    unpriced_tokens_used = Column(BigInteger, nullable=False, default=0)
+    updated_at = Column(DateTime, nullable=False)

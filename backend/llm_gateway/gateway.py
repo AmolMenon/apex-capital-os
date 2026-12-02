@@ -36,7 +36,9 @@ class LLMGateway:
         self._prices = cfg.price_table(settings)
 
     # ------------------------------------------------------------------ public
-    def generate(self, req: LLMRequest, *, recorder: Optional[Recorder] = None) -> LLMResult:
+    def generate(self, req: LLMRequest, *, recorder: Optional[Recorder] = None, budget=None) -> LLMResult:
+        """`budget`: optional hook with reserve(tokens, cost_usd) / settle(r, tokens, cost) /
+        release(r); a reservation is taken before every provider call."""
         route = cfg.resolve_route(req.purpose, self._settings, req.model)
         provider = self._providers.get(route.provider)
         if provider is None or not provider.configured():
@@ -50,7 +52,7 @@ class LLMGateway:
                             timeout_s=route.timeout_s, json_schema=schema)
 
         usage, started, attempts = Usage(), time.monotonic(), 0
-        resp, attempts = self._call_with_retries(provider, route, call, req, usage, attempts, recorder)
+        resp, attempts = self._call_with_retries(provider, route, call, req, usage, attempts, recorder, budget)
         if schema is None:
             return self._result(route, req, resp.text or "", None, usage, started, attempts)
 
@@ -62,7 +64,7 @@ class LLMGateway:
             repair = ProviderCall(**{**call.__dict__, "prompt": (
                 f"{req.prompt}\n\nYour previous answer was rejected: {first}. "
                 "Return only a JSON object that satisfies the required schema.")})
-            resp, attempts = self._call_with_retries(provider, route, repair, req, usage, attempts, recorder)
+            resp, attempts = self._call_with_retries(provider, route, repair, req, usage, attempts, recorder, budget)
             data, output = self._parse(resp, req)
             repaired = True
         result = self._result(route, req, data, output, usage, started, attempts)
@@ -70,13 +72,22 @@ class LLMGateway:
         return result
 
     # ------------------------------------------------------------------ internals
-    def _call_with_retries(self, provider, route, call, req, usage, attempts, recorder):
+    def _estimate(self, route, call) -> tuple[int, Optional[float]]:
+        """Upper-bound reservation: ~1 token per 3 input characters plus the full output allowance."""
+        chars = len(call.system) + len(call.prompt) + (len(json.dumps(call.json_schema)) if call.json_schema else 0)
+        input_est, output_est = chars // 3 + 1, call.max_tokens
+        return input_est + output_est, cfg.cost_usd(self._prices, route.provider, route.model, input_est, output_est)
+
+    def _call_with_retries(self, provider, route, call, req, usage, attempts, recorder, budget=None):
         for retry in range(route.max_retries + 1):
             attempts += 1
+            reservation = budget.reserve(*self._estimate(route, call)) if budget is not None else None
             t0 = time.monotonic()
             try:
                 resp = provider.call(call)
             except LLMGatewayError as exc:
+                if reservation is not None:
+                    budget.release(reservation)
                 self._record(recorder, route, req, attempts, exc.code, Usage(), t0)
                 logger.warning("llm call failed provider=%s model=%s purpose=%s attempt=%d code=%s",
                                route.provider, route.model, req.purpose, attempts, exc.code)
@@ -85,8 +96,16 @@ class LLMGateway:
                 delay = min(BACKOFF_CAP_S, BACKOFF_BASE_S * (2 ** retry)) * (0.5 + self._rand())
                 self._sleep(max(delay, exc.retry_after or 0.0))
                 continue
+            except BaseException:
+                if reservation is not None:
+                    budget.release(reservation)
+                raise
             call_usage = Usage(resp.input_tokens, resp.output_tokens)
             usage.add(call_usage)
+            if reservation is not None:
+                budget.settle(reservation, resp.input_tokens + resp.output_tokens,
+                              cfg.cost_usd(self._prices, route.provider, route.model,
+                                           resp.input_tokens, resp.output_tokens))
             self._record(recorder, route, req, attempts, "succeeded", call_usage, t0)
             logger.info("llm call ok provider=%s model=%s purpose=%s attempt=%d in=%d out=%d",
                         route.provider, route.model, req.purpose, attempts, resp.input_tokens, resp.output_tokens)

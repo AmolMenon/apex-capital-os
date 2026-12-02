@@ -21,6 +21,7 @@ from typing import Callable, Optional
 from sqlalchemy import or_
 
 from agent_runtime.agent import AgentRegistry, default_registry
+from agent_runtime.budget import WorkspaceBudgetGuard
 from agent_runtime.common import record_event, utcnow
 from agent_runtime.context import AgentContext
 from agent_runtime.errors import AgentRuntimeError, InvalidAgentOutput, JobCancelled, LeaseLost
@@ -107,7 +108,8 @@ class Worker:
     def _execute(self, db, job: AgentJob) -> None:
         agent = self.registry.get(job.agent_name)
         ctx = AgentContext(db=db, job=job, agent=agent, gateway=self.gateway, worker_id=self.worker_id,
-                           clock=self.clock, lease_seconds=self.lease_seconds)
+                           clock=self.clock, lease_seconds=self.lease_seconds,
+                           budget=WorkspaceBudgetGuard(self.session_factory, job.workspace_id, clock=self.clock))
         try:
             inp = agent.input_model.model_validate_json(job.input_json)
             output = agent.run(ctx, inp)

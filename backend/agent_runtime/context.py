@@ -13,7 +13,7 @@ from llm_gateway.types import LLMCallRecord, LLMRequest, LLMResult, Usage
 
 class AgentContext:
     def __init__(self, *, db, job: AgentJob, agent, gateway, worker_id: str, clock, lease_seconds: int,
-                 tools=None):
+                 tools=None, budget=None):
         self.db = db
         self._job = job
         self._agent = agent
@@ -22,6 +22,7 @@ class AgentContext:
         self._clock = clock
         self._lease_seconds = lease_seconds
         self._tools = TOOLS if tools is None else tools
+        self._budget = budget
         self.usage = Usage()
         self.cost_usd = None
         self.job_id = job.public_id
@@ -33,7 +34,7 @@ class AgentContext:
     def llm(self, request: LLMRequest) -> LLMResult:
         request.metadata = {**request.metadata, "workspace_id": self.workspace_id, "job_id": self._job.id,
                             "agent": self._agent.name}
-        result = self._gateway.generate(request, recorder=self._ledger)
+        result = self._gateway.generate(request, recorder=self._ledger, budget=self._budget)
         self.usage.add(result.usage)
         if result.cost_usd is not None:
             self.cost_usd = (self.cost_usd or 0.0) + result.cost_usd

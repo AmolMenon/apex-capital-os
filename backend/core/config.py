@@ -38,6 +38,13 @@ class Settings(BaseSettings):
     # JSON {"provider:model": {"input_per_mtok": x, "output_per_mtok": y}} in USD.
     # Unpriced models report cost as None (never guessed).
     LLM_PRICES_JSON: str = ""
+    # Default monthly limits for workspaces without a workspace_budgets row
+    # (None = unlimited; usage is always tracked).
+    BUDGET_DEFAULT_MONTHLY_TOKENS: Optional[int] = None
+    BUDGET_DEFAULT_MONTHLY_COST_USD: Optional[float] = None
+    # Agent worker process (python -m agent_runtime.worker)
+    WORKER_POLL_SECONDS: float = 2.0
+    WORKER_LEASE_SECONDS: int = 300
 
     APEX_EXTRACTION_PROVIDER: Optional[str] = None
     APEX_EXTRACTION_MODEL: Optional[str] = None

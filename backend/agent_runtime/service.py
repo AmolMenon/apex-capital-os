@@ -87,11 +87,21 @@ class JobService:
             raise JobNotFound("job not found")
         return job
 
-    def list_for_decision(self, user, decision_id: int) -> list[AgentJob]:
+    def workspace_for_decision(self, user, decision_id: int) -> int:
+        return self._decision_workspace(user, decision_id)
+
+    def find_idempotent(self, user, decision_id: int, key: str) -> Optional[AgentJob]:
+        return self._by_key(self._decision_workspace(user, decision_id), key)
+
+    def list_for_decision(self, user, decision_id: int, limit: Optional[int] = None,
+                          before_id: Optional[int] = None) -> list[AgentJob]:
         workspace_id = self._decision_workspace(user, decision_id)
-        return (self.db.query(AgentJob)
-                .filter(AgentJob.workspace_id == workspace_id, AgentJob.decision_id == decision_id)
-                .order_by(AgentJob.id.desc()).all())
+        q = (self.db.query(AgentJob)
+             .filter(AgentJob.workspace_id == workspace_id, AgentJob.decision_id == decision_id))
+        if before_id is not None:
+            q = q.filter(AgentJob.id < before_id)
+        q = q.order_by(AgentJob.id.desc())
+        return q.limit(limit).all() if limit else q.all()
 
     def cancel(self, user, job_public_id: str) -> AgentJob:
         job = self.get(user, job_public_id)
