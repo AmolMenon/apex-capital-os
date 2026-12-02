@@ -15,6 +15,10 @@ echo "================================================="
 echo "Starting FastAPI Backend..."
 cd backend || exit
 source venv/bin/activate
+# The schema is managed only by Alembic (the app no longer creates tables at
+# start-up). Start Postgres with `docker compose up -d db` and set
+# DATABASE_URL=postgresql://postgres:postgres@localhost:5432/apex_dev
+alembic upgrade head || { echo "alembic upgrade head failed; is the database running?"; exit 1; }
 # Run backend in the background
 uvicorn main:app --reload --port 8000 &
 BACKEND_PID=$!

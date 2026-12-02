@@ -9,6 +9,9 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from db.database import Base
 
+# Unit tier: no Postgres needed (Phase 1 Stage 1.0a test tiers, see conftest.py).
+pytestmark = pytest.mark.unit
+
 # STATIC BENCHMARK DATA
 MOCK_EXCELLENT_DECK = {
     "deck.pdf": "We reached $5M ARR growing 120% YoY. CAC is $500, LTV is $5000. Team includes 3 ex-Stripe engineers. Market size is $10B based on Gartner report.",

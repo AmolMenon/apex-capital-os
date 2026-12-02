@@ -7,6 +7,9 @@ from core.config import Settings, settings
 from reasoning_engine.adaptive_controller import AdaptiveReasoningController
 from services.llm_provider import BaseLLMProvider, DeterministicTestProvider, LLMNotConfiguredError
 
+# Unit tier: no Postgres needed (Phase 1 Stage 1.0a test tiers, see conftest.py).
+pytestmark = pytest.mark.unit
+
 
 def test_adaptive_controller_uses_configured_provider_by_default(db):
     # APP_ENV=test + APEX_LLM_MODE=test (conftest) -> the deterministic test provider.

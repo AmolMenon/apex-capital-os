@@ -1,6 +1,9 @@
 import pytest
 from services.delta_service import DeltaService
 
+# Unit tier: no Postgres needed (Phase 1 Stage 1.0a test tiers, see conftest.py).
+pytestmark = pytest.mark.unit
+
 def test_normalize_text():
     assert DeltaService.normalize_text("The CTO Left!!") == "the cto left"
     assert DeltaService.normalize_text("  SPACES  ") == "spaces"

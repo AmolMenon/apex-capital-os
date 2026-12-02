@@ -18,7 +18,10 @@ from db import models
 # access to the values within the .ini file in use.
 config = context.config
 
-config.set_main_option("sqlalchemy.url", settings.DATABASE_URL)
+# settings.DATABASE_URL is already normalised to the psycopg2 driver. ConfigParser
+# treats "%" as interpolation, so escape it (URL-encoded passwords contain "%").
+if config.attributes.get("connection") is None:
+    config.set_main_option("sqlalchemy.url", settings.DATABASE_URL.replace("%", "%%"))
 
 # Interpret the config file for Python logging.
 # This line sets up loggers basically.
@@ -69,6 +72,14 @@ def run_migrations_online() -> None:
     and associate a connection with the context.
 
     """
+    # The migration harness (tests/migrations) passes an explicit owner-role
+    # connection so tests can migrate as the schema owner while the application
+    # itself connects as the unprivileged role.
+    injected = config.attributes.get("connection")
+    if injected is not None:
+        _configure_and_run(injected)
+        return
+
     connectable = engine_from_config(
         config.get_section(config.config_ini_section, {}),
         prefix="sqlalchemy.",
@@ -76,14 +87,18 @@ def run_migrations_online() -> None:
     )
 
     with connectable.connect() as connection:
-        context.configure(
-            connection=connection, 
-            target_metadata=target_metadata,
-            render_as_batch=True,
-        )
+        _configure_and_run(connection)
 
-        with context.begin_transaction():
-            context.run_migrations()
+
+def _configure_and_run(connection) -> None:
+    context.configure(
+        connection=connection,
+        target_metadata=target_metadata,
+        render_as_batch=True,
+    )
+
+    with context.begin_transaction():
+        context.run_migrations()
 
 
 if context.is_offline_mode():

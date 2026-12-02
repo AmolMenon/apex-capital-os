@@ -1,6 +1,9 @@
 import json
+import logging
 from db.models import Claim, Assumption, EvidenceConflict, EscalationSignal
 from sqlalchemy.orm import Session
+
+logger = logging.getLogger(__name__)
 
 class EscalationPolicyService:
     @staticmethod
@@ -93,8 +96,21 @@ class EscalationPolicyService:
             signals.append(sig)
             
         # Rule 4: Critical Assumptions
-        assumptions = single_perspective.get("assumption_ids", [])
-        for asm_id in assumptions:
+        # assumption_ids come from model output. Only IDs of this decision's own
+        # assumptions may become foreign keys: an invented ID violated the FK on
+        # PostgreSQL, and on SQLite (no FK enforcement) it was stored silently and
+        # could even point at another deal's assumption.
+        assumptions = single_perspective.get("assumption_ids", []) or []
+        own_ids = {
+            row[0] for row in db.query(Assumption.id).filter(Assumption.decision_id == decision_id).all()
+        }
+        unknown = [a for a in assumptions if a not in own_ids]
+        if unknown:
+            logger.warning(
+                "Ignoring %d assumption id(s) from model output that do not belong to decision %s",
+                len(unknown), decision_id,
+            )
+        for asm_id in (a for a in assumptions if a in own_ids):
             sig = EscalationSignal(
                 decision_id=decision_id,
                 evaluation_run_id=evaluation_run_id,

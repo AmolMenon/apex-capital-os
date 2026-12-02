@@ -285,10 +285,14 @@ def test_failed_adaptive_run_is_marked_failed_and_does_not_block_retry(client):
     did = _deal(client, t)["id"]
     db = TestingSessionLocal()
     try:
+        # The pack is reference data seeded by migration d2b1e3f4a5c6; the agent is
+        # test configuration. Ensure each independently.
         if not db.query(m.DomainPack).filter_by(id="venture_capital").first():
             db.add(m.DomainPack(id="venture_capital", name="VC", description="test", config_json="{}"))
+            db.flush()
+        if not db.query(m.ReasoningAgent).filter_by(id="p0_analyst").first():
             db.add(m.ReasoningAgent(id="p0_analyst", domain_pack_id="venture_capital", name="Analyst", system_prompt="x", capabilities_json="{}"))
-            db.commit()
+        db.commit()
     finally:
         db.close()
     app.dependency_overrides[get_llm_provider] = lambda: StubProvider(fail_with=LLMProviderException("down"))

@@ -1,0 +1,26 @@
+"""Expected privileges of the runtime database role, per stage (Phase 1 plan §J).
+
+The catalog test (tests/test_expected_grants.py) compares the live Postgres
+catalog with this specification, so any grant drift (a new privilege, a missing
+one, a new table without a decision) fails CI. Later stages add their rows here
+as grants tighten (e.g. Stage 1.1 makes the workspace tables SELECT-only).
+"""
+
+STAGE = "1.0a"
+
+# Default for every application table not listed below.
+DEFAULT_TABLE_PRIVILEGES = frozenset({"SELECT", "INSERT", "UPDATE", "DELETE"})
+
+# Tables with a non-default privilege set.
+TABLE_PRIVILEGES = {
+    # Only migrations (the owner) may write the migration version.
+    "alembic_version": frozenset({"SELECT"}),
+}
+
+# Privileges that must never be held on any table by the runtime role.
+FORBIDDEN_TABLE_PRIVILEGES = frozenset({"TRUNCATE", "REFERENCES", "TRIGGER"})
+
+SEQUENCE_PRIVILEGES = frozenset({"USAGE", "SELECT"})
+
+# Role attributes: all must be false.
+FORBIDDEN_ROLE_ATTRIBUTES = ("rolsuper", "rolcreaterole", "rolcreatedb", "rolreplication", "rolbypassrls")
