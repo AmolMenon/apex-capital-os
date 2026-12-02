@@ -1,5 +1,7 @@
 # Apex Capital OS
 
+[![CI](https://github.com/AmolMenon/apex-capital-os/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/AmolMenon/apex-capital-os/actions/workflows/ci.yml?query=branch%3Amain)
+
 Apex Capital OS is a decision-support infrastructure designed for evidence-intensive investment workflows. It bridges the gap between raw data analysis and human investment committee (IC) decisions by structurally enforcing evidence integrity and explicitly blocking decisions when material conflicts exist.
 
 ## 1. The Investment Workflow Problem
