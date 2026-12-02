@@ -2,25 +2,33 @@ import pytest
 from fastapi.testclient import TestClient
 from fastapi import Depends
 from main import app
-from db.database import SessionLocal, Base, engine
+from db.database import SessionLocal
 from db.models import User, RoleEnum
 from auth.password import get_password_hash
 from core.config import settings
 from auth.dependencies import require_roles
 import os
 
-# Mount a temporary route for testing roles
-@app.get("/api/v1/route_admin_only")
+# Temporary route for testing roles. Mounted for this module only (it used to be
+# added at import time, i.e. during collection, leaking into every other module).
 def route_admin_only(user=Depends(require_roles([RoleEnum.ADMIN]))):
     return {"status": "ok", "user_role": user.role}
 
 client = TestClient(app)
 
+# Postgres tier. The schema comes from migrations and the module starts with an
+# empty database (conftest._fresh_data_per_module); the previous per-module
+# create_all/drop_all on the application engine is gone (the app role cannot do
+# DDL, by design).
+
+
 def setup_module(module):
-    Base.metadata.create_all(bind=engine)
+    app.add_api_route("/api/v1/route_admin_only", route_admin_only, methods=["GET"])
+
 
 def teardown_module(module):
-    Base.metadata.drop_all(bind=engine)
+    app.router.routes[:] = [r for r in app.router.routes if getattr(r, "path", None) != "/api/v1/route_admin_only"]
+    app.openapi_schema = None
 
 @pytest.fixture(scope="module")
 def test_db():

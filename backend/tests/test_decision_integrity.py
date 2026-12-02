@@ -9,6 +9,9 @@ from reasoning_engine.integrity_policy import IntegrityPolicy
 from reasoning_engine.adaptive_controller import SynthesisSchemaValidator
 import json
 
+# Unit tier: no Postgres needed (Phase 1 Stage 1.0a test tiers, see conftest.py).
+pytestmark = pytest.mark.unit
+
 @pytest.fixture(scope="function")
 def db_session():
     engine = create_engine("sqlite:///:memory:")

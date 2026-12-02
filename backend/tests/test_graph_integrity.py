@@ -5,6 +5,9 @@ from db.database import Base
 from db.models import Decision, Claim, ChallengeTask, ChallengeFinding, Recommendation, EscalationSignal, EvidenceConflict
 from services.graph_service import GraphService
 
+# Unit tier: no Postgres needed (Phase 1 Stage 1.0a test tiers, see conftest.py).
+pytestmark = pytest.mark.unit
+
 engine = create_engine("sqlite:///:memory:")
 TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 

@@ -2,6 +2,10 @@ import subprocess
 import os
 import sys
 import os
+import pytest
+
+# Unit tier: no Postgres needed (Phase 1 Stage 1.0a test tiers, see conftest.py).
+pytestmark = pytest.mark.unit
 
 def test_quota_missing():
     # Calling the pilot runner without setting AVAILABLE_QUOTA

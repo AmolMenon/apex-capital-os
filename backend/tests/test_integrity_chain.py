@@ -2,7 +2,7 @@ import os
 import json
 import pytest
 from sqlalchemy.orm import Session
-from db.database import SessionLocal, Base, engine
+from db.database import SessionLocal
 from db.models import (
     Workspace, DomainPack, DecisionSubject, Decision,
     Claim, Assumption, EvidenceConflict, Recommendation,
@@ -13,8 +13,7 @@ from reasoning_engine.adaptive_controller import AdaptiveReasoningController
 
 @pytest.fixture(scope="module")
 def db_session():
-    # Make sure we use a clean DB or test DB for this module
-    Base.metadata.create_all(bind=engine)
+    # Postgres tier: migrated schema, empty database per module (conftest).
     db = SessionLocal()
     yield db
     db.close()

@@ -2,6 +2,9 @@ import pytest
 from db.models import ReasoningRun
 from evaluation.run_frozen_pilot import main
 
+# Unit tier: no Postgres needed (Phase 1 Stage 1.0a test tiers, see conftest.py).
+pytestmark = pytest.mark.unit
+
 def test_grader_failure_semantics():
     # If LLMProvider throws LLMProviderException during grading,
     # run.grading_status should be 'INCOMPLETE' and semantic_metrics should be absent/null.

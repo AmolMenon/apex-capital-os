@@ -1,34 +1,19 @@
 import pytest
 from fastapi.testclient import TestClient
 from main import app
-from db.database import SessionLocal, Base, engine
 from db.models import User, Workspace, WorkspaceMembership, Decision, DecisionSubject
 from auth.password import get_password_hash
 from core.config import settings
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
-from db.database import get_db
+from tests.conftest import TestingSessionLocal
 
-SQLALCHEMY_DATABASE_URL = "sqlite:///:memory:"
-engine = create_engine(
-    SQLALCHEMY_DATABASE_URL, 
-    connect_args={"check_same_thread": False},
-    poolclass=StaticPool
-)
-TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+# Postgres tier: runs against the migrated schema as the application role. Each
+# test starts from an empty database via the clean_db fixture (previously a
+# private in-memory SQLite engine with create_all/drop_all and a get_db override).
 
-def override_get_db():
-    try:
-        db = TestingSessionLocal()
-        yield db
-    finally:
-        db.close()
 
 @pytest.fixture(scope="function")
-def setup_auth_db():
+def setup_auth_db(clean_db):
     original_auth = settings.ENABLE_AUTH
-    Base.metadata.create_all(bind=engine)
     db = TestingSessionLocal()
     
     # Create two workspaces
@@ -72,7 +57,6 @@ def setup_auth_db():
     }
 
     db.close()
-    Base.metadata.drop_all(bind=engine)
     app.dependency_overrides.clear()
     settings.ENABLE_AUTH = original_auth
 
@@ -84,7 +68,6 @@ def get_token(client: TestClient, username: str):
     return response.json()["access_token"]
 
 def test_unauthenticated_rejected(setup_auth_db):
-    app.dependency_overrides[get_db] = override_get_db
     client = TestClient(app)
     settings.ENABLE_AUTH = True
     dec_a = setup_auth_db["dec_a"]
@@ -94,7 +77,6 @@ def test_unauthenticated_rejected(setup_auth_db):
     assert response.status_code == 401
 
 def test_cross_workspace_denied(setup_auth_db):
-    app.dependency_overrides[get_db] = override_get_db
     client = TestClient(app)
     settings.ENABLE_AUTH = True
     token_a = get_token(client, "usera@alpha.com")
@@ -127,7 +109,6 @@ def test_cross_workspace_denied(setup_auth_db):
     assert response.status_code == 403 or response.status_code == 404
 
 def test_workspace_member_allowed(setup_auth_db):
-    app.dependency_overrides[get_db] = override_get_db
     client = TestClient(app)
     settings.ENABLE_AUTH = True
     token_a = get_token(client, "usera@alpha.com")
@@ -140,7 +121,6 @@ def test_workspace_member_allowed(setup_auth_db):
     assert response.status_code == 200
 
 def test_deal_list_scoping(setup_auth_db):
-    app.dependency_overrides[get_db] = override_get_db
     client = TestClient(app)
     settings.ENABLE_AUTH = True
     token_a = get_token(client, "usera@alpha.com")

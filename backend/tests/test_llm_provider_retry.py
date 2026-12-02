@@ -2,6 +2,9 @@ import pytest
 from unittest.mock import patch, MagicMock
 from services.llm_provider import LLMProvider, LLMProviderException
 
+# Unit tier: no Postgres needed (Phase 1 Stage 1.0a test tiers, see conftest.py).
+pytestmark = pytest.mark.unit
+
 @patch('requests.post')
 def test_fail_fast_daily_quota(mock_post, monkeypatch):
     monkeypatch.setattr("core.config.settings.APEX_LLM_MODE", "live")

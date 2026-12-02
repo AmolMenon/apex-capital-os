@@ -1,6 +1,9 @@
 import pytest
 from db.models import ModelTelemetry
 
+# Unit tier: no Postgres needed (Phase 1 Stage 1.0a test tiers, see conftest.py).
+pytestmark = pytest.mark.unit
+
 def test_telemetry_aggregation():
     t1 = ModelTelemetry(input_tokens=100, output_tokens=50, latency_ms=1000)
     t2 = ModelTelemetry(input_tokens=200, output_tokens=100, latency_ms=1500)
