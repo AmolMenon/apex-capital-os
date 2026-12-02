@@ -2,6 +2,24 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from pydantic import model_validator
 from typing import Optional
 
+
+def normalize_database_url(url: Optional[str]) -> Optional[str]:
+    """Pin PostgreSQL URLs to the installed psycopg2 driver.
+
+    SQLAlchemy 2.1 resolves a driverless ``postgresql://`` URL to psycopg 3, which
+    is not a dependency; only psycopg2-binary is pinned. Without this, every
+    ``postgres://`` / ``postgresql://`` URL (e.g. Render's connection string)
+    fails at connect time with ``No module named 'psycopg'``. URLs that already
+    name a driver (``postgresql+...://``) and non-Postgres URLs are unchanged.
+    """
+    if not url:
+        return url
+    for prefix in ("postgres://", "postgresql://"):
+        if url.startswith(prefix):
+            return "postgresql+psycopg2://" + url[len(prefix):]
+    return url
+
+
 class Settings(BaseSettings):
     APP_ENV: str = "development"  # development | test | staging | production
     # "live": call the configured LLM provider (requires an API key).
@@ -67,8 +85,7 @@ class Settings(BaseSettings):
 
     @model_validator(mode='after')
     def fix_postgres_url(self) -> 'Settings':
-        if self.DATABASE_URL and self.DATABASE_URL.startswith("postgres://"):
-            self.DATABASE_URL = self.DATABASE_URL.replace("postgres://", "postgresql://", 1)
+        self.DATABASE_URL = normalize_database_url(self.DATABASE_URL)
         return self
         
     @model_validator(mode='after')
