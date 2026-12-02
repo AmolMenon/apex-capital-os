@@ -11,7 +11,18 @@ from db.models import (
     PlatformSourceModel, GraphNode, GraphEdge, Assumption, Prediction, Postmortem, Pattern
 )
 
-def seed_demo_data():
+from core.config import settings
+from db.init_db import UnsafeDatabaseReset, check_reset_allowed
+
+
+def seed_demo_data(confirm=None):
+    """DROPS all tables and loads synthetic demo data. Same safety gate as
+    db/init_db.py: local, disposable database, APP_ENV development/test, and
+    --confirm-reset <exact database name>."""
+    name = check_reset_allowed(settings.DATABASE_URL, settings.APP_ENV)
+    if confirm != name:
+        raise UnsafeDatabaseReset(
+            f"Confirmation required: re-run with --confirm-reset {name} (exact database name)")
     print("Recreating database tables for Phase 4...")
     Base.metadata.drop_all(bind=engine)
     Base.metadata.create_all(bind=engine)
@@ -113,5 +124,19 @@ def seed_demo_data():
     finally:
         db.close()
 
+def main(argv=None):
+    import argparse
+
+    parser = argparse.ArgumentParser(description="DROP all tables and load synthetic demo data (local only).")
+    parser.add_argument("--confirm-reset", metavar="DATABASE_NAME", help="exact name of the database to destroy")
+    args = parser.parse_args(argv)
+    try:
+        seed_demo_data(confirm=args.confirm_reset)
+    except UnsafeDatabaseReset as exc:
+        print(f"REFUSED: {exc}", file=sys.stderr)
+        return 2
+    return 0
+
+
 if __name__ == "__main__":
-    seed_demo_data()
+    sys.exit(main())

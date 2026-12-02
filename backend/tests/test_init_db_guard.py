@@ -141,3 +141,23 @@ def test_confirmed_local_reset_runs(tmp_path):
         assert "decisions" in inspect(eng).get_table_names()
     finally:
         eng.dispose()
+
+
+# --------------------------------------------------------------------------- seed_demo_data.py shares the gate
+@pytest.mark.parametrize("app_env, url, confirm", [
+    ("development", "postgres://u:p@dpg-x.oregon-postgres.render.com/apex_staging", "apex_staging"),
+    ("development", "postgresql://u:p@localhost/apex_production", "apex_production"),
+    ("development", "postgresql://u:p@localhost/apex_dev?host=prod.example.com", "apex_dev"),
+    ("production", "postgresql://u:p@localhost/apex_dev", "apex_dev"),
+    ("development", "postgresql://u:p@localhost/apex_dev", None),
+    ("development", "postgresql://u:p@localhost/apex_dev", "apex_dev_other"),
+])
+def test_seed_demo_data_refuses_before_any_ddl(no_ddl, monkeypatch, app_env, url, confirm):
+    from db import seed_demo_data as seed
+
+    monkeypatch.setattr(seed.settings, "APP_ENV", app_env)
+    monkeypatch.setattr(seed.settings, "DATABASE_URL", url)
+    with pytest.raises(UnsafeDatabaseReset):
+        seed.seed_demo_data(confirm=confirm)
+    argv = ["--confirm-reset", confirm] if confirm else []
+    assert seed.main(argv) == 2
