@@ -1,0 +1,581 @@
+[
+  {
+    "body": {
+      "email": "contract.analyst@example.test",
+      "id": "<id>",
+      "name": "Contract Analyst",
+      "role": "Analyst"
+    },
+    "status": 200,
+    "step": "register"
+  },
+  {
+    "body": {
+      "detail": "The user with this email already exists in the system."
+    },
+    "status": 400,
+    "step": "register_duplicate"
+  },
+  {
+    "body": {
+      "detail": "Incorrect email or password"
+    },
+    "status": 401,
+    "step": "login_bad_password"
+  },
+  {
+    "body": {
+      "access_token": "<access_token>",
+      "refresh_token": "<refresh_token>",
+      "token_type": "bearer"
+    },
+    "status": 200,
+    "step": "login"
+  },
+  {
+    "body": {
+      "email": "contract.analyst@example.test",
+      "id": "<id>",
+      "name": "Contract Analyst",
+      "role": "Analyst"
+    },
+    "status": 200,
+    "step": "me"
+  },
+  {
+    "body": {
+      "detail": "Not authenticated"
+    },
+    "status": 401,
+    "step": "me_unauthenticated"
+  },
+  {
+    "body": {
+      "detail": "Could not validate credentials"
+    },
+    "status": 401,
+    "step": "me_malformed_token"
+  },
+  {
+    "body": {
+      "access_token": "<access_token>",
+      "refresh_token": "<refresh_token>",
+      "token_type": "bearer"
+    },
+    "status": 200,
+    "step": "refresh"
+  },
+  {
+    "body": {
+      "detail": "Could not validate credentials"
+    },
+    "status": 401,
+    "step": "refresh_with_access_token"
+  },
+  {
+    "body": {
+      "detail": "Operation not permitted for your role"
+    },
+    "status": 403,
+    "step": "users_list_as_analyst"
+  },
+  {
+    "body": {
+      "detail": "Provide a title or startup_name."
+    },
+    "status": 422,
+    "step": "create_missing_title"
+  },
+  {
+    "body": {
+      "created_at": "<datetime>",
+      "description": "",
+      "domain_pack_id": "venture_capital",
+      "id": "<id>",
+      "status": "Framing",
+      "subject": {
+        "created_at": "<datetime>",
+        "description": "",
+        "id": "<id>",
+        "metadata_json": null,
+        "name": "Contract Robotics Seed",
+        "updated_at": "<datetime>"
+      },
+      "subject_id": "<id>",
+      "title": "Contract Robotics Seed",
+      "updated_at": "<datetime>"
+    },
+    "status": 200,
+    "step": "create"
+  },
+  {
+    "body": {
+      "created_at": "<datetime>",
+      "description": "",
+      "domain_pack_id": "venture_capital",
+      "id": "<id>",
+      "status": "Framing",
+      "subject": {
+        "created_at": "<datetime>",
+        "description": "",
+        "id": "<id>",
+        "metadata_json": null,
+        "name": "Contract Bio",
+        "updated_at": "<datetime>"
+      },
+      "subject_id": "<id>",
+      "title": "Investment in Contract Bio",
+      "updated_at": "<datetime>"
+    },
+    "status": 200,
+    "step": "create_from_startup_name"
+  },
+  {
+    "body": [
+      {
+        "created_at": "<datetime>",
+        "description": "",
+        "domain_pack_id": "venture_capital",
+        "id": "<id>",
+        "status": "Framing",
+        "subject": {
+          "created_at": "<datetime>",
+          "description": "",
+          "id": "<id>",
+          "metadata_json": null,
+          "name": "Contract Robotics Seed",
+          "updated_at": "<datetime>"
+        },
+        "subject_id": "<id>",
+        "title": "Contract Robotics Seed",
+        "updated_at": "<datetime>"
+      },
+      {
+        "created_at": "<datetime>",
+        "description": "",
+        "domain_pack_id": "venture_capital",
+        "id": "<id>",
+        "status": "Framing",
+        "subject": {
+          "created_at": "<datetime>",
+          "description": "",
+          "id": "<id>",
+          "metadata_json": null,
+          "name": "Contract Bio",
+          "updated_at": "<datetime>"
+        },
+        "subject_id": "<id>",
+        "title": "Investment in Contract Bio",
+        "updated_at": "<datetime>"
+      }
+    ],
+    "status": 200,
+    "step": "list"
+  },
+  {
+    "body": {
+      "created_at": "<datetime>",
+      "description": "",
+      "domain_pack_id": "venture_capital",
+      "id": "<id>",
+      "status": "Framing",
+      "subject": {
+        "created_at": "<datetime>",
+        "description": "",
+        "id": "<id>",
+        "metadata_json": null,
+        "name": "Contract Robotics Seed",
+        "updated_at": "<datetime>"
+      },
+      "subject_id": "<id>",
+      "title": "Contract Robotics Seed",
+      "updated_at": "<datetime>"
+    },
+    "status": 200,
+    "step": "get"
+  },
+  {
+    "body": {
+      "detail": "Decision not found"
+    },
+    "status": 404,
+    "step": "get_missing"
+  },
+  {
+    "body": {
+      "created_at": "<datetime>",
+      "description": "",
+      "domain_pack_id": "venture_capital",
+      "id": "<id>",
+      "status": "Diligence",
+      "subject": {
+        "created_at": "<datetime>",
+        "description": "",
+        "id": "<id>",
+        "metadata_json": null,
+        "name": "Contract Robotics Seed",
+        "updated_at": "<datetime>"
+      },
+      "subject_id": "<id>",
+      "title": "Contract Robotics Seed",
+      "updated_at": "<datetime>"
+    },
+    "status": 200,
+    "step": "patch_status"
+  },
+  {
+    "body": {
+      "timeline": []
+    },
+    "status": 200,
+    "step": "timeline_empty"
+  },
+  {
+    "body": {
+      "detail": "Version comparison is not implemented yet (claims are not versioned per deck)."
+    },
+    "status": 501,
+    "step": "compare"
+  },
+  {
+    "body": {
+      "generated_at": "<generated_at>",
+      "summary": "The Canonical Investment Case has been updated or no review exists yet. Please click 'Refresh Analysis' to generate a new Executive Summary."
+    },
+    "status": 200,
+    "step": "executive_summary"
+  },
+  {
+    "body": {
+      "work_queue": []
+    },
+    "status": 200,
+    "step": "work_queue"
+  },
+  {
+    "body": {
+      "biggest_risk": null,
+      "estimated_readiness_after_today": 10,
+      "latest_version": 1,
+      "progress_since_last_upload": null,
+      "readiness_score": 10,
+      "top_tickets": [],
+      "verdict": "Needs More Validation"
+    },
+    "status": 200,
+    "step": "founder_home_empty"
+  },
+  {
+    "body": [],
+    "status": 200,
+    "step": "evidence_empty"
+  },
+  {
+    "body": {
+      "content": null,
+      "created_at": "<datetime>",
+      "decision_id": "<id>",
+      "evidence_type": "note",
+      "id": "<id>",
+      "metadata_json": "{}",
+      "source_url": null,
+      "title": "Synthetic note"
+    },
+    "status": 200,
+    "step": "add_evidence"
+  },
+  {
+    "body": {
+      "detail": "Unsupported file type '.exe'. Allowed: md, pdf, txt."
+    },
+    "status": 415,
+    "step": "upload_unsupported"
+  },
+  {
+    "body": {
+      "document_id": "<id>",
+      "filename": "deck.txt",
+      "message": "Ingestion successful"
+    },
+    "status": 200,
+    "step": "upload"
+  },
+  {
+    "body": {
+      "deck_title": "deck.txt",
+      "slides": []
+    },
+    "status": 200,
+    "step": "slide_review"
+  },
+  {
+    "body": {
+      "chunks_processed": 2,
+      "extracted_claims": 2,
+      "message": "Extraction complete",
+      "next_start": null,
+      "total_chunks": 2
+    },
+    "status": 200,
+    "step": "extract_claims"
+  },
+  {
+    "body": [
+      {
+        "confidence": 90,
+        "id": "<id>",
+        "provenance_type": "Hard Evidence",
+        "source_chunk_id": "<id>",
+        "statement": "ARR is 2M dollars",
+        "verification_status": "Verified"
+      },
+      {
+        "confidence": 90,
+        "id": "<id>",
+        "provenance_type": "Hard Evidence",
+        "source_chunk_id": "<id>",
+        "statement": "NRR is 140 percent",
+        "verification_status": "Verified"
+      }
+    ],
+    "status": 200,
+    "step": "claims"
+  },
+  {
+    "body": [
+      {
+        "content": null,
+        "created_at": "<datetime>",
+        "decision_id": "<id>",
+        "evidence_type": "note",
+        "id": "<id>",
+        "metadata_json": "{}",
+        "source_url": null,
+        "title": "Synthetic note"
+      },
+      {
+        "content": "Parsed Document (2 chunks)",
+        "created_at": "<datetime>",
+        "decision_id": "<id>",
+        "evidence_type": "Document",
+        "id": "doc_1",
+        "metadata_json": "{}",
+        "source_url": null,
+        "title": "deck.txt"
+      }
+    ],
+    "status": 200,
+    "step": "evidence_after_upload"
+  },
+  {
+    "body": {
+      "biggest_risk": null,
+      "estimated_readiness_after_today": 24,
+      "latest_version": 1,
+      "progress_since_last_upload": null,
+      "readiness_score": 24,
+      "top_tickets": [],
+      "verdict": "Needs More Validation"
+    },
+    "status": 200,
+    "step": "founder_home"
+  },
+  {
+    "body": {
+      "detail": "Human decision not found"
+    },
+    "status": 404,
+    "step": "human_decision_missing"
+  },
+  {
+    "body": {
+      "record_id": "<id>",
+      "status": "success"
+    },
+    "status": 200,
+    "step": "human_decision_pass"
+  },
+  {
+    "body": {
+      "record_id": "<id>",
+      "status": "success"
+    },
+    "status": 200,
+    "step": "human_decision_invest"
+  },
+  {
+    "body": {
+      "ai_confidence": 0,
+      "ai_recommendation": "",
+      "approvers_json": null,
+      "conditions_json": null,
+      "created_at": "<datetime>",
+      "decision_id": "<id>",
+      "human_final_decision": "INVEST",
+      "human_rationale": "Revised synthetic rationale",
+      "id": "<id>",
+      "override_reason": null
+    },
+    "status": 200,
+    "step": "human_decision_latest"
+  },
+  {
+    "body": {
+      "timeline": [
+        {
+          "actor": "<id>",
+          "created_at": "<datetime>",
+          "entity_id": "<id>",
+          "entity_type": "HumanDecisionRecord",
+          "event_type": "HumanDecisionRevised",
+          "id": "<id>",
+          "metadata": {
+            "previous": {
+              "conditions_json": null,
+              "human_final_decision": "PASS",
+              "human_rationale": "Synthetic rationale",
+              "override_reason": null,
+              "recorded_at": "<datetime>"
+            }
+          }
+        }
+      ]
+    },
+    "status": 200,
+    "step": "timeline"
+  },
+  {
+    "body": {
+      "status": "Not Started"
+    },
+    "status": 200,
+    "step": "run_status"
+  },
+  {
+    "body": null,
+    "status": 200,
+    "step": "evaluation_get"
+  },
+  {
+    "body": {
+      "detail": "Node not found or cross-decision"
+    },
+    "status": 404,
+    "step": "adaptive_trace"
+  },
+  {
+    "body": {
+      "created_at": "<datetime>",
+      "decision_id": "<id>",
+      "id": "<id>",
+      "milestones_json": "[]",
+      "status": "Pending",
+      "title": "Execution Plan for Contract Robotics Seed",
+      "updated_at": "<datetime>"
+    },
+    "status": 200,
+    "step": "action_plans"
+  },
+  {
+    "body": {
+      "detail": {
+        "code": "LLM_NOT_CONFIGURED",
+        "message": "No language model is configured for this environment, so AI analysis is unavailable."
+      }
+    },
+    "status": 503,
+    "step": "investor_review_without_llm"
+  },
+  {
+    "body": {
+      "detail": {
+        "code": "LLM_NOT_CONFIGURED",
+        "message": "No language model is configured for this environment, so AI analysis is unavailable."
+      }
+    },
+    "status": 503,
+    "step": "evaluate_adaptive_without_llm"
+  },
+  {
+    "body": {
+      "detail": [
+        {
+          "input": null,
+          "loc": [
+            "query",
+            "actual_outcome"
+          ],
+          "msg": "Field required",
+          "type": "missing"
+        }
+      ]
+    },
+    "status": 422,
+    "step": "archive_missing_outcome"
+  },
+  {
+    "body": {
+      "actual_outcome": "Passed",
+      "created_at": "<datetime>",
+      "decision_id": "<id>",
+      "id": "<id>",
+      "lessons_learned_json": "[]",
+      "predicted_outcome": null,
+      "updated_at": "<datetime>"
+    },
+    "status": 200,
+    "step": "archive"
+  },
+  {
+    "body": {
+      "email": "contract.other@example.test",
+      "id": "<id>",
+      "name": "Other Fund",
+      "role": "Analyst"
+    },
+    "status": 200,
+    "step": "register_other"
+  },
+  {
+    "body": {
+      "access_token": "<access_token>",
+      "refresh_token": "<refresh_token>",
+      "token_type": "bearer"
+    },
+    "status": 200,
+    "step": "login_other"
+  },
+  {
+    "body": {
+      "detail": "Decision not found"
+    },
+    "status": 404,
+    "step": "other_workspace_get"
+  },
+  {
+    "body": {
+      "detail": "Decision not found"
+    },
+    "status": 404,
+    "step": "other_workspace_claims"
+  },
+  {
+    "body": [],
+    "status": 200,
+    "step": "other_workspace_list"
+  },
+  {
+    "body": {
+      "detail": "Not authenticated"
+    },
+    "status": 401,
+    "step": "decision_unauthenticated"
+  },
+  {
+    "body": {
+      "detail": "Not authenticated"
+    },
+    "status": 401,
+    "step": "events_unauthenticated"
+  }
+]
