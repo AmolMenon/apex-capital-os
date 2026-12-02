@@ -56,5 +56,20 @@ def verify_quote(ctx, segment_id: int, quote: str) -> bool:
         raise ToolError("segment not found for this job") from None
 
 
+def ingest_document_version(ctx, version_id: str) -> dict:
+    """Process one stored document version of the job's own decision and workspace."""
+    from docintel.service import DocumentNotFound, DocumentService
+
+    scope = _scope(ctx)
+    try:
+        v = DocumentService(ctx.db).process_stored(scope["workspace_id"], scope["decision_id"], str(version_id),
+                                                   attempt=ctx.attempt, max_attempts=ctx.max_attempts)
+    except DocumentNotFound:
+        raise ToolError("document version not found for this job") from None
+    return {"version_id": v.public_id, "status": v.status, "error_code": v.error_code,
+            "segment_count": v.segment_count}
+
+
 TOOLS: dict[str, Callable] = {"document_chunks": document_chunks, "search_documents": search_documents,
-                              "get_segment": get_segment, "verify_quote": verify_quote}
+                              "get_segment": get_segment, "verify_quote": verify_quote,
+                              "ingest_document_version": ingest_document_version}

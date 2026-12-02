@@ -1,5 +1,10 @@
 """v2 document intelligence API: upload (versioned, deduplicated), document and
-version status, anchored segments, and hybrid search. Tenant-scoped; RFC 7807."""
+version status, anchored segments, hybrid search and (Phase 3B, when document
+storage is enabled) asynchronous ingestion and reprocessing. Tenant-scoped; RFC 7807.
+
+Upload status codes: 201 processed synchronously (storage disabled), 202 stored
+and queued for the worker (storage enabled), 200 identical bytes already uploaded.
+"""
 from __future__ import annotations
 
 from typing import Literal, Optional
@@ -12,10 +17,12 @@ from auth.dependencies import get_current_active_user
 from core.config import settings
 from core.problems import Problem
 from db.database import get_db
-from db.models import DocDocument, DocSegment, DocVersion, WorkspaceMembership
+from blobstore import BlobStoreError
+from db.models import AgentJob, DocDocument, DocSegment, DocVersion
 from docintel import retrieval
 from docintel.errors import DocumentRejected, TOO_LARGE
-from docintel.service import DocumentNotFound, DocumentService, decision_workspace
+from docintel.service import (DocumentNotFound, DocumentService, OriginalNotStored, StorageDisabled,
+                              decision_workspace, ingest_job_key, member_workspaces)
 
 router = APIRouter()
 NOT_FOUND = Problem(404, "NOT_FOUND", "Not found")
@@ -35,6 +42,9 @@ class VersionView(BaseModel):
     segment_count: Optional[int]
     details: Optional[dict]
     embedding_model: Optional[str]
+    stored_original: bool = False
+    reprocess_of: Optional[str] = None
+    job_id: Optional[str] = None
 
 
 class SearchRequest(BaseModel):
@@ -44,15 +54,28 @@ class SearchRequest(BaseModel):
     mode: Literal["hybrid", "keyword", "semantic"] = "hybrid"
 
 
-def _version_view(v: DocVersion, d: DocDocument) -> VersionView:
-    return VersionView(id=v.public_id, document_id=d.public_id, filename=d.filename, version_no=v.version_no,
-                       status=v.status, error_code=v.error_code, format=v.format, size_bytes=v.size_bytes,
-                       content_sha256=v.content_sha256, unit_count=v.unit_count, segment_count=v.segment_count,
-                       details=v.details, embedding_model=v.embedding_model)
+def _version_views(db, versions: list[DocVersion], d: DocDocument) -> list[VersionView]:
+    keys = {ingest_job_key(v.public_id): v for v in versions}
+    jobs = {k: j for k, j in db.query(AgentJob.idempotency_key, AgentJob.public_id)
+            .filter(AgentJob.workspace_id == d.workspace_id, AgentJob.idempotency_key.in_(list(keys))).all()} \
+        if keys else {}
+    sources = {i: p for i, p in db.query(DocVersion.id, DocVersion.public_id).filter(
+        DocVersion.id.in_([v.reprocess_of_id for v in versions if v.reprocess_of_id])).all()}
+    return [VersionView(id=v.public_id, document_id=d.public_id, filename=d.filename, version_no=v.version_no,
+                        status=v.status, error_code=v.error_code, format=v.format, size_bytes=v.size_bytes,
+                        content_sha256=v.content_sha256, unit_count=v.unit_count, segment_count=v.segment_count,
+                        details=v.details, embedding_model=v.embedding_model,
+                        stored_original=v.storage_key is not None, reprocess_of=sources.get(v.reprocess_of_id),
+                        job_id=jobs.get(ingest_job_key(v.public_id)))
+            for v in versions]
 
 
-def _member_workspaces(db, user) -> set[int]:
-    return {w for (w,) in db.query(WorkspaceMembership.workspace_id).filter_by(user_id=user.id).all()}
+def _version_view(db, v: DocVersion, d: DocDocument) -> VersionView:
+    return _version_views(db, [v], d)[0]
+
+
+_member_workspaces = member_workspaces
+STORAGE_UNAVAILABLE = Problem(503, "STORAGE_UNAVAILABLE", "Document storage unavailable", headers={"Retry-After": "30"})
 
 
 async def _read_limited(upload: UploadFile) -> bytes:
@@ -62,7 +85,9 @@ async def _read_limited(upload: UploadFile) -> bytes:
     return data
 
 
-@router.post("/decisions/{decision_id}/documents", response_model=VersionView, status_code=201)
+@router.post("/decisions/{decision_id}/documents", response_model=VersionView, status_code=201,
+             responses={200: {"description": "identical bytes already uploaded"},
+                        202: {"description": "stored and queued for asynchronous ingestion"}})
 async def upload_document(decision_id: int, response: Response, file: UploadFile = File(...),
                           db: Session = Depends(get_db), user=Depends(get_current_active_user)):
     try:
@@ -77,13 +102,36 @@ async def upload_document(decision_id: int, response: Response, file: UploadFile
         raise NOT_FOUND
     except DocumentRejected as exc:
         raise Problem(413 if exc.code == TOO_LARGE else 422, exc.code, "Document rejected")
+    except BlobStoreError:
+        raise STORAGE_UNAVAILABLE  # nothing was recorded; the client may retry
     doc = db.get(DocDocument, version.document_id)
     if not svc.created:
         response.status_code = 200  # identical bytes already ingested
+    elif version.status == "queued":
+        response.status_code = 202
     if version.status in ("rejected", "failed"):
         raise Problem(422, version.error_code or "PROCESSING_FAILED", "Document could not be processed",
                       version_id=version.public_id)
-    return _version_view(version, doc)
+    return _version_view(db, version, doc)
+
+
+@router.post("/documents/versions/{version_id}/reprocess", response_model=VersionView, status_code=202,
+             responses={200: {"description": "a reprocessing of this original is already pending"}})
+def reprocess_version(version_id: str, response: Response, db: Session = Depends(get_db),
+                      user=Depends(get_current_active_user)):
+    """Re-derive segments from the stored original into a new version (no re-upload)."""
+    svc = DocumentService(db)
+    try:
+        version = svc.reprocess(user, version_id)
+    except DocumentNotFound:
+        raise NOT_FOUND
+    except StorageDisabled:
+        raise Problem(409, StorageDisabled.code, "Document storage is not enabled")
+    except OriginalNotStored:
+        raise Problem(409, OriginalNotStored.code, "The original of this version was not stored")
+    if not svc.created:
+        response.status_code = 200
+    return _version_view(db, version, db.get(DocDocument, version.document_id))
 
 
 @router.get("/documents/{document_id}", response_model=list[VersionView])
@@ -92,7 +140,7 @@ def document_versions(document_id: str, db: Session = Depends(get_db), user=Depe
     if doc is None or doc.workspace_id not in _member_workspaces(db, user):
         raise NOT_FOUND
     versions = db.query(DocVersion).filter_by(document_id=doc.id).order_by(DocVersion.version_no.desc()).all()
-    return [_version_view(v, doc) for v in versions]
+    return _version_views(db, versions, doc)
 
 
 @router.get("/documents/versions/{version_id}/segments")

@@ -29,6 +29,8 @@ class AgentContext:
         self.workspace_id = job.workspace_id
         self.decision_id = job.decision_id
         self.user_id = job.created_by
+        self.attempt = job.attempts
+        self.max_attempts = job.max_attempts
 
     # ------------------------------------------------------------------ LLM
     def llm(self, request: LLMRequest) -> LLMResult:

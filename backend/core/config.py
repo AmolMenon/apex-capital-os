@@ -52,6 +52,21 @@ class Settings(BaseSettings):
     DOCINTEL_ZIP_MAX_RATIO: int = 200
     # "local-hash-v1": deterministic local feature-hashing embedding (no network).
     EMBEDDING_MODEL: str = "local-hash-v1"
+    # Vector scoring: "auto" uses pgvector when the extension is installed, else an
+    # exact SQL dot product over real[]; "pgvector" requires it; "array" never uses it.
+    VECTOR_SEARCH: str = "auto"
+
+    # Phase 3B durable document storage. "none" (default) keeps the synchronous
+    # Phase 3A upload path and stores no originals; "local" (development/test only)
+    # and "s3" (any S3-compatible service) store originals write-once and ingest
+    # asynchronously through the agent worker.
+    STORAGE_BACKEND: str = "none"
+    STORAGE_LOCAL_DIR: str = "./data/blobstore"
+    S3_ENDPOINT_URL: Optional[str] = None      # S3-compatible endpoint; None = AWS
+    S3_KMS_KEY_ID: Optional[str] = None        # SSE-KMS key; None = SSE-S3 (AES256)
+    S3_KEY_PREFIX: str = "apex"
+    STORAGE_TIMEOUT_SECONDS: float = 30.0
+    INGEST_MAX_ATTEMPTS: int = 5
     # Agent worker process (python -m agent_runtime.worker)
     WORKER_POLL_SECONDS: float = 2.0
     WORKER_LEASE_SECONDS: int = 300
@@ -140,6 +155,25 @@ class Settings(BaseSettings):
         # legacy "mock" value of APP_MODE) instead of silently treating it as unconfigured.
         if self.APEX_LLM_MODE not in ("live", "test"):
             raise ValueError("APEX_LLM_MODE must be 'live' or 'test'")
+        return self
+
+    @model_validator(mode='after')
+    def validate_storage(self) -> 'Settings':
+        if self.STORAGE_BACKEND not in ("none", "local", "s3"):
+            raise ValueError("STORAGE_BACKEND must be 'none', 'local' or 's3'")
+        if self.VECTOR_SEARCH not in ("auto", "pgvector", "array"):
+            raise ValueError("VECTOR_SEARCH must be 'auto', 'pgvector' or 'array'")
+        if self.STORAGE_BACKEND == "local" and self.APP_ENV in ("staging", "production"):
+            raise ValueError("STORAGE_BACKEND=local is only permitted in development/test")
+        if self.STORAGE_BACKEND == "s3" and not self.S3_BUCKET:
+            raise ValueError("STORAGE_BACKEND=s3 requires S3_BUCKET")
+        if bool(self.S3_ACCESS_KEY_ID) != bool(self.S3_SECRET_ACCESS_KEY):
+            raise ValueError("S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY must be set together")
+        if self.S3_ENDPOINT_URL and not self.S3_ENDPOINT_URL.startswith("https://") \
+                and self.APP_ENV in ("staging", "production"):
+            raise ValueError("S3_ENDPOINT_URL must use https in staging/production")
+        if not 1 <= self.INGEST_MAX_ATTEMPTS <= 20:
+            raise ValueError("INGEST_MAX_ATTEMPTS must be 1-20")
         return self
 
     @model_validator(mode='after')

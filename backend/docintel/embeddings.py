@@ -1,25 +1,50 @@
-"""Segment embeddings.
+"""Segment embedding providers (configurable, local by default).
 
-`local-hash-v1`: deterministic signed feature hashing of word unigrams and
-bigrams into 384 dimensions, L2-normalised. Runs locally (no data leaves the
-service, no network in CI). It captures lexical overlap including word order;
-it is NOT a learned semantic model, and retrieval reports the model name so this
-is never mistaken for one. A learned embedding provider can be added behind the
-same interface (EMBEDDING_MODEL) without schema changes.
+Contract (`EmbeddingProvider`): a stable `name` (stored on every version as
+doc_versions.embedding_model), a fixed `dim`, unit-length float vectors from
+`embed_many(texts)`, and `transmits_content`: whether document text leaves this
+service. Only providers with ``transmits_content = False`` can be registered or
+selected (Phase 3B: no external document transmission). Adding a learned local
+model later is a registration, not a schema change; switching models takes
+effect for new and reprocessed versions, and retrieval only compares vectors of
+the same model.
+
+`local-hash-v1` (default): deterministic signed feature hashing of word unigrams
+and bigrams into 384 dimensions, L2-normalised. It captures lexical overlap
+including word order; it is NOT a learned semantic model, and retrieval reports
+the model name so this is never mistaken for one.
 """
 from __future__ import annotations
 
 import hashlib
 import math
 import re
+from typing import Callable, ClassVar, Protocol, Sequence, runtime_checkable
 
 TOKEN = re.compile(r"[a-z0-9]+(?:[.,][0-9]+)?")
 DIM = 384
+_NAME = re.compile(r"^[a-z0-9][a-z0-9.\-]{1,78}$")
+
+
+class EmbeddingConfigError(ValueError):
+    pass
+
+
+@runtime_checkable
+class EmbeddingProvider(Protocol):
+    name: str
+    dim: int
+    transmits_content: bool
+
+    def embed_many(self, texts: Sequence[str]) -> list[list[float]]: ...
+
+    def embed(self, text: str) -> list[float]: ...
 
 
 class LocalHashEmbedder:
-    name = "local-hash-v1"
-    dim = DIM
+    name: ClassVar[str] = "local-hash-v1"
+    dim: ClassVar[int] = DIM
+    transmits_content: ClassVar[bool] = False
 
     def embed(self, text: str) -> list[float]:
         tokens = TOKEN.findall((text or "").lower())
@@ -36,11 +61,39 @@ class LocalHashEmbedder:
         norm = math.sqrt(sum(v * v for v in vec))
         return [v / norm for v in vec] if norm else vec
 
+    def embed_many(self, texts: Sequence[str]) -> list[list[float]]:
+        return [self.embed(t) for t in texts]
 
-def get_embedder(name: str | None = None):
+
+_PROVIDERS: dict[str, Callable[[], EmbeddingProvider]] = {}
+
+
+def register_provider(name: str, factory: Callable[[], EmbeddingProvider], *, transmits_content: bool) -> None:
+    """Register a provider factory. Providers that send document text anywhere are refused."""
+    if not _NAME.match(name or ""):
+        raise EmbeddingConfigError("invalid embedding provider name")
+    if transmits_content:
+        raise EmbeddingConfigError(
+            f"embedding provider {name!r} transmits document content outside the service; not permitted")
+    if name in _PROVIDERS:
+        raise EmbeddingConfigError(f"embedding provider {name!r} already registered")
+    _PROVIDERS[name] = factory
+
+
+def available_providers() -> list[str]:
+    return sorted(_PROVIDERS)
+
+
+def get_embedder(name: str | None = None) -> EmbeddingProvider:
     from core.config import settings
 
     name = name or settings.EMBEDDING_MODEL
-    if name == LocalHashEmbedder.name:
-        return LocalHashEmbedder()
-    raise ValueError(f"unsupported EMBEDDING_MODEL {name!r}")
+    if name not in _PROVIDERS:
+        raise EmbeddingConfigError(f"unsupported EMBEDDING_MODEL {name!r}; available: {available_providers()}")
+    provider = _PROVIDERS[name]()
+    if provider.name != name or provider.transmits_content or not isinstance(provider, EmbeddingProvider):
+        raise EmbeddingConfigError(f"embedding provider {name!r} violates the provider contract")
+    return provider
+
+
+register_provider(LocalHashEmbedder.name, LocalHashEmbedder, transmits_content=False)

@@ -264,12 +264,31 @@ def bootstrap_owner(env) -> int:
                 "AND d.deptype IN ('a', 'i')))")).all()
             for kind, name in objects:
                 conn.execute(text(f"ALTER {kind} {name} OWNER TO {OWNER_ROLE}"))
+            # Trigger/helper functions (e.g. evidence-integrity guards), not those of extensions.
+            functions = conn.execute(text(
+                "SELECT p.oid::regprocedure::text FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace "
+                "WHERE n.nspname IN ('public', 'ops') AND pg_has_role(current_user, p.proowner, 'USAGE') "
+                "AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid = p.oid AND d.deptype = 'e')")).scalars().all()
+            for signature in functions:
+                conn.execute(text(f"ALTER FUNCTION {signature} OWNER TO {OWNER_ROLE}"))
+            objects = [*objects, *functions]
+            # pgvector is optional (exact array scoring otherwise). It is not a trusted
+            # extension; managed platforms may let only their default user create it,
+            # and this step runs as that user. Best-effort, in a savepoint.
+            vector = "already enabled"
+            if not conn.execute(text("SELECT 1 FROM pg_extension WHERE extname = 'vector'")).scalar():
+                try:
+                    with conn.begin_nested():
+                        conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
+                    vector = "enabled"
+                except Exception:  # noqa: BLE001 - not permitted / not available: fallback scoring
+                    vector = "not available (exact array scoring will be used)"
             conn.execute(text(f"ALTER DEFAULT PRIVILEGES FOR ROLE {OWNER_ROLE} IN SCHEMA public "
                               "GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO apex_app"))
             conn.execute(text(f"ALTER DEFAULT PRIVILEGES FOR ROLE {OWNER_ROLE} IN SCHEMA public "
                               "GRANT USAGE, SELECT ON SEQUENCES TO apex_app"))
         _log(engine, env, "bootstrap-owner", "succeeded")
-        print(f"bootstrap complete: {len(objects)} objects now owned by {OWNER_ROLE}")
+        print(f"bootstrap complete: {len(objects)} objects now owned by {OWNER_ROLE}; pgvector: {vector}")
         return 0
     finally:
         engine.dispose()

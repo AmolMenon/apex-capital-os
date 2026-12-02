@@ -753,25 +753,11 @@ class WorkspaceUsage(Base):
 # New, additive tables alongside the v1 documents/chunks (which v1 keeps using).
 # Tenant scope: workspace (+ decision). Every segment carries a stable source
 # anchor; retrieval and agent tools only ever read within one workspace/decision.
-from sqlalchemy import FetchedValue  # noqa: E402
+from sqlalchemy import FetchedValue, text as sql_text  # noqa: E402
 from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR  # noqa: E402
 from sqlalchemy.ext.compiler import compiles  # noqa: E402
-from sqlalchemy.types import UserDefinedType  # noqa: E402
-
-
-class Vector(UserDefinedType):
-    """pgvector `vector` (unconstrained dimension; the model name records it)."""
-    cache_ok = True
-
-    def get_col_spec(self, **kw):
-        return "vector"
-
-    def bind_processor(self, dialect):
-        def process(value):
-            if value is None or isinstance(value, str):
-                return value
-            return "[" + ",".join(f"{float(x):.6f}" for x in value) + "]"
-        return process
+from sqlalchemy.dialects.postgresql import ARRAY  # noqa: E402
+from sqlalchemy.types import JSON, REAL  # noqa: E402
 
 
 # The SQLite unit tier builds tables with create_all: map PostgreSQL-only types.
@@ -783,11 +769,6 @@ def _jsonb_sqlite(type_, compiler, **kw):
 @compiles(TSVECTOR, "sqlite")
 def _tsvector_sqlite(type_, compiler, **kw):
     return "TEXT"
-
-
-@compiles(Vector, "sqlite")
-def _vector_sqlite(type_, compiler, **kw):
-    return "BLOB"
 
 
 class DocDocument(Base):
@@ -807,7 +788,11 @@ class DocVersion(Base):
     __tablename__ = "doc_versions"
     __table_args__ = (
         UniqueConstraint("document_id", "version_no", name="uq_doc_versions_document_version"),
-        UniqueConstraint("document_id", "content_sha256", name="uq_doc_versions_document_content"),
+        # One upload per (document, bytes); reprocessed versions reuse the bytes (Phase 3B).
+        Index("uq_doc_versions_document_content_upload", "document_id", "content_sha256", unique=True,
+              postgresql_where=sql_text("reprocess_of_id IS NULL"), sqlite_where=sql_text("reprocess_of_id IS NULL")),
+        CheckConstraint("status IN ('queued', 'processing', 'ready', 'failed', 'rejected')",
+                        name="ck_doc_versions_status"),
     )
     id = Column(Integer, primary_key=True)
     public_id = Column(String(36), nullable=False, unique=True, index=True)
@@ -817,7 +802,7 @@ class DocVersion(Base):
     content_sha256 = Column(String(64), nullable=False)
     size_bytes = Column(BigInteger, nullable=False)
     format = Column(String(10), nullable=True)          # pdf | docx | pptx | xlsx
-    status = Column(String(20), nullable=False)          # processing | ready | failed | rejected
+    status = Column(String(20), nullable=False)          # queued | processing | ready | failed | rejected
     error_code = Column(String(60), nullable=True)
     parser = Column(String(60), nullable=True)
     unit_count = Column(Integer, nullable=True)          # pages / slides / sheets / body blocks
@@ -827,6 +812,11 @@ class DocVersion(Base):
     created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     created_at = Column(DateTime, nullable=False)
     processed_at = Column(DateTime, nullable=True)
+    # Phase 3B: object-store key of the original bytes (None: not stored, Phase 3A
+    # synchronous path) and the version this one reprocesses (same bytes).
+    storage_key = Column(String(300), nullable=True)
+    reprocess_of_id = Column(Integer, ForeignKey("doc_versions.id", ondelete="RESTRICT",
+                                                 name="fk_doc_versions_reprocess_of"), nullable=True)
 
 
 class DocSegment(Base):
@@ -851,5 +841,6 @@ class DocSegment(Base):
     # Generated in PostgreSQL by migration c9d0e1f2a3b4 (to_tsvector('english', text));
     # never written by the application.
     tsv = Column(TSVECTOR, nullable=True, server_default=FetchedValue(), server_onupdate=FetchedValue())
-    embedding = Column(Vector(), nullable=True)
+    # Unit-length float4 embedding of `text` (model: doc_versions.embedding_model).
+    embedding = Column(ARRAY(REAL).with_variant(JSON(), "sqlite"), nullable=True)
     created_at = Column(DateTime, nullable=False)

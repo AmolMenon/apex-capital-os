@@ -21,7 +21,7 @@ from typing import Callable, Optional
 
 from sqlalchemy import or_
 
-from agent_runtime.agent import AgentRegistry, default_registry
+from agent_runtime.agent import AgentRegistry, default_registry, run_termination_hook
 from agent_runtime.budget import WorkspaceBudgetGuard
 from agent_runtime.common import record_event, utcnow
 from agent_runtime.context import AgentContext
@@ -179,6 +179,11 @@ class Worker:
         row.error_code, row.error_message = code, message
         record_event(db, row, status, self.actor, now, attempt=row.attempts, error_code=code,
                      input_tokens=row.input_tokens, output_tokens=row.output_tokens)
+        if status in ("failed", "cancelled"):
+            self._terminated_hook(db, row, status)
+
+    def _terminated_hook(self, db, row, status) -> None:
+        run_termination_hook(self.registry, db, row, status)
 
 
 class WorkerProcess:

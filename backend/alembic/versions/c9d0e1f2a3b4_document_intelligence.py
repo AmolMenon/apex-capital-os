@@ -1,17 +1,20 @@
 """Document intelligence: doc_documents, doc_versions, doc_segments (Phase 3A)
 
-Additive. v1 documents/chunks are untouched. On PostgreSQL this also enables the
-pgvector extension (semantic retrieval) and makes doc_segments.tsv a generated
-full-text column with a GIN index. The runtime role gets the default DML grants
+Additive. v1 documents/chunks are untouched. On PostgreSQL doc_segments.tsv is a
+generated full-text column with a GIN index, and doc_segments.embedding is a
+portable real[] (scored by pgvector when the extension is installed, otherwise by
+an exact SQL dot product: docintel/retrieval.py). The runtime role gets the default DML grants
 (from e3f4a5b6c7d8) except DELETE/TRUNCATE on doc_segments and doc_versions:
 extracted evidence and version history are never deleted by the application.
 
 Classification: additive
-Data at risk: none (three new, empty tables; extension creation is idempotent).
+Data at risk: none (three new, empty tables).
 Forward-fix: correct in a new migration via the approved db-migrate workflow.
-Note: pgvector is not a trusted extension. A non-superuser owner can only use it
-if the platform has enabled/allow-listed it for the database; otherwise this
-migration stops with a clear message (Stage 1.0b spike item).
+Note (Phase 3B revision, before merge): this migration originally REQUIRED the
+pgvector extension and stopped when the migration role could not create it.
+pgvector is not a trusted extension, so a non-superuser owner (Render's
+SQL-created apex_owner) may be unable to create it. It now only tries, inside a
+savepoint, and the schema no longer depends on it (docs/runbooks/pgvector-render.md).
 
 Revision ID: c9d0e1f2a3b4
 Revises: b8c9d0e1f2a3
@@ -32,35 +35,25 @@ depends_on: Union[str, Sequence[str], None] = None
 classification: str = "additive"
 
 
-def _ensure_vector_extension() -> None:
-    """pgvector is not a trusted extension: a non-superuser owner cannot create it.
-    Managed platforms enable it for the database; if it is neither present nor
-    creatable, fail with a clear instruction (the whole migration run rolls back)."""
+def _try_enable_vector() -> None:
+    """Best-effort: enable pgvector for faster scoring. Never required; a refusal
+    (extension not available or not permitted for this role) is not an error."""
     bind = op.get_bind()
     if bind.execute(sa.text("SELECT 1 FROM pg_extension WHERE extname = 'vector'")).scalar():
         return
-    can_create = bind.execute(sa.text(
-        "SELECT rolsuper FROM pg_roles WHERE rolname = current_user")).scalar()
-    available = bind.execute(sa.text(
-        "SELECT 1 FROM pg_available_extensions WHERE name = 'vector'")).scalar()
-    if not available or not can_create:
-        # Try anyway: some platforms allow-list extensions for non-superusers.
-        try:
-            with bind.begin_nested():
-                bind.execute(sa.text("CREATE EXTENSION IF NOT EXISTS vector"))
-            return
-        except Exception:
-            raise RuntimeError(
-                "The pgvector extension is required (Phase 3A). It is not installed and the migration "
-                "role cannot create it: enable 'vector' for this database on the platform, then re-run."
-            ) from None
-    bind.execute(sa.text("CREATE EXTENSION IF NOT EXISTS vector"))
+    if not bind.execute(sa.text("SELECT 1 FROM pg_available_extensions WHERE name = 'vector'")).scalar():
+        return
+    try:
+        with bind.begin_nested():
+            bind.execute(sa.text("CREATE EXTENSION IF NOT EXISTS vector"))
+    except Exception:
+        pass  # exact array scoring is used instead
 
 
 def upgrade() -> None:
     pg = op.get_bind().dialect.name == "postgresql"
     if pg:
-        _ensure_vector_extension()
+        _try_enable_vector()
     json_type = postgresql.JSONB() if pg else sa.JSON()
 
     op.create_table(
@@ -140,10 +133,8 @@ def upgrade() -> None:
         sa.PrimaryKeyConstraint('id'),
         sa.UniqueConstraint('version_id', 'seq', name='uq_doc_segments_version_seq'),
     )
-    if pg:
-        op.execute("ALTER TABLE doc_segments ADD COLUMN embedding vector")
-    else:
-        op.add_column('doc_segments', sa.Column('embedding', sa.LargeBinary(), nullable=True))
+    op.add_column('doc_segments', sa.Column(
+        'embedding', postgresql.ARRAY(sa.REAL()) if pg else sa.JSON(), nullable=True))
     op.create_index('ix_doc_segments_version_id', 'doc_segments', ['version_id'])
     op.create_index('ix_doc_segments_scope', 'doc_segments', ['workspace_id', 'decision_id'])
     op.create_index('ix_doc_segments_tsv', 'doc_segments', ['tsv'], postgresql_using='gin')
@@ -165,4 +156,4 @@ def downgrade() -> None:
     op.drop_index('ix_doc_documents_public_id', table_name='doc_documents')
     op.drop_index('ix_doc_documents_decision_id', table_name='doc_documents')
     op.drop_table('doc_documents')
-    # The vector extension is left in place (other objects may depend on it).
+    # A vector extension, if enabled, is left in place (other objects may depend on it).

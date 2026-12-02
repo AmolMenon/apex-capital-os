@@ -1,11 +1,13 @@
 # Runtime dependencies, fully pinned (Phase 0). Regenerate with scripts/lock_requirements.sh.
-# Top-level: fastapi uvicorn[standard] sqlalchemy pydantic pydantic-settings python-multipart python-pptx python-docx openpyxl
+# Top-level: fastapi uvicorn[standard] sqlalchemy pydantic pydantic-settings python-multipart python-pptx python-docx openpyxl boto3
 #            requests bcrypt PyJWT alembic psycopg2-binary PyMuPDF sse-starlette
 alembic==1.20.1
 annotated-doc==0.0.7
 annotated-types==0.8.0
 anyio==4.16.0
 bcrypt==5.0.0
+boto3==1.44.17
+botocore==1.44.17
 certifi==2026.11.20
 charset-normalizer==3.5.3
 click==8.5.1
@@ -15,6 +17,7 @@ flatbuffers==25.12.19
 h11==0.16.0
 httptools==0.9.0
 idna==3.20
+jmespath==1.1.0
 lxml==6.2.1
 Mako==1.4.3
 MarkupSafe==3.0.4
@@ -35,12 +38,15 @@ PyJWT==2.15.1
 pymupdf4llm==2.2
 pymupdf==2.2
 pymupdf_layout==2.2
+python-dateutil==2.9.0.post0
 python-docx==1.2.0
 python-dotenv==1.2.4
 python-multipart==0.0.34
 python-pptx==1.0.2
 PyYAML==6.0.4
 requests==2.34.2
+s3transfer==0.19.3
+six==1.17.0
 SQLAlchemy==2.1.9
 sse-starlette==3.7.1
 starlette==1.10.0

@@ -234,9 +234,13 @@ def test_render_like_bootstrap_end_to_end(fresh_db, capsys):
             "SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace "
             "WHERE n.nspname IN ('public', 'ops') AND c.relkind IN ('r','S','v') "
             "AND pg_get_userbyid(c.relowner) <> 'apex_owner'")).scalars().all()
+        funcs_not_moved = c.execute(text(
+            "SELECT p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace "
+            "WHERE n.nspname IN ('public', 'ops') AND pg_get_userbyid(p.proowner) <> 'apex_owner' "
+            "AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid = p.oid AND d.deptype = 'e')")).scalars().all()
         log = c.execute(text("SELECT action, status, git_sha, actor, run_id FROM ops.migration_log ORDER BY id")).all()
     eng.dispose()
-    assert not_moved == []
+    assert not_moved == [] and funcs_not_moved == []
     assert ("upgrade", "succeeded", "abc123", "operator-test", "42") in [tuple(r) for r in log]
     assert any(r[0] == "bootstrap-owner" and r[1] == "succeeded" for r in log)
 
@@ -263,17 +267,31 @@ def _platform_enables_pgvector(db_url):
     eng.dispose()
 
 
-def test_upgrade_without_pgvector_fails_clearly_and_applies_nothing(fresh_db, capsys):
+def test_upgrade_without_pgvector_succeeds_and_retrieval_falls_back(fresh_db, capsys, monkeypatch):
+    """Phase 3B: a platform that does not let the (non-superuser) migration role
+    create pgvector must still migrate; vector scoring then uses exact real[] math."""
+    from sqlalchemy.orm import Session
+
+    from core.config import settings
+    from docintel import retrieval
+
     _ensure_render_sim()
     db_url = fresh_db("apex_novector_test", owner=RENDER_SIM)
     env = {"MIGRATION_DATABASE_URL": _url(db_url, RENDER_SIM, SIM_PASSWORD)}
-    with pytest.raises(RuntimeError, match="pgvector extension is required"):
-        mr.main(["upgrade"], env=env)
+    assert mr.main(["upgrade"], env=env) == 0, capsys.readouterr().err
     eng = create_engine(db_url, poolclass=NullPool)
-    with eng.connect() as c:
-        tables = c.execute(text("SELECT count(*) FROM pg_tables WHERE schemaname = 'public'")).scalar()
-    eng.dispose()
-    assert tables == 0   # transactional DDL: the failed run left nothing behind
+    try:
+        with Session(eng) as s:
+            assert s.execute(text("SELECT count(*) FROM pg_extension WHERE extname = 'vector'")).scalar() == 0
+            assert s.execute(text("SELECT data_type FROM information_schema.columns "
+                                  "WHERE table_name = 'doc_segments' AND column_name = 'embedding'")).scalar() == "ARRAY"
+            assert retrieval.vector_backend(s) == "array"
+            assert retrieval.search(s, workspace_id=1, decision_id=1, query="revenue", mode="semantic") == []
+            monkeypatch.setattr(settings, "VECTOR_SEARCH", "pgvector")
+            with pytest.raises(retrieval.VectorBackendUnavailable):
+                retrieval.vector_backend(s)
+    finally:
+        eng.dispose()
 
 
 def test_set_role_passwords_refuses_privileged_target(fresh_db, capsys):

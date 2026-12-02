@@ -23,7 +23,8 @@ TABLE_PRIVILEGES = {
     "workspace_usage": frozenset({"SELECT", "INSERT", "UPDATE"}),
     # Phase 3A: extracted evidence and version history are never deleted by the app.
     "doc_versions": frozenset({"SELECT", "INSERT", "UPDATE"}),
-    "doc_segments": frozenset({"SELECT", "INSERT", "UPDATE"}),
+    # Phase 3B: segments are immutable evidence (also enforced by trigger).
+    "doc_segments": frozenset({"SELECT", "INSERT"}),
 }
 
 # Privileges that must never be held on any table by the runtime role.

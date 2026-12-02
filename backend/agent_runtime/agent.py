@@ -17,6 +17,13 @@ class Agent(abc.ABC):
     max_attempts: ClassVar[int] = 3
     # A job must belong to a decision (deal) for decision-scoped agents.
     requires_decision: ClassVar[bool] = True
+    # False for system agents that only the platform enqueues (e.g. document ingestion).
+    user_enqueueable: ClassVar[bool] = True
+
+    def on_job_terminated(self, db, job, status: str) -> None:
+        """Hook: the job ended 'failed' or 'cancelled' (including without running,
+        e.g. attempts exhausted after lease expiries). Runs inside the worker's
+        finalising transaction; must not commit. Default: nothing."""
 
     @abc.abstractmethod
     def run(self, ctx, inp: AgentInput) -> AgentOutput:
@@ -52,7 +59,27 @@ class AgentRegistry:
         return sorted(self._agents)
 
 
+def run_termination_hook(registry: AgentRegistry, db, job, status: str) -> None:
+    """Call the job's agent hook for a failed/cancelled job inside a savepoint; a hook
+    failure is logged (type only) and never blocks the job's own state change."""
+    import logging
+
+    from agent_runtime.errors import UnknownAgent
+
+    try:
+        agent = registry.get(job.agent_name)
+    except UnknownAgent:
+        return
+    try:
+        with db.begin_nested():
+            agent.on_job_terminated(db, job, status)
+    except Exception as exc:  # noqa: BLE001
+        logging.getLogger("apex.agent_runtime").warning(
+            "job %s: termination hook failed type=%s", job.public_id, type(exc).__name__)
+
+
 def default_registry() -> AgentRegistry:
+    from agent_runtime.agents.document_ingestion import DocumentIngestionAgent
     from agent_runtime.agents.evidence_extraction import EvidenceExtractionAgent
 
-    return AgentRegistry([EvidenceExtractionAgent()])
+    return AgentRegistry([EvidenceExtractionAgent(), DocumentIngestionAgent()])

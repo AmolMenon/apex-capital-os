@@ -13,7 +13,7 @@ from typing import Optional
 from pydantic import ValidationError
 from sqlalchemy.exc import IntegrityError
 
-from agent_runtime.agent import AgentRegistry, default_registry
+from agent_runtime.agent import AgentRegistry, default_registry, run_termination_hook
 from agent_runtime.common import TERMINAL, record_event, utcnow
 from agent_runtime.errors import IdempotencyConflict, InvalidAgentInput, JobNotFound
 from db.models import AgentJob, Decision, WorkspaceMembership
@@ -42,7 +42,9 @@ class JobService:
 
     # ------------------------------------------------------------------ operations
     def enqueue(self, user, agent_name: str, payload: dict, *, decision_id: int,
-                idempotency_key: Optional[str] = None) -> AgentJob:
+                idempotency_key: Optional[str] = None, commit: bool = True) -> AgentJob:
+        """Create a queued job. With commit=False the job is only flushed, so a caller
+        can make it atomic with its own writes (e.g. a document version)."""
         agent = self.registry.get(agent_name)
         workspace_id = self._decision_workspace(user, decision_id)
         try:
@@ -78,7 +80,10 @@ class JobService:
             return self._same_or_conflict(existing, input_hash)
         record_event(self.db, job, "enqueued", f"user:{user.id}", now, agent=agent.name,
                      agent_version=agent.version, idempotent=bool(idempotency_key))
-        self.db.commit()
+        if commit:
+            self.db.commit()
+        else:
+            self.db.flush()
         return job
 
     def get(self, user, job_public_id: str) -> AgentJob:
@@ -113,6 +118,7 @@ class JobService:
         if job.status == "queued":
             job.status, job.finished_at, job.error_code = "cancelled", now, "CANCELLED"
             record_event(self.db, job, "cancelled", f"user:{user.id}", now, while_status="queued")
+            run_termination_hook(self.registry, self.db, job, "cancelled")
         elif job.cancel_requested_at is None:
             job.cancel_requested_at = now
             record_event(self.db, job, "cancel_requested", f"user:{user.id}", now)
