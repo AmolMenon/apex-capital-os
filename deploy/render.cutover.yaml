@@ -1,0 +1,75 @@
+# STAGE 1.0b CUTOVER BLUEPRINT - NOT ACTIVE.
+# This is the target Render Blueprint for the Stage 1.0b runtime-role cutover. It is
+# NOT read by Render (Render reads /render.yaml). At cutover (runbook
+# docs/runbooks/stage-1.0b-setup.md) it replaces /render.yaml in a reviewed commit.
+# Must pass scripts/check_render_config.py --mode target.
+services:
+  # Backend Web Service
+  - type: web
+    name: apex-backend
+    env: python
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    # Stage 1.0b: no migrations at start-up. Migrations run only through the approved
+    # db-migrate workflow, as the schema owner, before the API is deployed.
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/v1/health/liveness
+    # Deploy manually after db-migrate succeeds (deploy order: migrate, then API).
+    autoDeploy: false
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.18
+      - key: APP_ENV
+        value: staging
+      # Required outside development. Without an API key, AI endpoints return
+      # 503 LLM_NOT_CONFIGURED instead of canned output.
+      - key: APEX_LLM_MODE
+        value: live
+      # apex_app (restricted runtime role) internal connection URL, set as a secret.
+      # Never fromDatabase: that resolves to the database owner.
+      - key: DATABASE_URL
+        sync: false
+      # Refuse to start unless connected as the restricted runtime role.
+      - key: DB_ROLE_ENFORCEMENT
+        value: enforce
+      - key: ENABLE_AUTH
+        value: "True"
+      - key: ENABLE_WORKSPACES
+        value: "True"
+      - key: CORS_ORIGINS
+        sync: false # Must be set to the frontend URL manually
+      - key: JWT_SECRET_KEY
+        sync: false # must be a unique secret of at least 32 characters
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: FILE_STORAGE_PROVIDER
+        value: local
+      # Local storage persistence requires a disk
+    disk:
+      name: apex-uploads
+      mountPath: /opt/render/project/src/data/uploads
+      sizeGB: 1
+
+  # Frontend Web Service (Next.js with SSR)
+  - type: web
+    name: apex-frontend
+    env: node
+    rootDir: frontend
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    envVars:
+      - key: NODE_VERSION
+        value: 22.22.3
+      - key: NEXT_PUBLIC_API_URL
+        sync: false # Must be set to the backend URL manually (e.g. https://apex-backend.onrender.com)
+
+databases:
+  # PostgreSQL Database
+  - name: apex-postgres
+    databaseName: apex_staging
+    user: apex_user
+    plan: free # Stage 1.0b prerequisite D1/D2: replace with the approved paid plan before cutover
