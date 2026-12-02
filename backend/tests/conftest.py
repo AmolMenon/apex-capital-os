@@ -113,6 +113,26 @@ def pytest_collection_modifyitems(config, items):
             item.add_marker(skip)
 
 
+LLM_HOSTS = ("api.anthropic.com", "api.openai.com", "generativelanguage.googleapis.com")
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _no_real_llm_calls():
+    """Any HTTP request to an LLM provider fails the test: CI never calls a real model."""
+    import requests.adapters
+
+    original = requests.adapters.HTTPAdapter.send
+
+    def guarded(self, request, *args, **kwargs):
+        if any(h in (request.url or "") for h in LLM_HOSTS):
+            raise AssertionError(f"real LLM provider call attempted in tests: {request.url.split('?')[0]}")
+        return original(self, request, *args, **kwargs)
+
+    requests.adapters.HTTPAdapter.send = guarded
+    yield
+    requests.adapters.HTTPAdapter.send = original
+
+
 @pytest.fixture(scope="module", autouse=True)
 def _fresh_data_per_module(request):
     """Every postgres-tier module starts from an empty, fully migrated database."""
