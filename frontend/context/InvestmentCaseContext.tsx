@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
 import { InvestmentCaseResponse } from "@/types/investment-case";
 import { InvestmentCaseService } from "@/services/investment-case";
+import { errorMessage } from "@/lib/apiClient";
 
 interface InvestmentCaseContextValue {
   investmentCase: InvestmentCaseResponse | null;
@@ -30,19 +31,30 @@ export function InvestmentCaseProvider({
       setError(null);
       const data = await InvestmentCaseService.getInvestmentCase(decisionId);
       setInvestmentCase(data);
-    } catch (err: any) {
-      // APM logging
-      setError(err.message || "Failed to load investment case");
+    } catch (err) {
+      setError(errorMessage(err, "Failed to load investment case"));
     } finally {
       setIsLoading(false);
     }
   }, [decisionId]);
 
   useEffect(() => {
-    if (decisionId) {
-      fetchInvestmentCase();
-    }
-  }, [fetchInvestmentCase, decisionId]);
+    if (!decisionId) return;
+    let cancelled = false;
+    InvestmentCaseService.getInvestmentCase(decisionId)
+      .then((data) => {
+        if (!cancelled) setInvestmentCase(data);
+      })
+      .catch((err) => {
+        if (!cancelled) setError(errorMessage(err, "Failed to load investment case"));
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [decisionId]);
 
   return (
     <InvestmentCaseContext.Provider

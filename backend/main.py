@@ -1,5 +1,6 @@
 from fastapi import FastAPI, Depends, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 import logging
 from db.database import engine, Base
 
@@ -11,7 +12,6 @@ from routes.reasoning import router as reasoning_router
 from routes.execution import router as execution_router
 from routes.investor_review import router as investor_review_router
 from routes.events import router as events_router
-from core.connectors.mock_news import MockNewsConnector
 import asyncio
 
 from routes.users import router as users_router
@@ -46,6 +46,27 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# LLM errors: never leak provider details (URLs, keys, raw payloads) to clients.
+from services.llm_provider import LLMNotConfiguredError, LLMProviderException
+
+
+@app.exception_handler(LLMNotConfiguredError)
+async def llm_not_configured_handler(request: Request, exc: LLMNotConfiguredError):
+    return JSONResponse(status_code=503, content={"detail": {
+        "code": "LLM_NOT_CONFIGURED",
+        "message": "No language model is configured for this environment, so AI analysis is unavailable.",
+    }})
+
+
+@app.exception_handler(LLMProviderException)
+async def llm_provider_error_handler(request: Request, exc: LLMProviderException):
+    logger.error("LLM provider failure on %s: %s", request.url.path, exc)
+    return JSONResponse(status_code=502, content={"detail": {
+        "code": "LLM_PROVIDER_ERROR",
+        "message": "The language model provider request failed. No analysis was produced.",
+    }})
+
 
 # Custom Logging Middleware
 app.add_middleware(LoggingMiddleware)
@@ -83,47 +104,37 @@ def readiness_check(db: Session = Depends(get_db)):
 def root_health_check():
     return {"status": "ok", "service": "Apex Capital OS API"}
 
-from core.connectors.mock_news import MockNewsConnector
-from core.connectors.mock_github import MockGitHubConnector
-from core.connectors.mock_linkedin import MockLinkedInConnector
-from core.connectors.mock_regulatory import MockRegulatoryConnector
-from core.connectors.mock_rss import MockRSSConnector
-
-async def background_connector_loop():
-    """
-    Simulates a daemon that periodically triggers connectors.
-    In production, this might be handled by Celery/Temporal/etc.
-    """
-    connectors = [
-        MockNewsConnector(),
-        MockGitHubConnector(),
-        MockLinkedInConnector(),
-        MockRegulatoryConnector(),
-        MockRSSConnector()
-    ]
-    
-    while True:
-        try:
-            # Staggered fetch to simulate real-time irregular events
-            for connector in connectors:
-                await connector.publish(event_bus)
-                await asyncio.sleep(2)
-                
-            # Wait before next polling cycle
-            await asyncio.sleep(10)
-        except asyncio.CancelledError:
-            logger.info("Connector loop cancelled.")
-            break
-        except Exception as e:
-            logger.error(f"Connector loop error: {e}")
-
-from core.intelligence_engine import setup_intelligence_engine
-
 @app.on_event("startup")
 async def startup_event():
-    setup_intelligence_engine()
-    if settings.APP_ENV in ["development", "test"]:
-        asyncio.create_task(background_connector_loop())
+    # Demo connectors publish fabricated intelligence (mock news, LinkedIn, etc.).
+    # They and the intelligence handlers that write their output into deals are
+    # opt-in and development-only (enforced in core.config).
+    if settings.ENABLE_DEMO_CONNECTORS:
+        from core.connectors.mock_github import MockGitHubConnector
+        from core.connectors.mock_linkedin import MockLinkedInConnector
+        from core.connectors.mock_news import MockNewsConnector
+        from core.connectors.mock_regulatory import MockRegulatoryConnector
+        from core.connectors.mock_rss import MockRSSConnector
+        from core.connectors.runner import connector_loop
+        from core.intelligence_engine import setup_intelligence_engine
+
+        logger.warning("ENABLE_DEMO_CONNECTORS is on: mock intelligence will be generated (development only).")
+        setup_intelligence_engine()
+        app.state.connector_task = asyncio.create_task(connector_loop([
+            MockNewsConnector(),
+            MockGitHubConnector(),
+            MockLinkedInConnector(),
+            MockRegulatoryConnector(),
+            MockRSSConnector(),
+        ]))
+
+
+@app.on_event("shutdown")
+async def shutdown_event():
+    task = getattr(app.state, "connector_task", None)
+    if task:
+        task.cancel()
+
 
 if __name__ == "__main__":
     import uvicorn

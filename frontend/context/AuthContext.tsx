@@ -1,106 +1,95 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-
-interface User {
-  id: number;
-  email: string;
-  name: string;
-  role: string;
-}
-
-interface Workspace {
-  id: number;
-  name: string;
-  slug: string;
-}
+import { ApiError, apiRequest, tokenStore, type TokenPair } from '@/lib/apiClient';
+import type { CurrentUser } from '@/types';
 
 interface AuthContextType {
-  user: User | null;
-  workspaces: Workspace[];
-  activeWorkspace: Workspace | null;
-  login: (token: string) => void;
-  logout: () => void;
+  user: CurrentUser | null;
   isLoading: boolean;
+  login: (email: string, password: string) => Promise<void>;
+  register: (name: string, email: string, password: string) => Promise<void>;
+  logout: () => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+async function fetchCurrentUser(): Promise<CurrentUser | null> {
+  try {
+    return await apiRequest<CurrentUser>('/api/v1/auth/me');
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) tokenStore.clear();
+    return null;
+  }
+}
+
+/**
+ * Phase 0: the identity always comes from the backend (`/api/v1/auth/me`).
+ * Previously the frontend invented a "Demo User" unless a build flag was set,
+ * called non-existent endpoints (`/api/auth/*`) and stored the token under a
+ * key the API clients never read, so login could not work with auth enabled.
+ * When the backend runs with auth disabled (development), `/me` returns its
+ * development user, which is shown as such.
+ */
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [user, setUser] = useState<User | null>(null);
-  const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
-  const [activeWorkspace, setActiveWorkspace] = useState<Workspace | null>(null);
+  const [user, setUser] = useState<CurrentUser | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const router = useRouter();
 
-  const isAuthEnabled = process.env.NEXT_PUBLIC_ENABLE_AUTH === 'true';
-
-  useEffect(() => {
-    if (!isAuthEnabled) {
-      // Mock user for demo mode
-      setUser({ id: 1, email: 'demo@apexcapital.com', name: 'Demo User', role: 'admin' });
-      setWorkspaces([{ id: 1, name: 'Demo Workspace', slug: 'demo' }]);
-      setActiveWorkspace({ id: 1, name: 'Demo Workspace', slug: 'demo' });
-      setIsLoading(false);
-      return;
-    }
-
-    const token = localStorage.getItem('token');
-    if (token) {
-      fetchUser(token);
-    } else {
-      setIsLoading(false);
-    }
-  }, [isAuthEnabled]);
-
-  const fetchUser = async (token: string) => {
+  const loadUser = useCallback(async () => {
     try {
-      const apiUrl = 'http://127.0.0.1:8000';
-      const userRes = await fetch(`${apiUrl}/api/auth/me`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      if (userRes.ok) {
-        const userData = await userRes.json();
-        setUser(userData);
-        
-        const wsRes = await fetch(`${apiUrl}/api/auth/workspaces`, {
-          headers: { Authorization: `Bearer ${token}` }
-        });
-        if (wsRes.ok) {
-          const wsData = await wsRes.json();
-          setWorkspaces(wsData);
-          if (wsData.length > 0) {
-            setActiveWorkspace(wsData[0]);
-          }
-        }
-      } else {
-        localStorage.removeItem('token');
-      }
-    } catch (error) {
-      // In production, logging handled by APM
+      const me = await fetchCurrentUser();
+      setUser(me);
     } finally {
       setIsLoading(false);
     }
-  };
+  }, []);
 
-  const login = (token: string) => {
-    localStorage.setItem('token', token);
-    fetchUser(token);
-  };
+  useEffect(() => {
+    let cancelled = false;
+    fetchCurrentUser()
+      .then((me) => {
+        if (!cancelled) setUser(me);
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
-  const logout = () => {
-    localStorage.removeItem('token');
+  const login = useCallback(
+    async (email: string, password: string) => {
+      const tokens = await apiRequest<TokenPair>('/api/v1/auth/login', {
+        method: 'POST',
+        anonymous: true,
+        body: new URLSearchParams({ username: email, password }),
+      });
+      tokenStore.set(tokens);
+      setIsLoading(true);
+      await loadUser();
+    },
+    [loadUser],
+  );
+
+  const register = useCallback(
+    async (name: string, email: string, password: string) => {
+      await apiRequest('/api/v1/auth/register', { method: 'POST', anonymous: true, body: { name, email, password } });
+      await login(email, password);
+    },
+    [login],
+  );
+
+  const logout = useCallback(() => {
+    tokenStore.clear();
     setUser(null);
-    setWorkspaces([]);
-    setActiveWorkspace(null);
     router.push('/login');
-  };
+  }, [router]);
 
   return (
-    <AuthContext.Provider value={{ user, workspaces, activeWorkspace, login, logout, isLoading }}>
-      {children}
-    </AuthContext.Provider>
+    <AuthContext.Provider value={{ user, isLoading, login, register, logout }}>{children}</AuthContext.Provider>
   );
 };
 

@@ -1,125 +1,41 @@
-import { Deal } from "@/types";
+import { apiRequest } from "@/lib/apiClient";
+import type { Claim, Deal, DealCreateInput, EvidenceItem, ExtractionResult, UploadResult, WorkQueueItem } from "@/types";
 
-const RAW_API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
-const API_BASE_URL = RAW_API_URL.replace(/\/$/, "");
+export { ApiError as DealsServiceError } from "@/lib/apiClient";
 
-export class DealsServiceError extends Error {
-  constructor(public status: number, message: string) {
-    super(message);
-    this.name = "DealsServiceError";
-  }
-}
-
-async function fetchAPI<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
-  const url = `${API_BASE_URL}${endpoint}`;
-  let accessToken = typeof window !== "undefined" ? localStorage.getItem("apex_access_token") : null;
-  
-  const headers: Record<string, string> = {
-    "Content-Type": "application/json",
-    ...(options.headers as Record<string, string>),
-  };
-  
-  if (accessToken) {
-    headers["Authorization"] = `Bearer ${accessToken}`;
-  }
-
-  const response = await fetch(url, {
-    ...options,
-    headers,
-    cache: "no-store",
-  });
-
-  if (!response.ok) {
-    let errorMsg = response.statusText;
-    try {
-      const errorData = await response.json();
-      if (errorData.detail) errorMsg = errorData.detail;
-    } catch (e) {}
-    throw new DealsServiceError(response.status, errorMsg);
-  }
-  
-  return response.json();
-}
+const base = "/api/v1/decisions";
 
 export const DealsService = {
-  getDeals: async (): Promise<Deal[]> => {
-    return fetchAPI<Deal[]>("/api/v1/decisions");
-  },
-  
-  getDeal: async (id: string | number): Promise<Deal> => {
-    return fetchAPI<Deal>(`/api/v1/decisions/${id}`);
-  },
-  
-  createDeal: async (data: any): Promise<Deal> => {
-    return fetchAPI<Deal>("/api/v1/decisions", { 
-      method: "POST", 
-      body: JSON.stringify(data) 
-    });
-  },
+  getDeals: () => apiRequest<Deal[]>(`${base}/`),
 
-  uploadDeck: async (id: string | number, file: File): Promise<any> => {
-    const url = `${API_BASE_URL}/api/v1/decisions/${id}/upload`;
-    let accessToken = typeof window !== "undefined" ? localStorage.getItem("apex_access_token") : null;
-    
-    const headers: Record<string, string> = {};
-    if (accessToken) headers["Authorization"] = `Bearer ${accessToken}`;
+  getDeal: (id: string | number) => apiRequest<Deal>(`${base}/${id}`),
 
-    const formData = new FormData();
-    formData.append("file", file);
+  createDeal: (data: DealCreateInput) => apiRequest<Deal>(`${base}/`, { method: "POST", body: data }),
 
-    const response = await fetch(url, {
-      method: "POST",
-      headers,
-      body: formData,
-    });
+  updateStatus: (id: string | number, status: string) =>
+    apiRequest<Deal>(`${base}/${id}/status?status=${encodeURIComponent(status)}`, { method: "PATCH" }),
 
-    if (!response.ok) {
-      let errorMsg = response.statusText;
-      try {
-        const errorData = await response.json();
-        if (errorData.detail) errorMsg = errorData.detail;
-      } catch (e) {}
-      throw new DealsServiceError(response.status, errorMsg);
-    }
-    return response.json();
+  uploadDeck: (id: string | number, file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    return apiRequest<UploadResult>(`${base}/${id}/upload`, { method: "POST", body: form });
   },
 
-  extractClaims: async (id: string | number, documentId: number): Promise<any> => {
-    return fetchAPI<any>(`/api/v1/decisions/${id}/documents/${documentId}/extract-claims`, {
-      method: "POST"
-    });
-  },
+  extractClaims: (id: string | number, documentId: number) =>
+    apiRequest<ExtractionResult>(`${base}/${id}/documents/${documentId}/extract-claims`, { method: "POST" }),
 
-  updateDeal: async (id: string | number, data: any): Promise<Deal> => {
-    return fetchAPI<Deal>(`/api/v1/decisions/${id}`, {
-      method: "PUT",
-      body: JSON.stringify(data)
-    });
-  },
+  getEvidence: (id: string | number) => apiRequest<EvidenceItem[]>(`${base}/${id}/evidence`),
 
-  runInvestorReview: async (id: string | number): Promise<any> => {
-    return fetchAPI<any>(`/api/v1/decisions/${id}/investor_review`, {
-      method: "POST"
-    });
-  },
+  getClaims: (id: string | number) => apiRequest<Claim[]>(`${base}/${id}/claims`),
 
-  getTimeline: async (id: string | number): Promise<any> => {
-    return fetchAPI<any>(`/api/v1/decisions/${id}/timeline`);
-  },
+  runInvestorReview: (id: string | number) =>
+    apiRequest<Record<string, unknown>>(`${base}/${id}/investor_review`, { method: "POST" }),
 
-  getCompare: async (id: string | number, v1: number, v2: number): Promise<any> => {
-    return fetchAPI<any>(`/api/v1/decisions/${id}/compare?v1=${v1}&v2=${v2}`);
-  },
+  getTimeline: (id: string | number) => apiRequest<unknown>(`${base}/${id}/timeline`),
 
-  getExecutiveSummary: async (id: string | number): Promise<any> => {
-    return fetchAPI<any>(`/api/v1/decisions/${id}/executive-summary`);
-  },
+  getExecutiveSummary: (id: string | number) => apiRequest<unknown>(`${base}/${id}/executive-summary`),
 
-  getSlideReview: async (id: string | number): Promise<any> => {
-    return fetchAPI<any>(`/api/v1/decisions/${id}/slide-review`);
-  },
+  getSlideReview: (id: string | number) => apiRequest<unknown>(`${base}/${id}/slide-review`),
 
-  getWorkQueue: async (id: string | number): Promise<any> => {
-    return fetchAPI<any>(`/api/v1/decisions/${id}/work-queue`);
-  }
+  getWorkQueue: (id: string | number) => apiRequest<{ work_queue: WorkQueueItem[] }>(`${base}/${id}/work-queue`),
 };

@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import Link from "next/link"
+import { errorMessage } from "@/lib/apiClient"
 
 export default function LoginPage() {
   const [email, setEmail] = useState("")
@@ -23,28 +24,10 @@ export default function LoginPage() {
     setLoading(true)
 
     try {
-      const apiUrl = 'http://127.0.0.1:8000'
-      const response = await fetch(`${apiUrl}/api/auth/login`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/x-www-form-urlencoded",
-        },
-        body: new URLSearchParams({
-          username: email,
-          password: password,
-        }),
-      })
-
-      const data = await response.json()
-
-      if (response.ok) {
-        login(data.access_token)
-        router.push("/")
-      } else {
-        setError(data.detail || "Login failed")
-      }
+      await login(email, password)
+      router.push("/dashboard")
     } catch (err) {
-      setError("An error occurred during login. Please try again.")
+      setError(errorMessage(err, "Login failed. Please try again."))
     } finally {
       setLoading(false)
     }
@@ -96,7 +79,7 @@ export default function LoginPage() {
         </CardContent>
         <CardFooter className="flex justify-center border-t p-4">
           <div className="text-sm text-muted-foreground">
-            Don't have an account?{" "}
+            Don&apos;t have an account?{" "}
             <Link href="/register" className="text-primary hover:underline">
               Sign up
             </Link>

@@ -11,13 +11,13 @@ export interface AnalyticalRecommendation {
 
 export interface DecisionIntegrity {
   status: string | null;
-  blocking_conditions: any[];
+  blocking_conditions: Array<string | { description?: string; message?: string }>;
 }
 
 export interface HumanDecision {
   value: string;
   rationale?: string | null;
-  conditions_json?: any | null;
+  conditions_json?: unknown;
 }
 
 export interface ClaimLink {

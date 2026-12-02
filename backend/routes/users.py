@@ -5,7 +5,7 @@ from db.database import get_db
 from db.models import RoleEnum, User
 from repositories.user_repository import user_repo
 from schemas.user import UserCreate, UserUpdate, UserResponse
-from auth.dependencies import get_current_active_user, require_roles
+from auth.dependencies import require_admin
 
 router = APIRouter()
 
@@ -14,7 +14,7 @@ def read_users(
     db: Session = Depends(get_db),
     skip: int = 0,
     limit: int = 100,
-    current_user: User = Depends(get_current_active_user)
+    current_user: User = Depends(require_admin)
 ) -> Any:
     return user_repo.get_multi(db, skip=skip, limit=limit)
 
@@ -23,7 +23,7 @@ def create_user(
     *,
     db: Session = Depends(get_db),
     obj_in: UserCreate,
-    current_user: User = Depends(require_roles([RoleEnum.ADMIN, RoleEnum.PARTNER, RoleEnum.PRINCIPAL, RoleEnum.ASSOCIATE]))
+    current_user: User = Depends(require_admin)
 ) -> Any:
     return user_repo.create(db, obj_in=obj_in)
 
@@ -32,7 +32,7 @@ def read_user(
     *,
     db: Session = Depends(get_db),
     id: int,
-    current_user: User = Depends(get_current_active_user)
+    current_user: User = Depends(require_admin)
 ) -> Any:
     obj = user_repo.get(db=db, id=id)
     if not obj:
@@ -45,7 +45,7 @@ def update_user(
     db: Session = Depends(get_db),
     id: int,
     obj_in: UserUpdate,
-    current_user: User = Depends(require_roles([RoleEnum.ADMIN, RoleEnum.PARTNER, RoleEnum.PRINCIPAL, RoleEnum.ASSOCIATE]))
+    current_user: User = Depends(require_admin)
 ) -> Any:
     obj = user_repo.get(db=db, id=id)
     if not obj:
@@ -58,7 +58,7 @@ def delete_user(
     *,
     db: Session = Depends(get_db),
     id: int,
-    current_user: User = Depends(require_roles([RoleEnum.ADMIN, RoleEnum.PARTNER]))
+    current_user: User = Depends(require_admin)
 ) -> Any:
     obj = user_repo.get(db=db, id=id)
     if not obj:

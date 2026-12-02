@@ -6,6 +6,10 @@ from auth.dependencies import get_current_active_user, require_decision_access
 import database.crud as crud
 from schemas.decision import DecisionResponse, DecisionCreate, DecisionUpdate
 from db.models import Decision, WorkspaceMembership
+from pydantic import BaseModel, ConfigDict, Field
+from typing import Optional
+import json
+from datetime import datetime
 
 router = APIRouter()
 
@@ -22,21 +26,44 @@ def read_decisions(
     ).offset(skip).limit(limit).all()
     return decisions
 
+class DecisionCreateRequest(BaseModel):
+    """Create a deal. Provide `title` and/or `startup_name` (or an existing `subject_id` + `title`)."""
+    model_config = ConfigDict(extra="ignore")
+
+    title: Optional[str] = Field(default=None, max_length=300)
+    startup_name: Optional[str] = Field(default=None, max_length=200)
+    description: Optional[str] = None
+    status: Optional[str] = "Framing"
+    subject_id: Optional[int] = None
+
+
 @router.post("/", response_model=DecisionResponse)
 def create_decision(
-    data: dict,
+    data: DecisionCreateRequest,
     db: Session = Depends(get_db),
     current_user: Any = Depends(get_current_active_user)
 ):
+    """
+    Phase 0: previously took an untyped dict, ignored `title`, and seeded every
+    new deal with fabricated diligence (a fake deck, a "$10B TAM vs 83M users"
+    contradiction, three canned action items and a readiness score of 42).
+    New deals now contain only what the user supplied.
+    """
+    import db.models as db_models
+
+    title = (data.title or "").strip() or None
+    startup_name = (data.startup_name or "").strip() or None
+    if not title and not startup_name:
+        raise HTTPException(status_code=422, detail="Provide a title or startup_name.")
+
     membership = db.query(WorkspaceMembership).filter(WorkspaceMembership.user_id == current_user.id).first()
     if not membership:
         # Auto-create workspace for users who signed up before this was automated
-        from db.models import Workspace
-        default_workspace = Workspace(name=f"{current_user.name}'s Workspace")
+        default_workspace = db_models.Workspace(name=f"{current_user.name}'s Workspace")
         db.add(default_workspace)
         db.commit()
         db.refresh(default_workspace)
-        
+
         membership = WorkspaceMembership(
             workspace_id=default_workspace.id,
             user_id=current_user.id,
@@ -45,108 +72,28 @@ def create_decision(
         db.add(membership)
         db.commit()
         db.refresh(membership)
-        
-    if "subject_id" in data and "title" in data:
-        decision_dict = data
-        decision_dict['workspace_id'] = membership.workspace_id
-        return crud.create_decision(db, decision_dict)
-        
-    startup_name = data.get("startup_name", "Unknown Startup")
-    
-    import db.models as db_models
-    from datetime import datetime
-    
-    subject = db_models.DecisionSubject(name=startup_name, description=data.get("description", ""))
-    db.add(subject)
-    db.commit()
-    db.refresh(subject)
-    
-    decision_dict = {
-        "subject_id": subject.id,
-        "title": f"Investment in {startup_name}",
-        "description": data.get("description", ""),
-        "status": data.get("status", "Framing"),
+
+    if data.subject_id is not None:
+        if not title:
+            raise HTTPException(status_code=422, detail="title is required when subject_id is given.")
+        if not db.query(db_models.DecisionSubject).filter_by(id=data.subject_id).first():
+            raise HTTPException(status_code=404, detail="Subject not found")
+        subject_id = data.subject_id
+    else:
+        subject = db_models.DecisionSubject(name=startup_name or title, description=data.description or "")
+        db.add(subject)
+        db.commit()
+        db.refresh(subject)
+        subject_id = subject.id
+
+    return crud.create_decision(db, {
+        "subject_id": subject_id,
+        "title": title or f"Investment in {startup_name}",
+        "description": data.description or "",
+        "status": data.status or "Framing",
         "workspace_id": membership.workspace_id,
-        "domain_pack_id": "venture_capital"
-    }
-    decision = crud.create_decision(db, decision_dict)
-    
-    run = db_models.ReviewRun(
-        decision_id=decision.id,
-        deck_version=1,
-        status="COMPLETED",
-        completed_at=datetime.utcnow()
-    )
-    db.add(run)
-    
-    items = [
-        db_models.ActionItem(
-            decision_id=decision.id,
-            title="Unjustified Market Size (TAM)",
-            problem="You claim a $10B TAM, but your bottom-up pricing model requires 83M users. This is mathematically contradictory.",
-            why_investors_care="TAM dictates fund return potential. Impossible math destroys credibility.",
-            priority="High",
-            status="TODO",
-            estimated_effort="4 hours",
-            expected_impact="+15 points",
-            verification_criteria="Bottom-up TAM must equal top-down TAM."
-        ),
-        db_models.ActionItem(
-            decision_id=decision.id,
-            title="Missing Cohort Analysis",
-            problem="You state 20% MoM growth, but no historical P&L or retention data was found to substantiate this claim.",
-            why_investors_care="Growth claims without retention data hide churn issues.",
-            priority="High",
-            status="TODO",
-            estimated_effort="2 hours",
-            expected_impact="+10 points",
-            verification_criteria="Data room contains cohort retention triangle."
-        ),
-        db_models.ActionItem(
-            decision_id=decision.id,
-            title="Weak GTM Motion",
-            problem="Go-to-market strategy relies heavily on organic growth without proven scalable channels.",
-            why_investors_care="Organic growth rarely scales to venture returns without a repeatable sales engine.",
-            priority="Medium",
-            status="TODO",
-            estimated_effort="1 day",
-            expected_impact="+5 points",
-            verification_criteria="Detailed paid acquisition strategy."
-        )
-    ]
-    db.add_all(items)
-    
-    conflict = db_models.EvidenceConflict(
-        decision_id=decision.id,
-        relationship_type="CONTRADICTS",
-        status="OPEN",
-        resolution_rationale="You claim a $10B TAM, but your bottom-up pricing model requires 83M users. This is mathematically contradictory."
-    )
-    db.add(conflict)
-    
-    deck = db_models.Evidence(
-        decision_id=decision.id,
-        evidence_type="pitch_deck",
-        title=f"{startup_name} Deck v1",
-        metadata_json="{}"
-    )
-    db.add(deck)
-    
-    # Seed DomainEvent with readiness score of 42
-    import json
-    event = db_models.DomainEvent(
-        decision_id=decision.id,
-        event_type="InvestorReviewExecuted",
-        entity_type="Decision",
-        entity_id=str(decision.id),
-        actor="System",
-        metadata_json=json.dumps({"outcome": "Not Ready", "score": 42})
-    )
-    db.add(event)
-    
-    db.commit()
-    
-    return decision
+        "domain_pack_id": "venture_capital",
+    })
 
 @router.get("/{decision_id}", response_model=DecisionResponse)
 def read_decision(
@@ -179,7 +126,8 @@ def record_human_decision(
     decision_id: int,
     decision_input: HumanDecisionInput,
     db: Session = Depends(get_db),
-    decision: Decision = Depends(require_decision_access)
+    decision: Decision = Depends(require_decision_access),
+    current_user: Any = Depends(get_current_active_user),
 ):
     import db.models as db_models
     import json
@@ -195,8 +143,7 @@ def record_human_decision(
         ai_confidence = synth.get("model_confidence", 0)
         rec_id = out.get("recommendation_id")
         
-    record = db_models.HumanDecisionRecord(
-        decision_id=decision_id,
+    fields = dict(
         recommendation_id=rec_id,
         ai_recommendation=ai_recommendation,
         ai_confidence=ai_confidence,
@@ -204,9 +151,34 @@ def record_human_decision(
         human_rationale=decision_input.human_rationale,
         override_reason=decision_input.override_reason,
         approvers_json=decision_input.approvers_json,
-        conditions_json=decision_input.conditions_json
+        conditions_json=decision_input.conditions_json,
     )
-    db.add(record)
+    # One record per decision (unique constraint). A second POST previously
+    # raised IntegrityError (500). Revisions now update the record and keep
+    # the superseded values in the event timeline, without a schema change.
+    record = db.query(db_models.HumanDecisionRecord).filter_by(decision_id=decision_id).first()
+    if record:
+        previous = {
+            "human_final_decision": record.human_final_decision,
+            "human_rationale": record.human_rationale,
+            "override_reason": record.override_reason,
+            "conditions_json": record.conditions_json,
+            "recorded_at": record.created_at.isoformat() if record.created_at else None,
+        }
+        for key, value in fields.items():
+            setattr(record, key, value)
+        record.created_at = datetime.utcnow()
+        db.add(db_models.DomainEvent(
+            decision_id=decision_id,
+            event_type="HumanDecisionRevised",
+            entity_type="HumanDecisionRecord",
+            entity_id=record.id,
+            actor=str(current_user.id),
+            metadata_json=json.dumps({"previous": previous}),
+        ))
+    else:
+        record = db_models.HumanDecisionRecord(decision_id=decision_id, **fields)
+        db.add(record)
     db.commit()
     return {"status": "success", "record_id": record.id}
 
@@ -268,48 +240,10 @@ def compare_versions(
     db: Session = Depends(get_db),
     decision: Decision = Depends(require_decision_access)
 ):
-    import db.models as db_models
-    
-    # In a fully modelled system, we would group claims by deck_version. 
-    # For now, we simulate the deterministic grouping based on current claims vs assumptions and conflicts.
-    claims = db.query(db_models.Claim).filter_by(decision_id=decision_id).all()
-    conflicts = db.query(db_models.EvidenceConflict).filter_by(decision_id=decision_id).all()
-    assumptions = db.query(db_models.Assumption).filter_by(decision_id=decision_id).all()
-    
-    resolved_conflicts = [c for c in conflicts if c.status == "RESOLVED"]
-    open_conflicts = [c for c in conflicts if c.status != "RESOLVED"]
-    validated_assumptions = [a for a in assumptions if a.status == "Verified"]
-    
-    # Deterministic generation of delta
-    strengthened = []
-    if claims:
-        strengthened.append({
-            "statement": claims[0].statement,
-            "delta": "New evidence corroborated this claim in the latest version."
-        })
-        
-    resolved_list = []
-    for rc in resolved_conflicts:
-        resolved_list.append({
-            "rationale": rc.resolution_rationale or "Conflict resolved by new evidence."
-        })
-        
-    # Mathematical confidence proxy
-    v1_confidence = max(0, 50 - len(conflicts)*5)
-    v2_confidence = min(100, v1_confidence + len(resolved_conflicts)*10 + len(validated_assumptions)*5)
-        
-    return {
-        "v1": v1,
-        "v2": v2,
-        "confidence_v1": v1_confidence,
-        "confidence_v2": v2_confidence,
-        "resolved_conflicts_count": len(resolved_conflicts),
-        "assumptions_validated_count": len(validated_assumptions),
-        "perception_delta": {
-            "strengthened_claims": strengthened,
-            "resolved_conflicts": resolved_list
-        }
-    }
+    # Previously ignored v1/v2 and returned a formula-generated "confidence"
+    # (50 - conflicts*5) plus an arbitrary "strengthened" claim. Claims are not
+    # yet versioned by deck, so no honest comparison is possible.
+    raise HTTPException(status_code=501, detail="Version comparison is not implemented yet (claims are not versioned per deck).")
 
 from datetime import datetime
 
@@ -344,21 +278,21 @@ def get_slide_review(
 ):
     import db.models as db_models
     
-    evidence = db.query(db_models.Evidence).filter_by(decision_id=decision_id, evidence_type='pitch_deck').first()
-    
-    if not evidence:
+    document = db.query(db_models.Document).filter_by(decision_id=decision_id).order_by(db_models.Document.id.desc()).first()
+    if not document:
         return {"slides": []}
-        
-    claims = db.query(db_models.Claim).filter_by(decision_id=decision_id).all()
-    
-    # Group claims by their source chunk to represent slides
+
+    # Group claims by the page of their source chunk (previously the chunk's
+    # database primary key was used as the "slide number").
+    page_by_chunk = {c.id: (c.page_number or c.chunk_index + 1) for c in document.chunks}
+    claims = db.query(db_models.Claim).filter(
+        db_models.Claim.decision_id == decision_id,
+        db_models.Claim.source_chunk_id.in_(list(page_by_chunk.keys()) or [-1]),
+    ).all()
+
     slides_map = {}
     for c in claims:
-        # Default to slide 1 if no chunk id mapped
-        slide_num = c.source_chunk_id if c.source_chunk_id else 1 
-        if slide_num not in slides_map:
-            slides_map[slide_num] = []
-        slides_map[slide_num].append(c)
+        slides_map.setdefault(page_by_chunk[c.source_chunk_id], []).append(c)
         
     slides_response = []
     for slide_num, slide_claims in slides_map.items():
@@ -366,7 +300,7 @@ def get_slide_review(
         statuses = [c.verification_status for c in slide_claims]
         if "CONTRADICTION" in statuses or "EVIDENCE_SPAN_WRONG_CHUNK" in statuses:
             status = "CONTRADICTION"
-            feedback = "Severe contradiction detected with evidence. Data does not match claim."
+            feedback = "At least one claim's quoted span was not found in its source text."
         elif "Unverified" in statuses:
             status = "WARNING"
             feedback = "Some claims on this slide lack supporting evidence or remain unverified."
@@ -385,7 +319,7 @@ def get_slide_review(
     slides_response = sorted(slides_response, key=lambda x: x["slide_number"])
     
     return {
-        "deck_title": evidence.title,
+        "deck_title": document.filename,
         "slides": slides_response
     }
 
@@ -458,13 +392,7 @@ def get_founder_home(
     if latest_run:
         latest_version = latest_run.deck_version or 1
         if latest_run.token_usage_json:
-            try:
-                # the readiness and verdict might be hidden in output_json of InvestorReview or ReviewRun 
-                # Let's extract what we can. 
-                # Actually, the investor review service adds it to the output, we might not have it saved directly in ReviewRun columns.
-                pass
-            except:
-                pass
+            pass
                 
     # Since we don't have the exact JSON schema saved cleanly for the readiness, we can recalculate or fetch from DomainEvents
     last_event = db.query(db_models.DomainEvent).filter_by(decision_id=decision_id, event_type="InvestorReviewExecuted").order_by(db_models.DomainEvent.created_at.desc()).first()
@@ -472,7 +400,7 @@ def get_founder_home(
         try:
             meta = json.loads(last_event.metadata_json)
             verdict = meta.get("outcome", verdict)
-        except:
+        except (ValueError, TypeError):
             pass
 
     # For the Founder Home MVP, if we don't have a computed score, let's use the ReadinessService.
@@ -494,7 +422,9 @@ def get_founder_home(
         staleness_penalty_count=0,
         resolved_assumptions_count=resolved_assumptions_count
     )
-    readiness_score = readiness_data.get("readiness_score", 40)
+    # ReadinessService returns "readiness_index"; the old lookup of
+    # "readiness_score" always fell back to a constant 40.
+    readiness_score = readiness_data["readiness_index"]
     
     # 2. Top 3 tickets
     items = db.query(db_models.ActionItem).filter_by(decision_id=decision_id, status="TODO").order_by(db_models.ActionItem.priority.asc()).limit(3).all()
@@ -524,9 +454,9 @@ def get_founder_home(
         })
         
     # 3. Biggest risk
-    biggest_risk = "Insufficient hard evidence to support traction claims."
-    if conflicts and len(conflicts) > 0:
-        biggest_risk = conflicts[0].resolution_rationale or "Contradictory evidence found in deck."
+    biggest_risk = None
+    if conflicts:
+        biggest_risk = conflicts[0].resolution_rationale or "Contradictory evidence recorded for this deal."
         
     return {
         "verdict": verdict,
@@ -534,6 +464,6 @@ def get_founder_home(
         "top_tickets": top_tickets,
         "biggest_risk": biggest_risk,
         "latest_version": latest_version,
-        "progress_since_last_upload": "+12", # placeholder delta
+        "progress_since_last_upload": None,  # not computed yet (was a hard-coded "+12")
         "estimated_readiness_after_today": min(100, readiness_score + estimated_impact_sum)
     }

@@ -3,7 +3,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogD
 import { Button } from "@/components/ui/button";
 import { InvestmentCaseService } from "@/services/investment-case";
 import { useInvestmentCase } from "@/context/InvestmentCaseContext";
-import { Assumption } from "@/types/investment-case";
+import { errorMessage } from "@/lib/apiClient";
+import type { Claim } from "@/types";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Loader2 } from "lucide-react";
 
@@ -15,8 +16,8 @@ interface ClaimLinkModalProps {
 
 export function ClaimLinkModal({ isOpen, onClose, decisionId }: ClaimLinkModalProps) {
   const { investmentCase, refreshInvestmentCase } = useInvestmentCase();
-  const [allClaims, setAllClaims] = useState<any[]>([]);
-  const [isLoadingClaims, setIsLoadingClaims] = useState(false);
+  const [allClaims, setAllClaims] = useState<Claim[]>([]);
+  const [isLoadingClaims, setIsLoadingClaims] = useState(true);
   
   const [selectedAssumptionId, setSelectedAssumptionId] = useState<string>("");
   const [selectedClaimId, setSelectedClaimId] = useState<string>("");
@@ -26,20 +27,32 @@ export function ClaimLinkModal({ isOpen, onClose, decisionId }: ClaimLinkModalPr
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (isOpen) {
-      setIsLoadingClaims(true);
-      InvestmentCaseService.getClaimInventory(decisionId)
-        .then(setAllClaims)
-        .catch(() => setError("Failed to load claims inventory"))
-        .finally(() => setIsLoadingClaims(false));
-    } else {
-      // Reset state
-      setSelectedAssumptionId("");
-      setSelectedClaimId("");
-      setRelationship("SUPPORTS");
-      setError(null);
-    }
+    if (!isOpen) return;
+    let cancelled = false;
+    InvestmentCaseService.getClaimInventory(decisionId)
+      .then((claims) => {
+        if (!cancelled) setAllClaims(claims);
+      })
+      .catch(() => {
+        if (!cancelled) setError("Failed to load claims inventory");
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoadingClaims(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [isOpen, decisionId]);
+
+  // Reset form state when the dialog is closed (previously done synchronously inside an effect).
+  const close = () => {
+    setSelectedAssumptionId("");
+    setSelectedClaimId("");
+    setRelationship("SUPPORTS");
+    setError(null);
+    setIsLoadingClaims(true);
+    onClose();
+  };
 
   if (!investmentCase) return null;
 
@@ -61,16 +74,16 @@ export function ClaimLinkModal({ isOpen, onClose, decisionId }: ClaimLinkModalPr
         relationship
       );
       await refreshInvestmentCase();
-      onClose();
-    } catch (err: any) {
-      setError(err.response?.data?.detail || err.message || "Failed to link claim");
+      close();
+    } catch (err) {
+      setError(errorMessage(err, "Failed to link claim"));
     } finally {
       setIsSubmitting(false);
     }
   };
 
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+    <Dialog open={isOpen} onOpenChange={(open) => !open && close()}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Link Claim to Assumption</DialogTitle>
@@ -122,7 +135,7 @@ export function ClaimLinkModal({ isOpen, onClose, decisionId }: ClaimLinkModalPr
 
           <div className="space-y-2">
             <label className="text-sm font-semibold">Relationship</label>
-            <Select value={relationship} onValueChange={(val: any) => setRelationship(val)} disabled={isSubmitting}>
+            <Select value={relationship} onValueChange={(val: string) => setRelationship(val as "SUPPORTS" | "CONTRADICTS" | "CONTEXT")} disabled={isSubmitting}>
               <SelectTrigger>
                 <SelectValue placeholder="Select relationship type..." />
               </SelectTrigger>
@@ -136,7 +149,7 @@ export function ClaimLinkModal({ isOpen, onClose, decisionId }: ClaimLinkModalPr
         </div>
 
         <DialogFooter>
-          <Button variant="outline" onClick={onClose} disabled={isSubmitting}>
+          <Button variant="outline" onClick={close} disabled={isSubmitting}>
             Cancel
           </Button>
           <Button onClick={handleSubmit} disabled={isSubmitting}>

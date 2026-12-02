@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import Link from "next/link"
+import { errorMessage } from "@/lib/apiClient"
 
 export default function RegisterPage() {
   const [name, setName] = useState("")
@@ -15,7 +16,7 @@ export default function RegisterPage() {
   const [password, setPassword] = useState("")
   const [error, setError] = useState("")
   const [loading, setLoading] = useState(false)
-  const { login } = useAuth()
+  const { register } = useAuth()
   const router = useRouter()
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -24,40 +25,10 @@ export default function RegisterPage() {
     setLoading(true)
 
     try {
-      const apiUrl = 'http://127.0.0.1:8000'
-      
-      // 1. Register
-      const regRes = await fetch(`${apiUrl}/api/auth/register`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password, full_name: name }),
-      })
-      
-      const regData = await regRes.json()
-      
-      if (!regRes.ok) {
-        setError(regData.detail || "Registration failed")
-        setLoading(false)
-        return
-      }
-
-      // 2. Login
-      const loginRes = await fetch(`${apiUrl}/api/auth/login`, {
-        method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: new URLSearchParams({ username: email, password: password }),
-      })
-      
-      const loginData = await loginRes.json()
-
-      if (loginRes.ok) {
-        login(loginData.access_token)
-        router.push("/")
-      } else {
-        setError("Account created but auto-login failed. Please sign in.")
-      }
+      await register(name, email, password)
+      router.push("/dashboard")
     } catch (err) {
-      setError("An error occurred during registration. Please try again.")
+      setError(errorMessage(err, "Registration failed. Please try again."))
     } finally {
       setLoading(false)
     }

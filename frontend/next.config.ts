@@ -1,37 +1,13 @@
+import path from "node:path";
 import type { NextConfig } from "next";
 
+// Phase 0: removed `typescript.ignoreBuildErrors` (type errors now fail the
+// build), redirects to routes that no longer exist, and the /api rewrite that
+// only an unauthenticated axios client relied on.
 const nextConfig: NextConfig = {
-  typescript: {
-    ignoreBuildErrors: true,
-  },
-  async redirects() {
-    return [
-      {
-        source: '/decisions',
-        destination: '/deals',
-        permanent: false,
-      },
-      {
-        source: '/new',
-        destination: '/deals/new',
-        permanent: false,
-      },
-      {
-        source: '/decisions/:path*',
-        destination: '/deals/:path*',
-        permanent: false,
-      }
-    ];
-  },
-  async rewrites() {
-    const backendUrl = process.env.BACKEND_API_URL || 'http://localhost:8000';
-    return [
-      {
-        source: '/api/:path*',
-        destination: `${backendUrl}/api/:path*`,
-      },
-    ];
-  }
+  // The repository root also has a package-lock.json (Playwright tooling);
+  // pin the app root so Next.js does not infer the wrong workspace.
+  turbopack: { root: path.join(__dirname) },
 };
 
 export default nextConfig;

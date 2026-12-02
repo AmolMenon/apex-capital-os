@@ -8,7 +8,7 @@ from db.models import ReasoningRun, EvidenceConflict, Claim, Assumption, Challen
 from reasoning_engine.engine import UniversalReasoningEngine
 from reasoning_engine.challenge_engine import TargetedChallengeEngine
 from services.escalation_policy_service import EscalationPolicyService
-from services.llm_provider import LLMProvider, BaseLLMProvider
+from services.llm_provider import BaseLLMProvider, get_llm_provider
 from services.telemetry_service import TelemetryService
 from reasoning_engine.prompts import PromptRegistry
 from services.graph_service import GraphService
@@ -32,21 +32,49 @@ class SynthesisSchemaValidator:
 class AdaptiveReasoningController:
     def __init__(self, db: Session, llm_provider: BaseLLMProvider = None):
         self.db = db
-        import os
-        if os.environ.get("MOCK_LLM_PROVIDER") == "1":
-            from services.llm_provider import DeterministicTestProvider
-            self.llm_provider = DeterministicTestProvider()
-        else:
-            self.llm_provider = llm_provider or LLMProvider()
+        # An explicitly injected provider (routes use get_llm_provider) always wins.
+        # Otherwise use the same single entry point, so APEX_LLM_MODE is the only
+        # switch (the legacy MOCK_LLM_PROVIDER env var is no longer read).
+        self.llm_provider = llm_provider if llm_provider is not None else get_llm_provider()
         self.engine = UniversalReasoningEngine(db, llm_provider=self.llm_provider)
 
     def evaluate_decision_adaptive(self, decision_id: int):
+        """
+        Run the adaptive evaluation. If anything fails after the run record is
+        created, the run is marked Failed (and its run_key released) instead of
+        being left "Running", which previously blocked every future evaluation
+        of the decision (SYSTEM_AUDIT 4.2).
+        """
+        self._current_run_id = None
+        try:
+            return self._evaluate_decision_adaptive(decision_id)
+        except Exception as exc:
+            if self._current_run_id is not None:
+                self.db.rollback()
+                run = self.db.query(ReasoningRun).filter_by(id=self._current_run_id).first()
+                if run and run.status == "Running":
+                    run.status = "Failed"
+                    run.run_key = None
+                    run.errors_json = json.dumps({"error_type": type(exc).__name__})
+                    run.end_time = datetime.datetime.utcnow()
+                    self.db.commit()
+            raise
+
+    def _evaluate_decision_adaptive(self, decision_id: int):
         import hashlib
         from sqlalchemy.exc import IntegrityError
         from fastapi import HTTPException
         
+        from reasoning_engine.engine import ReasoningNotConfiguredError
+
         decision = crud.get_decision(self.db, decision_id)
+        if not decision:
+            raise ValueError(f"Decision {decision_id} not found.")
         domain_pack = crud.get_domain_pack(self.db, decision.domain_pack_id)
+        if not domain_pack:
+            raise ReasoningNotConfiguredError(f"Domain pack {decision.domain_pack_id} not found.")
+        if not crud.get_reasoning_agents(self.db, domain_pack.id):
+            raise ReasoningNotConfiguredError(f"No agents configured for domain pack {domain_pack.id}.")
         subject = decision.subject
 
         # Check if currently running to fail fast
@@ -84,6 +112,7 @@ class AdaptiveReasoningController:
             # If we hit this, another request with the exact same material state just started a run
             # or already finished a run
             raise ValueError("Evaluation is already running or completed for this specific state.")
+        self._current_run_id = run.id
 
         run_id = run.evaluation_run_id or f"run_{run.id}"
         run.evaluation_run_id = run_id

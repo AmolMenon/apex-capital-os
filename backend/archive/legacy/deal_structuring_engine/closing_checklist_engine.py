@@ -1,1 +1,0 @@
-# closing_checklist_engine.py\n# Engine placeholder. In demo mode, orchestrator returns fixture data directly.\n

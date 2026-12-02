@@ -76,7 +76,18 @@ class IngestionService:
             file_bytes = f.read()
         content_hash = hashlib.sha256(file_bytes).hexdigest()
         
-        # Create Document record
+        # Parse first, so an unsupported or unreadable file never leaves an
+        # orphan Document row behind (SYSTEM_AUDIT 4.2).
+        chunks_data = []
+        if file_type.lower() == "pdf":
+            chunks_data = IngestionService.parse_pdf(file_path)
+        elif file_type.lower() in ["txt", "md"]:
+            with open(file_path, "r", encoding="utf-8", errors="replace") as f:
+                content = f.read()
+            chunks_data = IngestionService.parse_text(content)
+        else:
+            raise ValueError(f"Unsupported file type: {file_type}")
+
         document = Document(
             decision_id=decision_id,
             filename=filename,
@@ -85,19 +96,7 @@ class IngestionService:
             metadata_json="{}"
         )
         db.add(document)
-        db.commit()
-        db.refresh(document)
-        
-        # Parse chunks
-        chunks_data = []
-        if file_type.lower() == "pdf":
-            chunks_data = IngestionService.parse_pdf(file_path)
-        elif file_type.lower() in ["txt", "md"]:
-            with open(file_path, "r", encoding="utf-8") as f:
-                content = f.read()
-            chunks_data = IngestionService.parse_text(content)
-        else:
-            raise ValueError(f"Unsupported file type: {file_type}")
+        db.flush()
             
         # Create Chunk records
         for chunk_data in chunks_data:

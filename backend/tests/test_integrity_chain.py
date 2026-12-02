@@ -82,9 +82,9 @@ def test_integrity_chain_end_to_end(db_session: Session):
     db_session.add(conflict)
     db_session.commit()
 
-    # Run the adaptive controller (Mocked LLM will run)
-    os.environ["MOCK_LLM_PROVIDER"] = "1"
-    
+    # Run the adaptive controller. With no provider injected it uses
+    # get_llm_provider(): the deterministic test provider under APP_ENV=test and
+    # APEX_LLM_MODE=test (set in conftest).
     controller = AdaptiveReasoningController(db_session)
     output_json = controller.evaluate_decision_adaptive(decision.id)
     output = json.loads(output_json)

@@ -4,6 +4,12 @@ from sqlalchemy.orm import Session
 
 class EscalationPolicyService:
     @staticmethod
+    def is_unresolved(conflict) -> bool:
+        # Writers use "RESOLVED"; the old check compared against "Resolved", so
+        # resolved conflicts kept escalating (SYSTEM_AUDIT 4.2).
+        return (conflict.resolution_status or "").upper() != "RESOLVED"
+
+    @staticmethod
     def evaluate_decision_state(db: Session, decision_id: int, evaluation_run_id: str, single_perspective: dict, evidence_conflicts: list, domain_pack_name: str = "") -> str:
         """
         Evaluates the evidence and the baseline Single perspective to determine the escalation path.
@@ -44,7 +50,7 @@ class EscalationPolicyService:
         
         # Rule 1: High severity evidence conflicts
         for conflict in evidence_conflicts:
-            if conflict.resolution_status != "Resolved":
+            if EscalationPolicyService.is_unresolved(conflict):
                 sig = EscalationSignal(
                     decision_id=decision_id,
                     evaluation_run_id=evaluation_run_id,

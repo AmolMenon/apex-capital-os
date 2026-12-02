@@ -2,15 +2,25 @@ import json
 from sqlalchemy.orm import Session
 from typing import List, Dict, Any
 from db.models import Claim, ProvenanceType
-from .llm_provider import LLMProvider
+from .llm_provider import BaseLLMProvider, LLMProvider
 from .telemetry_service import TelemetryService
 
 class ExtractionService:
     @staticmethod
-    def extract_claims_from_chunk(db: Session, decision_id: int, chunk: Any, run_record_id: int = None) -> List[Claim]:
+    def extract_claims_from_chunk(
+        db: Session,
+        decision_id: int,
+        chunk: Any,
+        run_record_id: int = None,
+        llm_provider: BaseLLMProvider = None,
+    ) -> List[Claim]:
         """
         Uses the LLM Provider to extract structured claims, assumptions, and facts
-        from a raw evidence chunk.
+        from a raw evidence chunk (a Chunk ORM object, not its id).
+
+        Phase 0 fix: previously called `LLMProvider.generate_structured` on the
+        class (no instance) and was invoked with (chunk.id, chunk.content) by the
+        route, so extraction failed on every call (SYSTEM_AUDIT 2.6 #9).
         """
         from services.ingestion_service import IngestionService
         
@@ -72,7 +82,8 @@ class ExtractionService:
                     "required": ["items"]
                 }
             
-            response_json, tokens = LLMProvider.generate_structured(
+            provider = llm_provider or LLMProvider()
+            response_json, tokens = provider.generate_structured(
                 system_prompt=system_prompt,
                 user_prompt=f"Text to analyze:\n\n{chunk.content}",
                 model_name=settings.APEX_EXTRACTION_MODEL,
@@ -90,9 +101,9 @@ class ExtractionService:
                     latency_tracker = json.loads(run.latency_ms_json) if run.latency_ms_json else {}
                     cost_tracker = json.loads(run.cost_json) if run.cost_json else {}
                     
-                    # Placeholder tokens (aligned with mocked usage strategy until LLMProvider returns real tokens)
-                    input_t = 1200
-                    output_t = 300
+                    # Real token counts reported by the provider (previously hard-coded 1200/300).
+                    input_t = int((tokens or {}).get("input", 0))
+                    output_t = int((tokens or {}).get("output", 0))
                     cost = (input_t / 1000.0 * 0.005) + (output_t / 1000.0 * 0.015)
                     
                     token_tracker["input"] += input_t

@@ -1,3 +1,26 @@
+# --- Test environment guard (Phase 0) -------------------------------------
+# Must run before the application (and its settings / engine) is imported.
+# Forces an isolated test database so the suite can never create/drop tables
+# in a development, staging or production database.
+import os
+
+os.environ["APP_ENV"] = "test"
+os.environ["DATABASE_URL"] = os.environ.get("TEST_DATABASE_URL", "sqlite:///./test_apex_capital.db")
+os.environ.setdefault("APEX_LLM_MODE", "test")
+
+
+def assert_safe_test_database_url(url: str) -> None:
+    """Refuse to run the suite against anything that is not clearly a test database."""
+    if url.startswith("sqlite") and ("test" in url or ":memory:" in url):
+        return
+    if "test" in url.rsplit("/", 1)[-1]:
+        return
+    raise RuntimeError(f"Refusing to run tests against non-test database: {url.split('@')[-1]}")
+
+
+assert_safe_test_database_url(os.environ["DATABASE_URL"])
+# ---------------------------------------------------------------------------
+
 from sqlalchemy.pool import StaticPool
 import pytest
 from fastapi.testclient import TestClient

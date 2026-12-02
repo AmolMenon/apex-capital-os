@@ -1,27 +1,27 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
-from db.database import get_db
+
 from auth.dependencies import require_decision_access
+from db.database import get_db
 from db.models import Decision
 from services.investor_review_service import InvestorReviewService
-from services.llm_provider import DeterministicTestProvider, LLMProvider
-from core.config import settings
+from services.llm_provider import BaseLLMProvider, get_llm_provider
 
 router = APIRouter()
+
 
 @router.post("/{decision_id}/investor_review")
 def run_investor_review(
     decision_id: int,
     db: Session = Depends(get_db),
-    decision: Decision = Depends(require_decision_access)
+    decision: Decision = Depends(require_decision_access),
+    llm: BaseLLMProvider = Depends(get_llm_provider),
 ):
-    provider = LLMProvider() if settings.APEX_LLM_MODE == "live" else DeterministicTestProvider()
-    service = InvestorReviewService(db=db, llm_provider=provider)
-    
+    # Previously this silently used a canned test memo (about an unrelated
+    # company) whenever APEX_LLM_MODE != "live". Now an unconfigured LLM is an
+    # explicit 503 and provider failures a sanitised 502 (handlers in main.py).
+    service = InvestorReviewService(db=db, llm_provider=llm)
     try:
-        result = service.generate_review(decision_id)
-        return result
+        return service.generate_review(decision_id)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))

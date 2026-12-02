@@ -14,7 +14,7 @@ export default function LandingPage() {
             <Link href="#solution" className="hover:text-foreground transition-colors">How it Works</Link>
           </nav>
           <div className="flex items-center gap-4">
-            <Link href="/onboarding">
+            <Link href="/login">
               <Button variant="ghost">Sign In</Button>
             </Link>
             <Link href="/onboarding">
@@ -65,7 +65,7 @@ export default function LandingPage() {
             <div className="text-center mb-16">
               <h2 className="text-3xl font-bold tracking-tight mb-4">Fundraising is an opaque, high-stakes game.</h2>
               <p className="text-muted-foreground text-lg max-w-2xl mx-auto">
-                You spend months building a deck, only to get passed on with a generic "It's not a fit right now." The truth? There was a fatal flaw in your unit economics, or a glaring contradiction in your market sizing that you couldn't see.
+                You spend months building a deck, only to get passed on with a generic &ldquo;It&apos;s not a fit right now.&rdquo; The truth? There was a fatal flaw in your unit economics, or a glaring contradiction in your market sizing that you couldn&apos;t see.
               </p>
             </div>
             
@@ -73,7 +73,7 @@ export default function LandingPage() {
               <div className="p-6 bg-background rounded-lg border">
                 <ShieldAlert className="w-10 h-10 text-destructive mb-4" />
                 <h3 className="font-bold text-lg mb-2">Hidden Contradictions</h3>
-                <p className="text-muted-foreground">Your slide 4 TAM doesn't mathematically align with your slide 12 pricing model.</p>
+                <p className="text-muted-foreground">Your slide 4 TAM doesn&apos;t mathematically align with your slide 12 pricing model.</p>
               </div>
               <div className="p-6 bg-background rounded-lg border">
                 <BarChart3 className="w-10 h-10 text-warning mb-4" />
@@ -94,7 +94,7 @@ export default function LandingPage() {
           <div className="text-center mb-16">
             <h2 className="text-3xl font-bold tracking-tight mb-4">Meet your Automated Diligence Engine.</h2>
             <p className="text-muted-foreground text-lg max-w-2xl mx-auto">
-              Powered by the same deterministic reasoning engine used by top venture capital firms, Apex strips away the noise. It doesn't just summarize your deck—it stress-tests every claim against reality.
+              Powered by the same deterministic reasoning engine used by top venture capital firms, Apex strips away the noise. It doesn&apos;t just summarize your deck—it stress-tests every claim against reality.
             </p>
           </div>
 
