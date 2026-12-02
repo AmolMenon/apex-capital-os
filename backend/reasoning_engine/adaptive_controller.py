@@ -8,7 +8,7 @@ from db.models import ReasoningRun, EvidenceConflict, Claim, Assumption, Challen
 from reasoning_engine.engine import UniversalReasoningEngine
 from reasoning_engine.challenge_engine import TargetedChallengeEngine
 from services.escalation_policy_service import EscalationPolicyService
-from services.llm_provider import LLMProvider, BaseLLMProvider
+from services.llm_provider import BaseLLMProvider, get_llm_provider
 from services.telemetry_service import TelemetryService
 from reasoning_engine.prompts import PromptRegistry
 from services.graph_service import GraphService
@@ -32,16 +32,10 @@ class SynthesisSchemaValidator:
 class AdaptiveReasoningController:
     def __init__(self, db: Session, llm_provider: BaseLLMProvider = None):
         self.db = db
-        import os
-        if llm_provider is not None:
-            # An explicitly injected provider (routes use get_llm_provider) always wins.
-            self.llm_provider = llm_provider
-        elif os.environ.get("MOCK_LLM_PROVIDER") == "1":
-            # Test-only switch; the provider itself refuses to run outside APP_ENV=test.
-            from services.llm_provider import DeterministicTestProvider
-            self.llm_provider = DeterministicTestProvider()
-        else:
-            self.llm_provider = LLMProvider()
+        # An explicitly injected provider (routes use get_llm_provider) always wins.
+        # Otherwise use the same single entry point, so APEX_LLM_MODE is the only
+        # switch (the legacy MOCK_LLM_PROVIDER env var is no longer read).
+        self.llm_provider = llm_provider if llm_provider is not None else get_llm_provider()
         self.engine = UniversalReasoningEngine(db, llm_provider=self.llm_provider)
 
     def evaluate_decision_adaptive(self, decision_id: int):

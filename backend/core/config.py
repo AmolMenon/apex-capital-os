@@ -72,6 +72,14 @@ class Settings(BaseSettings):
         return self
         
     @model_validator(mode='after')
+    def validate_llm_mode(self) -> 'Settings':
+        # APEX_LLM_MODE is the single LLM mode switch. Reject anything else (e.g. the
+        # legacy "mock" value of APP_MODE) instead of silently treating it as unconfigured.
+        if self.APEX_LLM_MODE not in ("live", "test"):
+            raise ValueError("APEX_LLM_MODE must be 'live' or 'test'")
+        return self
+
+    @model_validator(mode='after')
     def validate_staging_production(self) -> 'Settings':
         if self.APP_ENV in ["staging", "production"]:
             if not self.ENABLE_AUTH:
