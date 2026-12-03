@@ -105,8 +105,8 @@ def create_job(decision_id: int, body: JobCreate, response: Response, db: Sessio
     try:
         BudgetService(db).ensure_available(svc.workspace_for_decision(user, decision_id))
         before = svc.find_idempotent(user, decision_id, idempotency_key) if idempotency_key else None
-        if idempotency_key and idempotency_key.startswith("ingest:"):
-            raise rt.InvalidAgentInput("idempotency keys starting with 'ingest:' are reserved")
+        if idempotency_key and idempotency_key.startswith(("ingest:", "diligence:")):
+            raise rt.InvalidAgentInput("idempotency keys starting with 'ingest:' or 'diligence:' are reserved")
         if not getattr(svc.registry.get(body.agent), "user_enqueueable", True):
             raise rt.UnknownAgent(f"unknown agent {body.agent!r}")  # system agents are not exposed
         job = svc.enqueue(user, body.agent, body.input, decision_id=decision_id, idempotency_key=idempotency_key)

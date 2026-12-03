@@ -70,6 +70,48 @@ def ingest_document_version(ctx, version_id: str) -> dict:
             "segment_count": v.segment_count}
 
 
-TOOLS: dict[str, Callable] = {"document_chunks": document_chunks, "search_documents": search_documents,
+def _run(ctx, run_id: str, lock: bool = False):
+    from diligence import store
+
+    try:
+        return store.get_run(ctx.db, str(run_id), lock=lock, **_scope(ctx))
+    except store.RunNotFound:
+        raise ToolError("diligence run not found for this job") from None
+
+
+def diligence_run(ctx, run_id: str) -> dict:
+    """A diligence run of the job's own decision with its validated stage outputs."""
+    from diligence import store
+
+    run = _run(ctx, run_id)
+    return {"run_id": run.public_id, "playbook_id": run.playbook_id, "status": run.status,
+            "stages": {r.stage: r.output for r in store.stage_rows(ctx.db, run)}}
+
+
+def diligence_save_stage(ctx, run_id: str, stage: str, seq: int, output: dict, model: str | None = None) -> None:
+    from diligence import store
+    from diligence.playbook import STAGE_ORDER
+
+    if stage not in STAGE_ORDER:
+        raise ToolError("unknown diligence stage")
+    store.save_stage(ctx.db, _run(ctx, run_id), stage, int(seq), output, model)
+    ctx.db.commit()
+
+
+def diligence_update_run(ctx, run_id: str, **fields) -> None:
+    from diligence import store
+
+    run = _run(ctx, run_id, lock=True)
+    try:
+        store.update_run(ctx.db, run, **fields)
+    except (store.RunStateError, ValueError) as exc:
+        ctx.db.rollback()
+        raise ToolError(str(exc)) from None
+    ctx.db.commit()
+
+
+TOOLS: dict[str, Callable] = {"diligence_run": diligence_run, "diligence_save_stage": diligence_save_stage,
+                              "diligence_update_run": diligence_update_run,
+"document_chunks": document_chunks, "search_documents": search_documents,
                               "get_segment": get_segment, "verify_quote": verify_quote,
                               "ingest_document_version": ingest_document_version}

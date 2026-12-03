@@ -844,3 +844,44 @@ class DocSegment(Base):
     # Unit-length float4 embedding of `text` (model: doc_versions.embedding_model).
     embedding = Column(ARRAY(REAL).with_variant(JSON(), "sqlite"), nullable=True)
     created_at = Column(DateTime, nullable=False)
+
+
+# --------------------------------------------------------------------------- Phase 4: diligence workflow
+class DiligenceRun(Base):
+    """One end-to-end diligence workflow over a decision's documents."""
+    __tablename__ = "diligence_runs"
+    __table_args__ = (
+        CheckConstraint("status IN ('queued', 'running', 'succeeded', 'failed', 'cancelled')",
+                        name="ck_diligence_runs_status"),
+        Index("ix_diligence_runs_scope", "workspace_id", "decision_id"),
+    )
+    id = Column(Integer, primary_key=True)
+    public_id = Column(String(36), nullable=False, unique=True, index=True)
+    workspace_id = Column(Integer, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False)
+    decision_id = Column(Integer, ForeignKey("decisions.id", ondelete="CASCADE"), nullable=False)
+    playbook_id = Column(String(40), nullable=False)
+    playbook_version = Column(String(20), nullable=False)
+    status = Column(String(20), nullable=False)
+    current_stage = Column(String(40), nullable=True)
+    job_id = Column(Integer, ForeignKey("agent_jobs.id", ondelete="SET NULL"), nullable=True)
+    company_name = Column(String(200), nullable=True)
+    recommendation = Column(String(40), nullable=True)
+    error_code = Column(String(60), nullable=True)
+    created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime, nullable=False)
+    updated_at = Column(DateTime, nullable=False)
+    completed_at = Column(DateTime, nullable=True)
+
+
+class DiligenceStageResult(Base):
+    """Validated output of one stage (insert-only: the audit record of the analysis)."""
+    __tablename__ = "diligence_stage_results"
+    __table_args__ = (UniqueConstraint("run_id", "stage", name="uq_diligence_stage_results_run_stage"),)
+    id = Column(Integer, primary_key=True)
+    run_id = Column(Integer, ForeignKey("diligence_runs.id", ondelete="CASCADE"), nullable=False, index=True)
+    workspace_id = Column(Integer, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False)
+    stage = Column(String(40), nullable=False)
+    seq = Column(Integer, nullable=False)
+    output = Column(JSONB, nullable=False)
+    model = Column(String(120), nullable=True)
+    created_at = Column(DateTime, nullable=False)

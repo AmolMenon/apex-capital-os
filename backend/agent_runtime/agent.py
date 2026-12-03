@@ -79,7 +79,9 @@ def run_termination_hook(registry: AgentRegistry, db, job, status: str) -> None:
 
 
 def default_registry() -> AgentRegistry:
+    from agent_runtime.agents.diligence import SPECIALISTS, DiligenceWorkflowAgent
     from agent_runtime.agents.document_ingestion import DocumentIngestionAgent
     from agent_runtime.agents.evidence_extraction import EvidenceExtractionAgent
 
-    return AgentRegistry([EvidenceExtractionAgent(), DocumentIngestionAgent()])
+    return AgentRegistry([EvidenceExtractionAgent(), DocumentIngestionAgent(), DiligenceWorkflowAgent(),
+                          *(cls() for cls in SPECIALISTS)])

@@ -25,6 +25,9 @@ TABLE_PRIVILEGES = {
     "doc_versions": frozenset({"SELECT", "INSERT", "UPDATE"}),
     # Phase 3B: segments are immutable evidence (also enforced by trigger).
     "doc_segments": frozenset({"SELECT", "INSERT"}),
+    # Phase 4: runs are never deleted by the app; stage results are an insert-only audit record.
+    "diligence_runs": frozenset({"SELECT", "INSERT", "UPDATE"}),
+    "diligence_stage_results": frozenset({"SELECT", "INSERT"}),
 }
 
 # Privileges that must never be held on any table by the runtime role.
