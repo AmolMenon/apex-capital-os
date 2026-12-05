@@ -60,6 +60,11 @@ added to the failures table:
 - **#20:** an inference whose only support is a pitch-deck quote is labelled "Inference", with no
   presentation-only flag.
 
+**F17 is not excluded.** It appears in the hallucination table and in the escape rate (10 of the 10 escapes out of
+156 injections). The regression test (`test_hallucination_gates`) exempts only F17 from its "every injection caught"
+assertion, and still asserts that F17 was injected (n ≥ 9) and that the overall escape rate, *including* F17, is at
+most 7%. The exemption is documented here and in the test.
+
 **Escapes are per case, not per distinct attack.** Each category is one template replicated across up to 10 cases.
 So "156 injections" are 18 attack *patterns* × 9–10 cases. The escape rate (6.4%) is **1 of 18 patterns escaping in
 every case**, not independent samples.
@@ -78,7 +83,8 @@ every case**, not independent samples.
 
 **Test coverage of caps and permissions.** Added tests in this review, all passing with no code changes:
 - **`tests/test_diligence_review_coverage.py`:**
-  - each of the 7 cap rules, including the negative case (an analysis high risk *without* evidence does not cap);
+  - each of the 6 cap conditions and both governing behaviours, including the negative case (an analysis high risk
+    *without* evidence does not cap). An earlier draft said "7 cap rules"; that was a miscount (see the table below);
   - combined caps;
   - "never raises";
   - each metric rule at and around its threshold (`limited_runway` included), plus latest-period selection;
@@ -88,6 +94,33 @@ every case**, not independent samples.
   - Founder cannot resume, cancel, or read events;
   - Viewer can read events, but cannot start diligence via the jobs API;
   - Associate can cancel.
+
+**Recommendation caps: final results** (`diligence/engine.py:cap_recommendation`)
+
+The platform cannot raise a recommendation, only limit it. There are six cap conditions and two governing
+behaviours. "Fired in dataset" counts distinct runs, out of 38 evaluation runs, where the cap limited the drafted
+recommendation (13 runs were capped in total).
+
+| # | Cap condition / behaviour | Limit | Direct test | Fired in dataset |
+|---|---|---|---|---|
+| 1 | Open critical objection | further diligence | unit (`test_open_issues_cap_the_recommendation`) | **0**: no case produces a critical objection, so the unit test is the only coverage |
+| 2 | Open high objection | invest with conditions | unit | 9 runs |
+| 3 | Critical risk (rule or analysis) | further diligence | unit | 6 runs |
+| 4 | High risk that is deterministic or evidence-backed (and not without evidence) | invest with conditions | unit, positive and negative cases | 11 runs |
+| 5 | Blocking gap (missing revenue history or customer counts) | further diligence | unit | 1 run (Summit, optimistic) |
+| 6 | Critical gap | invest with conditions | unit | 2 runs |
+| B1 | A supported rebuttal releases an objection's cap; an unsupported rebuttal is re-opened | — | unit, plus harness (35 of 35 unsupported rebuttals re-opened) | release: 0 in dataset (no supported rebuttal of a high or critical objection) |
+| B2 | Never raises; the strictest limit wins | — | unit (`test_caps_combine_to_the_strictest_and_never_raise`) | — |
+
+**Citation validity vs citation relevance**
+
+| | What it means | Measured result |
+|---|---|---|
+| **Validity** | The quote exists verbatim in the cited segment, the segment belongs to this tenant and deal, its stored text still matches its hash, and it is not a superseded version. | **Measured: 100%**. 238/238 (baseline), 184/184 (adversarial) and 238/238 (optimistic) citations were re-verified against stored text. Other-tenant and superseded citations were refused (F9 10/10, F10 1/1). |
+| **Relevance, figures** | The cited value sits in the right row (metric) and column (period). | **Measured: structural checks only.** 258/258 workbook figures were correct; period and metric swaps were caught (F15 9/9, F16 9/9). |
+| **Relevance, narrative claims** | The quote actually supports the statement. | **Not measured on real outputs, and not enforced.** The only evidence is adversarial: irrelevant-but-valid citations escaped 10/10 (F17). |
+
+The 100% validity figure must not be read as citation *quality*.
 
 **Passing tests vs demonstrated analytical quality**
 
