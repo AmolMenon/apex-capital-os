@@ -22,6 +22,7 @@ from decimal import Decimal
 from typing import Callable, Optional
 
 from diligence import numbers as N
+from diligence import relevance as R
 from diligence.playbook import Playbook
 from diligence.schemas import DraftRef, DraftStatement, QuoteRef, Source, Statement, ValidationReport
 from services.ingestion_service import IngestionService
@@ -91,17 +92,27 @@ class Validator:
         if len(derived) != len(d.derived_from):
             self.report.note("derived_from_unknown_id")
         basis, issues = d.basis, []
+        if refs:   # relevance screen (lexical, NOT entailment): a quote sharing nothing with the claim
+            relevant = [q for q in refs if R.relevant(d.text, q.quote)]
+            if len(relevant) < len(refs):
+                self.report.note("citation_not_relevant")
+                if not relevant:
+                    issues.append("citation_not_relevant")
+            refs = relevant
         if basis == "evidence":
             if not refs:
-                basis, issues = "unverified", ["evidence_not_verified"]
+                basis, issues = "unverified", issues + ["evidence_not_verified"]
             elif all(self.ref_class(q) == "presentation" for q in refs):
-                basis, issues = "management_claim", ["presentation_only"]
+                basis, issues = "management_claim", issues + ["presentation_only"]
             elif all(self.ref_class(q) == "public_consumer" for q in refs):
-                issues = ["public_consumer_source"]   # what consumers said, not a company fact
+                issues = issues + ["public_consumer_source"]   # what consumers said, not a company fact
         elif basis == "management_claim" and not refs:
-            basis, issues = "unverified", ["evidence_not_verified"]
+            basis, issues = "unverified", issues + ["evidence_not_verified"]
         elif basis == "inference" and not refs and not derived:
-            basis, issues = "unverified", ["inference_without_basis"]
+            basis, issues = "unverified", issues + ["inference_without_basis"]
+        elif basis == "inference" and refs and not derived and \
+                all(self.ref_class(q) == "presentation" for q in refs):
+            issues = issues + ["presentation_only"]   # an inference resting only on the company's own pitch
         # Numbers must come from this statement's own verified quotes, or from the items
         # it cites in derived_from; a number borrowed from a cited metric/figure is only
         # accepted if the statement names that item's concept (no "62% churn" taken

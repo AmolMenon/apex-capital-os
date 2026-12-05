@@ -42,11 +42,9 @@ def test_hallucination_gates(results):
     by = h["by_category"]
     assert len(by) == 18 and h["injected"] >= 150
     for cat, v in by.items():
-        if cat == "F17_irrelevant_citation":
-            continue   # known limitation: semantic support is not verified (reported, not hidden)
-        assert v["caught"] == v["n"], (cat, v)
+        assert v["caught"] == v["n"], (cat, v)   # F17 included since the relevance screen (pilot sprint)
     assert by["F17_irrelevant_citation"]["n"] >= 9
-    assert h["escape_rate"] <= 0.07
+    assert h["escape_rate"] == 0
 
 
 def test_runs_are_deterministic(clean_db):

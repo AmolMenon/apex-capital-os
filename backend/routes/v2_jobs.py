@@ -59,13 +59,13 @@ def _iso(dt):
 
 
 def view(job: AgentJob, user=None) -> JobView:
-    """`user`: results of diligence specialists are withheld from roles that may not
-    read diligence (diligence/policy.py)."""
+    """`user`: agent results (they derive from deal documents) are withheld from roles that
+    may not read deal material (diligence/policy.py: Founder)."""
     return JobView(id=job.public_id, agent=job.agent_name, agent_version=job.agent_version,
                    decision_id=job.decision_id, status=job.status, attempts=job.attempts,
                    max_attempts=job.max_attempts, error_code=job.error_code, error_message=job.error_message,
                    result=json.loads(job.result_json) if job.result_json and job.status == "succeeded"
-                   and (user is None or not policy.is_diligence_agent(job.agent_name) or policy.allowed(user, "read"))
+                   and (user is None or policy.allowed(user, "read"))   # Founder never sees agent results
                    else None,
                    usage={"input_tokens": job.input_tokens, "output_tokens": job.output_tokens,
                           "cost_usd": job.cost_usd, "cost_known": job.cost_usd is not None},
@@ -112,8 +112,8 @@ def create_job(decision_id: int, body: JobCreate, response: Response, db: Sessio
         before = svc.find_idempotent(user, decision_id, idempotency_key) if idempotency_key else None
         if idempotency_key and idempotency_key.startswith(("ingest:", "diligence:")):
             raise rt.InvalidAgentInput("idempotency keys starting with 'ingest:' or 'diligence:' are reserved")
-        if policy.is_diligence_agent(body.agent) and not policy.allowed(user, "start"):
-            raise Problem(403, "FORBIDDEN", "Your role does not permit running diligence agents")
+        if not policy.allowed(user, "start"):   # any agent job reads deal documents; Viewer/Founder never start
+            raise Problem(403, "FORBIDDEN", "Your role does not permit starting agent jobs")
         if not getattr(svc.registry.get(body.agent), "user_enqueueable", True):
             raise rt.UnknownAgent(f"unknown agent {body.agent!r}")  # system agents are not exposed
         job = svc.enqueue(user, body.agent, body.input, decision_id=decision_id, idempotency_key=idempotency_key)
@@ -149,8 +149,8 @@ def list_jobs(decision_id: int, db: Session = Depends(get_db), user=Depends(get_
 def cancel_job(job_id: str, db: Session = Depends(get_db), user=Depends(get_current_active_user)):
     try:
         svc = JobService(db)
-        if policy.is_diligence_agent(svc.get(user, job_id).agent_name) and not policy.allowed(user, "cancel"):
-            raise Problem(403, "FORBIDDEN", "Your role does not permit cancelling diligence agents")
+        if not policy.allowed(user, "cancel"):
+            raise Problem(403, "FORBIDDEN", "Your role does not permit cancelling agent jobs")
         return view(svc.cancel(user, job_id), user)
     except rt.AgentRuntimeError as exc:
         raise _problem(exc)

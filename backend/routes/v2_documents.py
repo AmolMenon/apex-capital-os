@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import Literal, Optional
 
-from fastapi import APIRouter, Depends, File, Query, Response, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Query, Response, UploadFile
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
@@ -85,15 +85,31 @@ async def _read_limited(upload: UploadFile) -> bytes:
     return data
 
 
+UPLOAD_PROVENANCE = ("record", "third_party", "company_narrative", "presentation")
+
+
+def _require(user, action: str) -> None:
+    """Investment-team role policy (diligence/policy.py): Founder accounts never read deal
+    documents; Viewers are read-only."""
+    from diligence import policy
+
+    if not policy.allowed(user, action):
+        raise Problem(403, "FORBIDDEN", "Your role does not permit this action on deal documents")
+
+
 @router.post("/decisions/{decision_id}/documents", response_model=VersionView, status_code=201,
              responses={200: {"description": "identical bytes already uploaded"},
                         202: {"description": "stored and queued for asynchronous ingestion"}})
 async def upload_document(decision_id: int, response: Response, file: UploadFile = File(...),
+                          provenance: Optional[str] = Form(None),
                           db: Session = Depends(get_db), user=Depends(get_current_active_user)):
     try:
         decision_workspace(db, user, decision_id)
     except DocumentNotFound:
         raise NOT_FOUND
+    _require(user, "start")
+    if provenance is not None and provenance not in UPLOAD_PROVENANCE:
+        raise Problem(422, "INVALID_PROVENANCE", "provenance must be one of: " + ", ".join(UPLOAD_PROVENANCE))
     data = await _read_limited(file)
     svc = DocumentService(db)
     try:
@@ -105,6 +121,9 @@ async def upload_document(decision_id: int, response: Response, file: UploadFile
     except BlobStoreError:
         raise STORAGE_UNAVAILABLE  # nothing was recorded; the client may retry
     doc = db.get(DocDocument, version.document_id)
+    if provenance is not None and doc.provenance != "public_consumer":
+        doc.provenance = provenance           # tagged by the uploader; public_consumer is reserved for Apex
+        db.commit()
     if not svc.created:
         response.status_code = 200  # identical bytes already ingested
     elif version.status == "queued":
@@ -120,6 +139,7 @@ async def upload_document(decision_id: int, response: Response, file: UploadFile
 def reprocess_version(version_id: str, response: Response, db: Session = Depends(get_db),
                       user=Depends(get_current_active_user)):
     """Re-derive segments from the stored original into a new version (no re-upload)."""
+    _require(user, "start")
     svc = DocumentService(db)
     try:
         version = svc.reprocess(user, version_id)
@@ -139,6 +159,7 @@ def document_versions(document_id: str, db: Session = Depends(get_db), user=Depe
     doc = db.query(DocDocument).filter_by(public_id=document_id).first()
     if doc is None or doc.workspace_id not in _member_workspaces(db, user):
         raise NOT_FOUND
+    _require(user, "read")
     versions = db.query(DocVersion).filter_by(document_id=doc.id).order_by(DocVersion.version_no.desc()).all()
     return _version_views(db, versions, doc)
 
@@ -149,6 +170,7 @@ def version_segments(version_id: str, db: Session = Depends(get_db), user=Depend
     v = db.query(DocVersion).filter_by(public_id=version_id).first()
     if v is None or v.workspace_id not in _member_workspaces(db, user):
         raise NOT_FOUND
+    _require(user, "read")
     rows = (db.query(DocSegment).filter(DocSegment.version_id == v.id, DocSegment.seq > after_seq)
             .order_by(DocSegment.seq).limit(limit + 1).all())
     items = [{"segment_id": s.id, "seq": s.seq, "kind": s.kind, "anchor": s.anchor, "anchor_label": s.anchor_label,
@@ -163,6 +185,7 @@ def search_documents(decision_id: int, body: SearchRequest, db: Session = Depend
         workspace_id = decision_workspace(db, user, decision_id)
     except DocumentNotFound:
         raise NOT_FOUND
+    _require(user, "read")
     try:
         results = retrieval.search(db, workspace_id=workspace_id, decision_id=decision_id, query=body.query,
                                    k=body.k, mode=body.mode)

@@ -497,6 +497,11 @@ class _Builder:
             if f.importance == "high" and f.signal == "positive" and f.statement.basis == "management_claim":
                 add(f.id, "medium", f"{f.id} supports the thesis but rests only on management's own materials.",
                     "Corroborate with data-room records or third-party evidence.")
+            if f.importance == "high" and f.signal == "positive" and f.statement.basis == "inference":
+                why = "rests only on the company's own presentation" if "presentation_only" in f.statement.issues \
+                    else "is an analytical inference, not a verified fact"
+                add(f.id, "medium", f"{f.id} is a high-importance positive conclusion that {why}.",
+                    "Test it against data-room records or independent evidence before relying on it.")
             if f.importance == "high" and f.statement.basis == "evidence" and \
                     len({q.segment_id for q in f.statement.evidence}) == 1:
                 add(f.id, "low", f"{f.id} is a high-importance finding supported by a single source segment.",
