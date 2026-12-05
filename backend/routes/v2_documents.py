@@ -154,6 +154,22 @@ def reprocess_version(version_id: str, response: Response, db: Session = Depends
     return _version_view(db, version, db.get(DocDocument, version.document_id))
 
 
+@router.get("/decisions/{decision_id}/documents")
+def list_documents(decision_id: int, db: Session = Depends(get_db), user=Depends(get_current_active_user)):
+    """The deal's data room: each document with its latest version and provenance."""
+    try:
+        decision_workspace(db, user, decision_id)
+    except DocumentNotFound:
+        raise NOT_FOUND
+    _require(user, "read")
+    out = []
+    for d in db.query(DocDocument).filter_by(decision_id=decision_id).order_by(DocDocument.filename).all():
+        v = db.query(DocVersion).filter_by(document_id=d.id).order_by(DocVersion.version_no.desc()).first()
+        out.append({"document_id": d.public_id, "filename": d.filename, "provenance": d.provenance,
+                    "latest": _version_view(db, v, d).model_dump() if v else None})
+    return {"items": out}
+
+
 @router.get("/documents/{document_id}", response_model=list[VersionView])
 def document_versions(document_id: str, db: Session = Depends(get_db), user=Depends(get_current_active_user)):
     doc = db.query(DocDocument).filter_by(public_id=document_id).first()

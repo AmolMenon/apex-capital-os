@@ -803,6 +803,23 @@ class DealLink(BaseModel):
     decision_id: Optional[int] = None      # null unlinks
 
 
+@router.get("/deals/{decision_id}")
+def deal_consumer_intel(decision_id: int, db: Session = Depends(get_db), user=Depends(get_current_active_user)):
+    """The consumer-intelligence company feeding this deal (if any) and its current insights."""
+    from consumer_intel.analysis import insights
+    from docintel.service import DocumentNotFound, decision_workspace
+
+    try:
+        ws = decision_workspace(db, user, decision_id)
+    except DocumentNotFound:
+        raise access.NOT_FOUND
+    access.require_role(user, "read")
+    c = db.query(CICompany).filter_by(workspace_id=ws, decision_id=decision_id).first()
+    if c is None:
+        return {"company": None}
+    return {"company": _company_view(c), "insights": insights(db, c), "coverage": coverage(db, c)}
+
+
 @router.post("/companies/{company_id}/analyse")
 def analyse_company(company_id: str, db: Session = Depends(get_db), user=Depends(get_current_active_user)):
     from consumer_intel.analysis import analyse_pending

@@ -1,5 +1,6 @@
 "use client";
 
+import { DiligenceWorkspace } from "@/components/diligence/DiligenceWorkspace";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
@@ -7,7 +8,7 @@ import { DealsService } from "@/services/deals";
 import { DecisionsService, type HumanDecisionRecord } from "@/services/decisions";
 import { ApiError, errorMessage } from "@/lib/apiClient";
 import { formatDateTime } from "@/lib/format";
-import { ErrorNotice, NotYetAvailable } from "@/components/NotYetAvailable";
+import { ErrorNotice } from "@/components/NotYetAvailable";
 import { Button } from "@/components/ui/button";
 import type { Claim, Deal, EvidenceItem, WorkQueueItem } from "@/types";
 
@@ -204,16 +205,7 @@ export default function DealWorkspacePage() {
 
       <IcDecisionPanel dealId={dealId} current={icDecision} onSaved={reload} />
 
-      <section aria-labelledby="analysis" className="space-y-3">
-        <h2 id="analysis" className="text-lg font-medium">Diligence analysis</h2>
-        <NotYetAvailable title="Specialist diligence agents are not available yet">
-          <p>
-            Founder, market, competition, financial, legal, valuation, fund-fit and red-team analysis are planned
-            (see docs/IMPLEMENTATION_ROADMAP.md, phases P4–P7). No analysis is shown until it is produced from
-            this deal&apos;s evidence.
-          </p>
-        </NotYetAvailable>
-      </section>
+      <DiligenceWorkspace dealId={dealId} />
     </div>
   );
 }

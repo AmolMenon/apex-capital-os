@@ -83,3 +83,15 @@ def test_agent_jobs_need_an_investment_team_role(client, deal):
         r = client.post(f"/api/v2/decisions/{did}/jobs", headers=H[role],
                         json={"agent": "evidence_extraction", "input": {}})
         assert r.status_code == 403, (role, r.text)
+
+
+def test_deal_document_list_and_consumer_feed_follow_the_role_policy(client, deal):
+    H, did, v = deal
+    for role, code in (("Analyst", 200), ("Viewer", 200), ("Founder", 403), ("Outsider", 404)):
+        r = client.get(f"/api/v2/decisions/{did}/documents", headers=H[role])
+        assert r.status_code == code, (role, r.text)
+        r2 = client.get(f"/api/v2/consumer-intel/deals/{did}", headers=H[role])
+        assert r2.status_code == code, (role, r2.text)
+    items = client.get(f"/api/v2/decisions/{did}/documents", headers=H["Analyst"]).json()["items"]
+    assert items[0]["provenance"] == "record" and items[0]["latest"]["status"] in ("ready", "queued")
+    assert client.get(f"/api/v2/consumer-intel/deals/{did}", headers=H["Analyst"]).json() == {"company": None}
