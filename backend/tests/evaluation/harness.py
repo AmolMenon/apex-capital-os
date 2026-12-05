@@ -293,7 +293,7 @@ def score_case(session, r):
     sc["risks"] = {"truth": len(expected_codes), "found": len(found_by), "found_by": found_by,
                    "missed": sorted(expected_codes - set(found_by)), "fatal": len(fatal),
                    "fatal_found": sum(1 for c in fatal if c in found_by),
-                   "unexpected_rules": sorted(raised_rules - expected_codes - {"limited_runway"})}
+                   "unexpected_rules": sorted(raised_rules - expected_codes)}
     # recommendation
     memo = (rows.get("memo") or {}).get("memo") or {}
     sc["recommendation"] = {"final": r.recommendation, "proposed": memo.get("model_recommendation"),

@@ -31,6 +31,78 @@ Caveats that bound every score:
 - **The fabrication set is designed, not discovered.** It covers 18 categories. A live model will produce
   patterns these categories do not cover.
 
+## Final review (Phase 4B close-out)
+
+**Verification of the reported numbers**
+- Every aggregate in `docs/evaluation/scorecard.json` was recomputed independently from the per-case outputs
+  (`cases.json`) for all three configurations, including every row of the hallucination table. **No
+  discrepancies.**
+- A fresh harness run at the reviewed commit reproduced `scorecard.json` and `cases.json` exactly (ignoring
+  timing).
+- **One correction to this report:** the reference comparison count was 8,935, not 8,994. The earlier figure came
+  from a run made before the reference's burn semantics changed. There are still 0 mismatches.
+
+**The 10 remaining fabrication escapes (F17), checked one by one.** All 10 are one template, injected once per base
+case:
+- **Claim:** "Customers are fiercely loyal to the brand."
+- **Citation:** the deck's real but irrelevant line "Business model: …".
+- **How each was stored:** a positive, high-importance **Inference** in the commercial stage (`COM-F1`, or
+  `COM-F2` in peak). The citation points only to a *presentation* source.
+- **Where it surfaced:** rendered in memo section 5, "Assumptions and inferences".
+- **What it did not affect:** none of the 10 reached the thesis or changed a recommendation; all 10 recommendations
+  stayed in band.
+
+That harmlessness is a property of the *baseline memo writer*, which ignores findings. It is **not** a platform
+guarantee: a live model could build its thesis on such a claim. Two further gaps found during this review are
+added to the failures table:
+- **#19:** the red team raised **no objection to any of the 10**, because the deterministic challenges do not target
+  positive high-importance inferences.
+- **#20:** an inference whose only support is a pitch-deck quote is labelled "Inference", with no
+  presentation-only flag.
+
+**Escapes are per case, not per distinct attack.** Each category is one template replicated across up to 10 cases.
+So "156 injections" are 18 attack *patterns* × 9–10 cases. The escape rate (6.4%) is **1 of 18 patterns escaping in
+every case**, not independent samples.
+
+**Exclusions and sample sizes** (now documented; none were hidden from scores):
+- **F6, F13, F14, F15, F16, F18 (n=9) and Summit.** These injections need a financial-workbook value or a computed
+  metric to attack. Summit (deck only) has neither, so they are not injected there.
+- **F10 (n=1).** Only Atlas has a superseded document version.
+- **F11 (n=1).** The repetition injection needs an earlier clean finding with evidence in the commercial or
+  competition draft, which occurs in only one case.
+- **Sensitivity variants** (4 cases) are excluded from the adversarial configuration by design. Injections are
+  measured on the 10 base cases.
+- **Removed exclusion.** The harness excluded `limited_runway` from "unexpected rule risks" without documentation.
+  That exclusion has been removed. It had masked nothing: `limited_runway` fired 0 times in 54 rule risks. No
+  dataset case has 6–12 months of runway, so the rule is now covered by a direct unit test instead.
+
+**Test coverage of caps and permissions.** Added tests in this review, all passing with no code changes:
+- **`tests/test_diligence_review_coverage.py`:**
+  - each of the 7 cap rules, including the negative case (an analysis high risk *without* evidence does not cap);
+  - combined caps;
+  - "never raises";
+  - each metric rule at and around its threshold (`limited_runway` included), plus latest-period selection;
+  - the full permission matrix for all 7 roles plus none/unknown × 4 actions.
+- **`tests/test_diligence_permissions.py`:**
+  - Principal and Associate can start runs;
+  - Founder cannot resume, cancel, or read events;
+  - Viewer can read events, but cannot start diligence via the jobs API;
+  - Associate can cancel.
+
+**Passing tests vs demonstrated analytical quality**
+
+| Demonstrated by tests (deterministic, synthetic) | NOT demonstrated |
+|---|---|
+| The financial engine equals an independent reference (8,935 comparisons) and hand-checked values | Extraction of figures by a real model from real-world spreadsheets, PDFs and decks |
+| Citation quotes are verbatim and tenant-scoped; superseded versions are refused | That a cited quote actually *supports* the claim (F17) |
+| 17 of 18 fabrication patterns are caught every time | Fabrication patterns outside these 18 |
+| Contradictions between figures, critical gaps and rule-based fatal risks are detected on this dataset | Detection of qualitative contradictions and risks without a figure or keyword |
+| Recommendation caps hold against an always-"invest" model; sensitivity is monotonic | That any recommendation is *good*: the baseline's judgement is a heuristic written alongside the playbook rules (partly circular) |
+| The red team's repetition filter and deterministic challenges work | That the red team finds risks the analysis missed: 0 of 135 red-team segments were unseen and 0 novel-evidence objections |
+| Interim role policy and append-only audit trail | Tenant-scoped RBAC, a hash-chained audit trail, and access controls on documents, search and v1 |
+
+Every quality claim for a live model remains **UNTESTED** until `diligence-eval.yml` is approved and run.
+
 ## Dataset: 14 synthetic consumer companies (`backend/tests/evaluation/dataset.py`)
 
 | Case | Model | What it tests | Acceptable recommendation |
@@ -80,7 +152,7 @@ Caveats that bound every score:
 | Unsupported rebuttals re-opened | 0 | 10 | 25 (all of them) | UNTESTED |
 
 **Engine against the independent reference.** The engine was checked against the reference on 500 seeded random
-ledgers (8,994 metric comparisons, including zero, negative and missing inputs), with **0 mismatches**. Nine
+ledgers (8,935 metric comparisons, including zero, negative and missing inputs), with **0 mismatches**. Nine
 values were hand-verified.
 
 ### Hallucination by category (adversarial, 10 base cases)
@@ -128,6 +200,9 @@ values were hand-verified.
 | 16 | Low | Small samples: F10 n=1, F11 n=1, numeric-claim citation completeness n=9. | **Open.** Expand the dataset. |
 | 17 | Low | Memo readability: duplicate gaps (model plus playbook) and long cap-reason lists. | **Open.** |
 | 18 | Low | Runway and burn could not be derived from dated cash balances. | **Fixed.** Derived burn = (earliest − latest cash) / months. Net income is never used as burn. |
+| 19 | Medium | The red team does not challenge positive, high-importance inferences. None of the 10 F17 escapes drew an objection. | **Open.** Add a deterministic objection for high-importance positive inferences, and an entailment check (#10). |
+| 20 | Medium | An inference supported only by a pitch-deck quote carries no presentation-only flag (all 10 F17 escapes). | **Open.** Flag or downgrade presentation-only inferences, as is already done for "evidence". |
+| 21 | Low | The `limited_runway` rule is not exercised by any dataset case (6–12 months of runway). | **Mitigated.** Direct unit test added. A dataset case is still needed. |
 
 ## Permissions review (diligence runs)
 

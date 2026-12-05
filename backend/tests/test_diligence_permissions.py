@@ -28,7 +28,7 @@ def team(client, monkeypatch, clean_db):
     s = TestingSessionLocal()
     ws = s.query(m.Decision).filter_by(id=did).one().workspace_id
     heads = {"Analyst": h}
-    for role in ("Admin", "Partner", "Viewer", "Founder"):
+    for role in ("Admin", "Partner", "Principal", "Associate", "Viewer", "Founder"):
         u = m.User(email=f"{role.lower()}@example.test", name=role, role=role, is_active=True,
                    hashed_password=get_password_hash(PW))
         s.add(u); s.flush()
@@ -125,3 +125,19 @@ def test_audit_trail_is_append_only(client, team, sql):
                 c.execute(text(sql))
     finally:
         eng.dispose()
+
+
+def test_remaining_role_paths(client, team):
+    """Review additions: Principal/Associate may start; Founder can neither resume,
+    cancel nor read events; Viewer cannot start diligence through the jobs API."""
+    H, did = team
+    for role in ("Principal", "Associate"):
+        assert client.post(f"/api/v2/decisions/{did}/diligence-runs", headers=H[role], json={}).status_code == 202
+    run = client.post(f"/api/v2/decisions/{did}/diligence-runs", headers=H["Analyst"], json={}).json()["id"]
+    assert client.post(f"/api/v2/diligence-runs/{run}/cancel", headers=H["Founder"]).status_code == 403
+    assert client.post(f"/api/v2/diligence-runs/{run}/resume", headers=H["Founder"]).status_code == 403
+    assert client.get(f"/api/v2/diligence-runs/{run}/events", headers=H["Founder"]).status_code == 403
+    assert client.get(f"/api/v2/diligence-runs/{run}/events", headers=H["Viewer"]).status_code == 200
+    assert client.post(f"/api/v2/decisions/{did}/jobs", headers=H["Viewer"],
+                       json={"agent": "diligence_market", "input": {}}).status_code == 403
+    assert client.post(f"/api/v2/diligence-runs/{run}/cancel", headers=H["Associate"]).status_code == 202
