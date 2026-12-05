@@ -62,6 +62,8 @@ class Validator:
             reason = "ref_unknown_segment"
         elif not seg.get("integrity_verified", False):
             reason = "ref_integrity_failed"
+        elif not seg.get("latest_version", True):
+            reason = "ref_superseded_version"   # outdated: the document was replaced by a newer version
         elif len(_norm(quote)) < MIN_QUOTE_CHARS:
             reason = "ref_quote_too_short"
         elif _norm(quote) not in _norm(seg["text"]):
@@ -97,15 +99,26 @@ class Validator:
             basis, issues = "unverified", ["evidence_not_verified"]
         elif basis == "inference" and not refs and not derived:
             basis, issues = "unverified", ["inference_without_basis"]
-        allowed = set(self.global_numbers) | set(extra_numbers)
+        # Numbers must come from this statement's own verified quotes, or from the items
+        # it cites in derived_from; a number borrowed from a cited metric/figure is only
+        # accepted if the statement names that item's concept (no "62% churn" taken
+        # from a 62% gross margin). The run's other numbers are NOT a free pool.
+        allowed = set(extra_numbers)
         for q in refs:
             allowed.update(N.numbers_in(q.quote))
+        text_l = d.text.lower()
+        concept_mismatch = False
         for i in derived:
-            allowed.update(self.numbers_by_id.get(i, ()))
+            nums = self.numbers_by_id.get(i, set())
+            if _concept_ids(i) and not any(k in text_l for k in _concept_ids(i)):
+                if any(N.supported(v, nums, b) and not N.supported(v, allowed, b) for v, b in N._scan(d.text)):
+                    concept_mismatch = True
+                continue
+            allowed.update(nums)
         bad = N.unsupported_numbers(d.text, allowed)
-        if bad:
+        if bad or concept_mismatch:
             self.report.statements_rejected += 1
-            self.report.note("unsupported_numbers")
+            self.report.note("number_concept_mismatch" if concept_mismatch and not bad else "unsupported_numbers")
             return None
         if issues:
             self.report.statements_downgraded += 1
@@ -120,6 +133,30 @@ class Validator:
     def name_in_quote(self, name: str, refs: list[QuoteRef]) -> bool:
         n = _norm(name)
         return bool(n) and any(n in _norm(q.quote) for q in refs)
+
+
+CONCEPTS = {"gross_margin": ("gross margin", "margin"), "contribution_margin": ("contribution",),
+            "cac": ("cac", "acquisition cost", "acquisition"), "aov": ("aov", "order value", "basket"),
+            "orders_per_customer": ("orders per customer", "order frequency", "orders"),
+            "repeat_rate": ("repeat", "retention", "buy again"), "marketing_to_revenue": ("marketing",),
+            "ltv_gross_margin": ("ltv", "lifetime"), "ltv_to_cac": ("ltv", "lifetime", "payback"),
+            "cac_payback_orders": ("payback",), "revenue_growth": ("growth", "grew", "grow"),
+            "runway_months": ("runway",), "monthly_net_burn": ("burn",),
+            "revenue": ("revenue", "sales"), "cogs": ("cogs", "cost of goods", "cost of sales"),
+            "gross_profit": ("gross profit",), "marketing_spend": ("marketing",), "fulfillment_cost": ("fulfil",),
+            "net_income": ("net income", "net loss", "loss", "profit"), "cash_balance": ("cash",),
+            "new_customers": ("new customer", "customers"), "active_customers": ("active", "customers"),
+            "repeat_customers": ("repeat",), "orders": ("orders",)}
+
+
+def _concept_ids(item_id: str) -> tuple[str, ...]:
+    """Concept words for a metric id (M-<name>-<period>); () for other ids (no check)."""
+    if item_id.startswith("M-"):
+        name = item_id[2:].rsplit("-", 1)[0]
+        while name and name not in CONCEPTS and "-" in name:
+            name = name.rsplit("-", 1)[0]
+        return CONCEPTS.get(name, ())
+    return ()
 
 
 def statement_numbers(s: Optional[Statement]) -> set[Decimal]:

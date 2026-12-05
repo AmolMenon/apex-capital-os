@@ -10,6 +10,7 @@ from __future__ import annotations
 from decimal import Decimal
 from typing import Callable
 
+from diligence import figure_checks
 from diligence import financials as FX
 from diligence.playbook import Playbook, StageConfig
 from diligence.schemas import (
@@ -39,7 +40,8 @@ Rules (violations are removed automatically by deterministic validation):
    evidence or list the ids it is derived_from), "unverified", or "unavailable" (not in the data room).
 3. Cite evidence as {"segment_id": <id from [S<id>]>, "quote": "<exact contiguous text copied from that segment>"}.
 4. Never invent or estimate numbers, market sizes (TAM/SAM/SOM), revenues, margins, customer metrics or
-   competitor facts. Any number you state must appear in a quote you cite or in the validated context.
+   competitor facts. Any number you state must appear in a quote you cite, or come from a validated item
+   (metric or figure id) that you list in derived_from and name in the sentence (e.g. "gross margin").
 5. Report contradictions between sources explicitly (cite both sides) and list missing information as gaps.
 """
 
@@ -228,8 +230,17 @@ class _Builder:
             if not N.value_in_quote(f.value, q.quote):
                 self.v.drop("figure_value_not_in_quote")
                 continue
+            seg = self.v.segment(q.segment_id) or {}
+            problem = figure_checks.check(seg.get("text", ""), q.quote, f.metric, f.period, f.value,
+                                          self.pb.figure_aliases)
+            if problem:
+                self.v.drop(problem)   # right number, wrong column or wrong row
+                continue
+            value = f.value
+            if unit == "percent":   # stored as a fraction, scale resolved from the quote ("0.8%" -> 0.008)
+                value, unit = float(N.percent_fraction(f.value, q.quote)), "ratio"
             out.append(Figure(id=self.nid("FG"), metric=f.metric, period=FX.normalize_period(f.period),
-                              value=f.value, unit=unit, evidence=q, source_class=self.v.ref_class(q)))
+                              value=value, unit=unit, evidence=q, source_class=self.v.ref_class(q)))
         return out
 
     def _all_figs(self, own: list[Figure]) -> list[FX.Fig]:
@@ -327,14 +338,16 @@ class _Builder:
         return out
 
     def _requirement_gaps(self, out: StageOutput) -> list[Gap]:
-        figures = {f.metric for f in [*self.state.figures(), *out.figures]}
+        all_figs = [*self.state.figures(), *out.figures]
+        figures = {f.metric for f in all_figs}
+        records = {f.metric for f in all_figs if f.source_class == "data_room"}
         gaps = []
         for req in self.cfg.required:
-            if not _satisfied(req.satisfied_by, out, figures):
+            if not _satisfied(req.satisfied_by, out, records if req.records_only else figures):
                 gaps.append(Gap(id=f"GAP-{self.cfg.id}-{req.id}", item=req.description,
                                 why_it_matters=f"Required by the {self.pb.name} playbook ({self.cfg.title}).",
                                 request=f"Provide: {req.description.lower()}.", critical=req.critical,
-                                origin="playbook"))
+                                origin="playbook", blocking=req.blocks_investment))
         return gaps
 
     def _risks(self, d: RiskDraft, out: StageOutput) -> list[Risk]:
@@ -352,6 +365,7 @@ class _Builder:
             risks.append(Risk(id=self.nid("R"), title=r.title.strip(), category=r.category, severity=r.severity,
                               likelihood=r.likelihood, description=s, linked_ids=links, mitigants=mitigants,
                               origin="analysis"))
+        risks += self._rule_risks()
         covered = {i for r in risks for i in r.linked_ids}
         for c in [*self.state.all("contradictions"), *out.contradictions]:
             if c.id not in covered:
@@ -369,6 +383,48 @@ class _Builder:
                                                         basis="unavailable")))
         return risks
 
+    def _rule_risks(self) -> list[Risk]:
+        """Playbook threshold rules on the latest computed metrics / reported figures.
+        For one metric only the most severe triggered rule is raised."""
+        from diligence.financials import period_key
+
+        latest_metric = {}
+        for m in self.state.latest_metrics():
+            if m.status == "computed" and (m.name not in latest_metric or
+                                           period_key(m.period) > period_key(latest_metric[m.name].period)):
+                latest_metric[m.name] = m
+        latest_fig = {}
+        for f in self.state.figures():
+            cur = latest_fig.get(f.metric)
+            better = cur is None or period_key(f.period) > period_key(cur.period) or \
+                (period_key(f.period) == period_key(cur.period) and f.source_class == "data_room")
+            if better:
+                latest_fig[f.metric] = f
+        order = {"low": 0, "medium": 1, "high": 2, "critical": 3}
+        fired: dict[str, tuple] = {}
+        for rule in self.pb.metric_rules:
+            item = latest_metric.get(rule.metric) if rule.metric else latest_fig.get(rule.figure)
+            if item is None:
+                continue
+            value = float(item.value) if rule.metric else float(item.value)
+            hit = value < rule.threshold if rule.op == "<" else value > rule.threshold
+            key = rule.metric or rule.figure
+            if hit and (key not in fired or order[rule.severity] > order[fired[key][0].severity]):
+                fired[key] = (rule, item, value)
+        out = []
+        for rule, item, value in fired.values():
+            if rule.metric:
+                text = f"{rule.title}: {rule.metric} for {item.period} is {item.value}."
+                desc = Statement(text=text, basis="inference", derived_from=[item.id])
+            else:
+                text = f"{rule.title}: reported {rule.figure} for {item.period} is {value:g}."
+                desc = Statement(text=text, basis="evidence" if item.source_class == "data_room" else
+                                 "management_claim", evidence=[item.evidence])
+            out.append(Risk(id=self.nid("R"), title=rule.title, category=rule.category, severity=rule.severity,
+                            likelihood="high", description=desc, linked_ids=[item.id], origin="deterministic",
+                            rule=rule.id))
+        return out
+
     def _objections(self, d: RedTeamDraft, out: StageOutput) -> list[Objection]:
         objs = []
         targets = self.v.known_ids | {"thesis"}
@@ -379,9 +435,29 @@ class _Builder:
             if x.target_id not in targets:
                 self.v.drop("objection_unknown_target")
                 continue
+            if self._repeats_analysis(s):
+                self.v.drop("objection_repeats_analysis")   # the red team must add something new
+                continue
             objs.append(Objection(id=self.nid("O"), target_id=x.target_id, severity=x.severity, objection=s,
                                   requested_action=x.requested_action.strip(), origin="red_team_model"))
         return objs + self._deterministic_objections(objs)
+
+    def _repeats_analysis(self, s: Statement) -> bool:
+        """An objection that restates an earlier finding or risk (same wording, and no
+        evidence beyond what that item already cited) is not an independent challenge."""
+        words = _words(s.text)
+        segs = {q.segment_id for q in s.evidence}
+        items = [(f.statement.text, f.statement.evidence) for f in self.state.all("findings")] + \
+                [(r.description.text, r.description.evidence) for r in self.state.all("risks")] + \
+                [(r.title, r.description.evidence) for r in self.state.all("risks")]
+        for text, evidence in items:
+            other = _words(text)
+            if not words or not other:
+                continue
+            jaccard = len(words & other) / len(words | other)
+            if jaccard >= 0.6 and segs <= {q.segment_id for q in evidence}:
+                return True
+        return False
 
     def _deterministic_objections(self, existing: list[Objection]) -> list[Objection]:
         """Challenges the platform raises regardless of the model's view."""
@@ -474,12 +550,26 @@ def cap_recommendation(proposed: str, state: RunState, responses: list[Objection
     for r in state.all("risks"):
         if r.severity == "critical":
             lower("further_diligence", f"critical risk {r.id}")
+        elif r.severity == "high" and (r.origin == "deterministic" or r.description.evidence):
+            lower("invest_with_conditions", f"high risk {r.id}")   # evidence-backed or rule-based
     for g in state.all("gaps"):
-        if g.critical:
+        if g.blocking:
+            lower("further_diligence", f"blocking gap {g.id}")
+        elif g.critical:
             lower("invest_with_conditions", f"critical gap {g.id}")
     if RECOMMENDATION_ORDER.index(proposed) <= RECOMMENDATION_ORDER.index(limit):
         return proposed, []
     return limit, reasons
+
+
+_STOP = {"the", "a", "an", "of", "and", "or", "in", "on", "to", "is", "are", "was", "were", "for", "with", "by",
+         "its", "it", "that", "this", "as", "at", "from", "be", "has", "have"}
+
+
+def _words(text: str) -> set[str]:
+    import re
+
+    return {w for w in re.findall(r"[a-z0-9]+", (text or "").lower()) if w not in _STOP}
 
 
 def _satisfied(rule: dict, out: StageOutput, figures: set[str]) -> bool:

@@ -94,7 +94,7 @@ def diligence_save_stage(ctx, run_id: str, stage: str, seq: int, output: dict, m
 
     if stage not in STAGE_ORDER:
         raise ToolError("unknown diligence stage")
-    store.save_stage(ctx.db, _run(ctx, run_id), stage, int(seq), output, model)
+    store.save_stage(ctx.db, _run(ctx, run_id), stage, int(seq), output, model, actor=f"job:{ctx.job_id}")
     ctx.db.commit()
 
 
@@ -103,7 +103,7 @@ def diligence_update_run(ctx, run_id: str, **fields) -> None:
 
     run = _run(ctx, run_id, lock=True)
     try:
-        store.update_run(ctx.db, run, **fields)
+        store.update_run(ctx.db, run, actor=f"job:{ctx.job_id}", **fields)
     except (store.RunStateError, ValueError) as exc:
         ctx.db.rollback()
         raise ToolError(str(exc)) from None

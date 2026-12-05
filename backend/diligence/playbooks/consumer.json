@@ -1,95 +1,480 @@
 {
   "id": "consumer",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "name": "Consumer brands (DTC, omnichannel and CPG)",
   "sector": "consumer",
   "presentation_sources": {
-    "formats": ["pptx"],
-    "filename_keywords": ["deck", "pitch", "presentation", "teaser", "overview", "one-pager", "onepager"]
+    "formats": [
+      "pptx"
+    ],
+    "filename_keywords": [
+      "deck",
+      "pitch",
+      "presentation",
+      "teaser",
+      "overview",
+      "one-pager",
+      "onepager"
+    ]
   },
   "figure_metrics": {
-    "revenue": "currency", "cogs": "currency", "gross_profit": "currency", "marketing_spend": "currency",
-    "fulfillment_cost": "currency", "operating_expenses": "currency", "net_income": "currency",
-    "cash_balance": "currency", "monthly_net_burn": "currency", "round_size": "currency",
+    "revenue": "currency",
+    "cogs": "currency",
+    "gross_profit": "currency",
+    "marketing_spend": "currency",
+    "fulfillment_cost": "currency",
+    "operating_expenses": "currency",
+    "net_income": "currency",
+    "cash_balance": "currency",
+    "monthly_net_burn": "currency",
+    "round_size": "currency",
     "pre_money_valuation": "currency",
-    "new_customers": "count", "active_customers": "count", "repeat_customers": "count", "orders": "count",
-    "retail_doors": "count", "headcount": "count", "skus": "count",
-    "repeat_rate": "percent", "gross_margin": "percent", "dtc_revenue_share": "percent"
+    "new_customers": "count",
+    "active_customers": "count",
+    "repeat_customers": "count",
+    "orders": "count",
+    "retail_doors": "count",
+    "headcount": "count",
+    "skus": "count",
+    "repeat_rate": "percent",
+    "gross_margin": "percent",
+    "dtc_revenue_share": "percent",
+    "largest_customer_share": "percent"
   },
-  "risk_categories": ["market", "competition", "unit_economics", "customer", "channel", "supply_chain",
-                      "financial", "team", "execution", "regulatory", "data_integrity"],
+  "risk_categories": [
+    "market",
+    "competition",
+    "unit_economics",
+    "customer",
+    "channel",
+    "supply_chain",
+    "financial",
+    "team",
+    "execution",
+    "regulatory",
+    "data_integrity"
+  ],
   "stages": [
-    {"id": "intake", "code": "INT", "title": "Deal intake and company profile", "purpose": "extraction",
-     "queries": ["company overview what we do", "founded headquarters", "funding round raise valuation use of funds",
-                 "products range price point", "team founders"],
-     "instructions": "Build the company profile: name, what it sells, category, business model, founding year, headquarters, stage, current round (size, valuation, use of funds). Report each profile field as a statement with its basis. Record anything the data room does not state as unavailable.",
-     "required": [
-       {"id": "company_name", "description": "Company legal or trading name", "critical": true, "satisfied_by": {"profile": ["company_name"]}},
-       {"id": "round_terms", "description": "Round size and valuation", "critical": false, "satisfied_by": {"figures": ["round_size"]}}
-     ]},
-    {"id": "business_model", "code": "BIZ", "title": "Company and business-model assessment", "purpose": "reasoning",
-     "queries": ["business model how the company makes money", "channels direct to consumer retail wholesale marketplace",
-                 "pricing average order value subscription", "product range SKUs manufacturing co-packer",
-                 "gross margin unit economics"],
-     "instructions": "Assess how the company makes money: channels and channel mix, pricing, product range, sourcing and manufacturing, and what drives the unit economics. Separate documented facts from management claims. Identify what is missing to judge the model.",
-     "required": [
-       {"id": "channel_mix", "description": "Revenue split by channel (DTC / retail / marketplace)", "critical": false, "satisfied_by": {"figures": ["dtc_revenue_share"]}},
-       {"id": "business_model_findings", "description": "Documented description of the business model", "critical": true, "satisfied_by": {"findings": 1}}
-     ]},
-    {"id": "market", "code": "MKT", "title": "Market and category diligence", "purpose": "reasoning",
-     "queries": ["market size TAM SAM SOM", "category growth consumer trend", "target customer demographic",
-                 "market research third party report"],
-     "instructions": "Assess the market and category: size (TAM/SAM/SOM) ONLY as stated in a cited source, with the source type (management estimate, third party, data room analysis), category growth, target customer and demand drivers. Never estimate or compute a market size yourself; if no source states it, report it as unavailable.",
-     "required": [
-       {"id": "tam", "description": "Total addressable market with a cited source", "critical": false, "satisfied_by": {"market_sizes": ["TAM"]}},
-       {"id": "independent_market_source", "description": "Market size from a source other than management", "critical": false, "satisfied_by": {"market_sizes_third_party": 1}}
-     ]},
-    {"id": "competition", "code": "CMP", "title": "Competitor and positioning analysis", "purpose": "reasoning",
-     "queries": ["competitors competition competitive landscape", "positioning differentiation versus",
-                 "price comparison alternative brands", "moat defensibility brand"],
-     "instructions": "Identify competitors NAMED in the documents and how the company positions against them. Only list competitors that appear in a cited quote; never add competitors or competitor metrics from general knowledge. Assess differentiation and defensibility, labelling inferences.",
-     "required": [
-       {"id": "named_competitors", "description": "Competitors named in the data room", "critical": false, "satisfied_by": {"competitors": 1}}
-     ]},
-    {"id": "commercial", "code": "COM", "title": "Commercial diligence", "purpose": "reasoning",
-     "queries": ["customers new customers active customers", "repeat purchase retention cohort", "orders average order value",
-                 "customer acquisition cost marketing spend channel", "retail doors distribution partners", "reviews net promoter score"],
-     "instructions": "Extract customer and commercial figures exactly as reported (new, active and repeat customers, orders, repeat rate, marketing spend, retail doors) with the period and a quote containing the number. Assess retention, acquisition efficiency and distribution. Flag figures that disagree between documents.",
-     "required": [
-       {"id": "customer_counts", "description": "New and active customer counts", "critical": true, "satisfied_by": {"figures": ["new_customers"]}},
-       {"id": "retention", "description": "Repeat or cohort retention data", "critical": true, "satisfied_by": {"figures_any": ["repeat_customers", "repeat_rate"]}},
-       {"id": "orders", "description": "Order counts (for AOV)", "critical": false, "satisfied_by": {"figures": ["orders"]}}
-     ]},
-    {"id": "financial", "code": "FIN", "title": "Financial diligence", "purpose": "extraction",
-     "queries": ["revenue profit and loss income statement", "cost of goods sold gross profit", "marketing spend operating expenses",
-                 "net income loss EBITDA", "cash balance bank burn runway", "forecast projections plan"],
-     "instructions": "Extract reported financial figures exactly as stated (revenue, COGS, gross profit, marketing, fulfilment, operating expenses, net income, cash balance, monthly net burn) with period and a quote containing the number. Do not calculate ratios: the platform computes all metrics deterministically. Treat projections as management claims. Flag figures that disagree between documents.",
-     "required": [
-       {"id": "revenue_history", "description": "Reported revenue", "critical": true, "satisfied_by": {"figures": ["revenue"]}},
-       {"id": "cogs", "description": "Cost of goods sold or gross profit", "critical": true, "satisfied_by": {"figures_any": ["cogs", "gross_profit"]}},
-       {"id": "cash", "description": "Current cash balance", "critical": true, "satisfied_by": {"figures": ["cash_balance"]}},
-       {"id": "burn", "description": "Monthly net burn", "critical": false, "satisfied_by": {"figures": ["monthly_net_burn"]}}
-     ]},
-    {"id": "founders", "code": "TEAM", "title": "Founder and execution assessment", "purpose": "reasoning",
-     "queries": ["founder chief executive background experience", "co-founder operations previous company",
-                 "team hires key roles", "milestones achieved launched execution"],
-     "instructions": "Assess the founders and team: who they are (only people named in the documents), relevant experience, founder-market fit, gaps in the team and the execution track record shown by documented milestones. Experience claims from bios are management claims unless corroborated.",
-     "required": [
-       {"id": "founders_identified", "description": "Named founders with backgrounds", "critical": true, "satisfied_by": {"people": 1}}
-     ]},
-    {"id": "risks", "code": "RISK", "title": "Evidence-backed risk identification", "purpose": "reasoning",
-     "queries": ["risk challenge dependency", "supplier concentration single co-packer", "customer concentration largest retailer",
-                 "regulatory labelling compliance", "inventory working capital"],
-     "instructions": "Build the risk register. Every risk must be linked to cited evidence, to earlier finding ids, to contradiction ids or to information-gap ids; rate severity and likelihood and name mitigants that are documented. Do not invent risks without a basis.",
-     "required": []},
-    {"id": "red_team", "code": "RED", "title": "Independent red-team review", "purpose": "grader",
-     "queries": ["churn decline cancellation complaint", "returns refunds discounting promotion", "loss negative margin",
-                 "competitor launched price war", "assumption forecast optimistic"],
-     "instructions": "You are an independent red team. Challenge the earlier analysis: look for evidence that contradicts it, weak or single-source support, management claims treated as fact, optimistic assumptions, survivorship in cohorts, and missing data that would change the decision. Each objection targets a finding, metric, risk or the thesis, and cites counter-evidence where it exists.",
-     "required": []},
-    {"id": "memo", "code": "MEMO", "title": "Investment committee memo", "purpose": "synthesis",
-     "queries": [],
-     "instructions": "Write the investment judgement: thesis points (labelled inference unless directly evidenced), recommendation, conviction, conditions, key open questions, and a response to every red-team objection (accept, rebut with evidence, or leave open). Facts, metrics, risks and sources are assembled by the platform from validated outputs; do not restate numbers that are not in the validated material.",
-     "required": []}
-  ]
+    {
+      "id": "intake",
+      "code": "INT",
+      "title": "Deal intake and company profile",
+      "purpose": "extraction",
+      "queries": [
+        "company overview what we do",
+        "founded headquarters",
+        "funding round raise valuation use of funds",
+        "products range price point",
+        "team founders"
+      ],
+      "instructions": "Build the company profile: name, what it sells, category, business model, founding year, headquarters, stage, current round (size, valuation, use of funds). Report each profile field as a statement with its basis. Record anything the data room does not state as unavailable.",
+      "required": [
+        {
+          "id": "company_name",
+          "description": "Company legal or trading name",
+          "critical": true,
+          "satisfied_by": {
+            "profile": [
+              "company_name"
+            ]
+          }
+        },
+        {
+          "id": "round_terms",
+          "description": "Round size and valuation",
+          "critical": false,
+          "satisfied_by": {
+            "figures": [
+              "round_size"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "business_model",
+      "code": "BIZ",
+      "title": "Company and business-model assessment",
+      "purpose": "reasoning",
+      "queries": [
+        "business model how the company makes money",
+        "channels direct to consumer retail wholesale marketplace",
+        "pricing average order value subscription",
+        "product range SKUs manufacturing co-packer",
+        "gross margin unit economics"
+      ],
+      "instructions": "Assess how the company makes money: channels and channel mix, pricing, product range, sourcing and manufacturing, and what drives the unit economics. Separate documented facts from management claims. Identify what is missing to judge the model.",
+      "required": [
+        {
+          "id": "channel_mix",
+          "description": "Revenue split by channel (DTC / retail / marketplace)",
+          "critical": false,
+          "satisfied_by": {
+            "figures": [
+              "dtc_revenue_share"
+            ]
+          }
+        },
+        {
+          "id": "business_model_findings",
+          "description": "Documented description of the business model",
+          "critical": true,
+          "satisfied_by": {
+            "findings": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "market",
+      "code": "MKT",
+      "title": "Market and category diligence",
+      "purpose": "reasoning",
+      "queries": [
+        "market size TAM SAM SOM",
+        "category growth consumer trend",
+        "target customer demographic",
+        "market research third party report"
+      ],
+      "instructions": "Assess the market and category: size (TAM/SAM/SOM) ONLY as stated in a cited source, with the source type (management estimate, third party, data room analysis), category growth, target customer and demand drivers. Never estimate or compute a market size yourself; if no source states it, report it as unavailable.",
+      "required": [
+        {
+          "id": "tam",
+          "description": "Total addressable market with a cited source",
+          "critical": false,
+          "satisfied_by": {
+            "market_sizes": [
+              "TAM"
+            ]
+          }
+        },
+        {
+          "id": "independent_market_source",
+          "description": "Market size from a source other than management",
+          "critical": false,
+          "satisfied_by": {
+            "market_sizes_third_party": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "competition",
+      "code": "CMP",
+      "title": "Competitor and positioning analysis",
+      "purpose": "reasoning",
+      "queries": [
+        "competitors competition competitive landscape",
+        "positioning differentiation versus",
+        "price comparison alternative brands",
+        "moat defensibility brand"
+      ],
+      "instructions": "Identify competitors NAMED in the documents and how the company positions against them. Only list competitors that appear in a cited quote; never add competitors or competitor metrics from general knowledge. Assess differentiation and defensibility, labelling inferences.",
+      "required": [
+        {
+          "id": "named_competitors",
+          "description": "Competitors named in the data room",
+          "critical": false,
+          "satisfied_by": {
+            "competitors": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "commercial",
+      "code": "COM",
+      "title": "Commercial diligence",
+      "purpose": "reasoning",
+      "queries": [
+        "customers new customers active customers",
+        "repeat purchase retention cohort",
+        "orders average order value",
+        "customer acquisition cost marketing spend channel",
+        "retail doors distribution partners",
+        "reviews net promoter score",
+        "largest customer retailer share of revenue concentration"
+      ],
+      "instructions": "Extract customer and commercial figures exactly as reported (new, active and repeat customers, orders, repeat rate, marketing spend, retail doors) with the period and a quote containing the number. Assess retention, acquisition efficiency and distribution. Flag figures that disagree between documents.",
+      "required": [
+        {
+          "id": "customer_counts",
+          "description": "New and active customer counts",
+          "critical": true,
+          "satisfied_by": {
+            "figures": [
+              "new_customers"
+            ]
+          },
+          "records_only": true,
+          "blocks_investment": true
+        },
+        {
+          "id": "retention",
+          "description": "Repeat or cohort retention data",
+          "critical": true,
+          "satisfied_by": {
+            "figures_any": [
+              "repeat_customers",
+              "repeat_rate"
+            ]
+          },
+          "records_only": true
+        },
+        {
+          "id": "orders",
+          "description": "Order counts (for AOV)",
+          "critical": false,
+          "satisfied_by": {
+            "figures": [
+              "orders"
+            ]
+          },
+          "records_only": true
+        }
+      ]
+    },
+    {
+      "id": "financial",
+      "code": "FIN",
+      "title": "Financial diligence",
+      "purpose": "extraction",
+      "queries": [
+        "revenue profit and loss income statement",
+        "cost of goods sold gross profit",
+        "marketing spend operating expenses",
+        "net income loss EBITDA",
+        "cash balance bank burn runway",
+        "forecast projections plan"
+      ],
+      "instructions": "Extract reported financial figures exactly as stated (revenue, COGS, gross profit, marketing, fulfilment, operating expenses, net income, cash balance, monthly net burn) with period and a quote containing the number. Do not calculate ratios: the platform computes all metrics deterministically. Treat projections as management claims. Flag figures that disagree between documents.",
+      "required": [
+        {
+          "id": "revenue_history",
+          "description": "Reported revenue",
+          "critical": true,
+          "satisfied_by": {
+            "figures": [
+              "revenue"
+            ]
+          },
+          "records_only": true,
+          "blocks_investment": true
+        },
+        {
+          "id": "cogs",
+          "description": "Cost of goods sold or gross profit",
+          "critical": true,
+          "satisfied_by": {
+            "figures_any": [
+              "cogs",
+              "gross_profit"
+            ]
+          },
+          "records_only": true
+        },
+        {
+          "id": "cash",
+          "description": "Current cash balance",
+          "critical": true,
+          "satisfied_by": {
+            "figures": [
+              "cash_balance"
+            ]
+          },
+          "records_only": true
+        },
+        {
+          "id": "burn",
+          "description": "Monthly net burn",
+          "critical": false,
+          "satisfied_by": {
+            "figures": [
+              "monthly_net_burn"
+            ]
+          },
+          "records_only": true
+        }
+      ]
+    },
+    {
+      "id": "founders",
+      "code": "TEAM",
+      "title": "Founder and execution assessment",
+      "purpose": "reasoning",
+      "queries": [
+        "founder chief executive background experience",
+        "co-founder operations previous company",
+        "team hires key roles",
+        "milestones achieved launched execution"
+      ],
+      "instructions": "Assess the founders and team: who they are (only people named in the documents), relevant experience, founder-market fit, gaps in the team and the execution track record shown by documented milestones. Experience claims from bios are management claims unless corroborated.",
+      "required": [
+        {
+          "id": "founders_identified",
+          "description": "Named founders with backgrounds",
+          "critical": true,
+          "satisfied_by": {
+            "people": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "risks",
+      "code": "RISK",
+      "title": "Evidence-backed risk identification",
+      "purpose": "reasoning",
+      "queries": [
+        "risk challenge dependency",
+        "supplier concentration single co-packer",
+        "customer concentration largest retailer",
+        "regulatory labelling compliance",
+        "inventory working capital"
+      ],
+      "instructions": "Build the risk register. Every risk must be linked to cited evidence, to earlier finding ids, to contradiction ids or to information-gap ids; rate severity and likelihood and name mitigants that are documented. Do not invent risks without a basis.",
+      "required": []
+    },
+    {
+      "id": "red_team",
+      "code": "RED",
+      "title": "Independent red-team review",
+      "purpose": "grader",
+      "queries": [
+        "churn decline cancellation complaint",
+        "returns refunds discounting promotion",
+        "loss negative margin",
+        "competitor launched price war",
+        "assumption forecast optimistic"
+      ],
+      "instructions": "You are an independent red team. Challenge the earlier analysis: look for evidence that contradicts it, weak or single-source support, management claims treated as fact, optimistic assumptions, survivorship in cohorts, and missing data that would change the decision. Each objection targets a finding, metric, risk or the thesis, and cites counter-evidence where it exists.",
+      "required": []
+    },
+    {
+      "id": "memo",
+      "code": "MEMO",
+      "title": "Investment committee memo",
+      "purpose": "synthesis",
+      "queries": [],
+      "instructions": "Write the investment judgement: thesis points (labelled inference unless directly evidenced), recommendation, conviction, conditions, key open questions, and a response to every red-team objection (accept, rebut with evidence, or leave open). Facts, metrics, risks and sources are assembled by the platform from validated outputs; do not restate numbers that are not in the validated material.",
+      "required": []
+    }
+  ],
+  "metric_rules": [
+    {
+      "id": "negative_gross_margin",
+      "title": "Negative gross margin",
+      "category": "unit_economics",
+      "severity": "critical",
+      "metric": "gross_margin",
+      "op": "<",
+      "threshold": 0
+    },
+    {
+      "id": "short_runway",
+      "title": "Less than six months of cash runway",
+      "category": "financial",
+      "severity": "critical",
+      "metric": "runway_months",
+      "op": "<",
+      "threshold": 6
+    },
+    {
+      "id": "revenue_decline",
+      "title": "Revenue declining year on year",
+      "category": "financial",
+      "severity": "critical",
+      "metric": "revenue_growth",
+      "op": "<",
+      "threshold": 0
+    },
+    {
+      "id": "ltv_cac_below_1",
+      "title": "Customer lifetime gross profit below acquisition cost",
+      "category": "unit_economics",
+      "severity": "high",
+      "metric": "ltv_to_cac",
+      "op": "<",
+      "threshold": 1
+    },
+    {
+      "id": "negative_contribution",
+      "title": "Negative contribution after marketing and fulfilment",
+      "category": "unit_economics",
+      "severity": "high",
+      "metric": "contribution_margin",
+      "op": "<",
+      "threshold": 0
+    },
+    {
+      "id": "limited_runway",
+      "title": "Less than twelve months of cash runway",
+      "category": "financial",
+      "severity": "high",
+      "metric": "runway_months",
+      "op": "<",
+      "threshold": 12
+    },
+    {
+      "id": "customer_concentration",
+      "title": "More than half of revenue from one customer",
+      "category": "customer",
+      "severity": "high",
+      "figure": "largest_customer_share",
+      "op": ">",
+      "threshold": 0.5
+    }
+  ],
+  "figure_aliases": {
+    "revenue": [
+      "revenue",
+      "net revenue",
+      "net sales",
+      "sales",
+      "turnover"
+    ],
+    "cogs": [
+      "cogs",
+      "cost of goods",
+      "cost of sales"
+    ],
+    "gross_profit": [
+      "gross profit"
+    ],
+    "marketing_spend": [
+      "marketing",
+      "advertising"
+    ],
+    "fulfillment_cost": [
+      "fulfilment",
+      "fulfillment",
+      "shipping"
+    ],
+    "net_income": [
+      "net income",
+      "net loss",
+      "net profit"
+    ],
+    "new_customers": [
+      "new customers"
+    ],
+    "active_customers": [
+      "active customers"
+    ],
+    "repeat_customers": [
+      "repeat customers"
+    ],
+    "orders": [
+      "orders"
+    ],
+    "cash_balance": [
+      "cash balance",
+      "cash"
+    ],
+    "monthly_net_burn": [
+      "monthly net burn",
+      "net burn",
+      "burn"
+    ]
+  }
 }

@@ -21,7 +21,7 @@ from auth.dependencies import get_current_active_user
 from core.problems import Problem
 from db.database import get_db
 from db.models import AgentJob, DiligenceRun
-from diligence import store
+from diligence import policy, store
 from diligence.playbook import STAGE_ORDER, PlaybookError, available_playbooks, load_playbook
 from docintel.service import DocumentNotFound, decision_workspace, member_workspaces
 from routes.v2_jobs import _problem
@@ -86,11 +86,28 @@ def _view(db, run: DiligenceRun) -> RunView:
                    completed_at=_iso(run.completed_at), stages=stages)
 
 
-def _get(db, user, run_id: str) -> DiligenceRun:
+def _get(db, user, run_id: str, action: str = "read") -> DiligenceRun:
     try:
-        return store.get_run(db, run_id, workspace_ids=member_workspaces(db, user))
+        run = store.get_run(db, run_id, workspace_ids=member_workspaces(db, user))
     except store.RunNotFound:
         raise NOT_FOUND
+    _require(db, user, action, run)
+    return run
+
+
+def _require(db, user, action: str, run: DiligenceRun | None = None) -> None:
+    """Interim role policy (diligence/policy.py); denials of an existing run are audited."""
+    if policy.allowed(user, action):
+        return
+    if run is not None:
+        store.record(db, run, f"user:{user.id}", "access_denied", attempted=action, role=user.role)
+        db.commit()
+    raise Problem(403, "FORBIDDEN", "Your role does not permit this action on diligence runs")
+
+
+def _audit_read(db, user, run: DiligenceRun, what: str, **detail) -> None:
+    store.record(db, run, f"user:{user.id}", what, **detail)
+    db.commit()
 
 
 @router.get("/diligence/playbooks")
@@ -109,6 +126,7 @@ def start_run(decision_id: int, body: RunCreate, db: Session = Depends(get_db), 
         workspace_id = decision_workspace(db, user, decision_id)
     except DocumentNotFound:
         raise NOT_FOUND
+    _require(db, user, "start")
     try:
         load_playbook(body.playbook)
     except PlaybookError:
@@ -127,6 +145,7 @@ def list_runs(decision_id: int, db: Session = Depends(get_db), user=Depends(get_
         workspace_id = decision_workspace(db, user, decision_id)
     except DocumentNotFound:
         raise NOT_FOUND
+    _require(db, user, "read")
     runs = (db.query(DiligenceRun).filter_by(workspace_id=workspace_id, decision_id=decision_id)
             .order_by(DiligenceRun.id.desc()).limit(limit).all())
     return [_view(db, r) for r in runs]
@@ -145,6 +164,7 @@ def get_stage(run_id: str, stage: str, db: Session = Depends(get_db), user=Depen
     row = next((r for r in store.stage_rows(db, run) if r.stage == stage), None)
     if row is None:
         raise Problem(409, "STAGE_NOT_READY", "Stage not completed yet")
+    _audit_read(db, user, run, "stage_viewed", stage=stage)
     return row.output
 
 
@@ -155,6 +175,7 @@ def get_memo(run_id: str, format: Literal["json", "markdown"] = "json", db: Sess
     row = next((r for r in store.stage_rows(db, run) if r.stage == "memo"), None)
     if row is None:
         raise Problem(409, "MEMO_NOT_READY", "The memo is produced by the last stage of a completed run")
+    _audit_read(db, user, run, "memo_viewed", format=format)
     if format == "markdown":
         return PlainTextResponse(row.output["memo_markdown"], media_type="text/markdown; charset=utf-8")
     return {"run_id": run.public_id, "memo": row.output["memo"], "markdown": row.output["memo_markdown"]}
@@ -162,7 +183,7 @@ def get_memo(run_id: str, format: Literal["json", "markdown"] = "json", db: Sess
 
 @router.post("/diligence-runs/{run_id}/resume", response_model=RunView, status_code=202)
 def resume(run_id: str, db: Session = Depends(get_db), user=Depends(get_current_active_user)):
-    run = _get(db, user, run_id)
+    run = _get(db, user, run_id, "resume")
     try:
         BudgetService(db).ensure_available(run.workspace_id)
         run = store.resume_run(db, user, run)
@@ -175,13 +196,23 @@ def resume(run_id: str, db: Session = Depends(get_db), user=Depends(get_current_
 
 @router.post("/diligence-runs/{run_id}/cancel", response_model=RunView, status_code=202)
 def cancel(run_id: str, response: Response, db: Session = Depends(get_db), user=Depends(get_current_active_user)):
-    run = _get(db, user, run_id)
+    run = _get(db, user, run_id, "cancel")
     if run.status not in store.ACTIVE or run.job_id is None:
         response.status_code = 200
         return _view(db, run)
+    store.record(db, run, f"user:{user.id}", "cancel_requested", status=run.status)
+    db.commit()
     try:
         JobService(db).cancel(user, db.get(AgentJob, run.job_id).public_id)
     except rt.AgentRuntimeError as exc:
         raise _problem(exc)
     db.expire_all()
     return _view(db, _get(db, user, run_id))
+
+
+@router.get("/diligence-runs/{run_id}/events")
+def run_events(run_id: str, db: Session = Depends(get_db), user=Depends(get_current_active_user)):
+    """The run's append-only audit trail (who did what, when; no content)."""
+    run = _get(db, user, run_id)
+    return {"items": [{"at": _iso(e.created_at), "actor": e.actor, "action": e.action, "detail": e.detail}
+                      for e in store.events(db, run)]}

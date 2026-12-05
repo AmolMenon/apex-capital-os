@@ -885,3 +885,16 @@ class DiligenceStageResult(Base):
     output = Column(JSONB, nullable=False)
     model = Column(String(120), nullable=True)
     created_at = Column(DateTime, nullable=False)
+
+
+class DiligenceRunEvent(Base):
+    """Append-only audit trail of a diligence run: who started, cancelled, resumed or
+    read it, and every stage/status change by the worker (insert-only)."""
+    __tablename__ = "diligence_run_events"
+    id = Column(Integer, primary_key=True)
+    run_id = Column(Integer, ForeignKey("diligence_runs.id", ondelete="CASCADE"), nullable=False, index=True)
+    workspace_id = Column(Integer, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False)
+    actor = Column(String(80), nullable=False)          # user:<id> | job:<public id>
+    action = Column(String(40), nullable=False)
+    detail = Column(JSONB, nullable=True)               # ids, codes and counts only; never content
+    created_at = Column(DateTime, nullable=False)

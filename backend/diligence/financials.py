@@ -53,8 +53,9 @@ def period_key(period: str) -> tuple:
 
 
 def as_fraction(f: Fig) -> Decimal:
-    """Percent figures may be reported as 31 or 0.31."""
-    return f.value / 100 if f.unit == "percent" and f.value > 1 else f.value
+    """Validated percent figures arrive as fractions (unit "ratio"). A raw "percent"
+    figure (no quote to resolve the scale) is read as 31 -> 0.31, 0.31 -> 0.31."""
+    return f.value / 100 if f.unit == "percent" and abs(f.value) > 1 else f.value
 
 
 def _differs(a: Decimal, b: Decimal) -> bool:
@@ -198,7 +199,7 @@ def compute_metrics(figs: list[Fig]) -> list[MetricResult]:
             f, problem = select(figs, name, period)
             if f is None:
                 return None, [], problem
-            return as_fraction(f) if f.unit == "percent" else f.value, [f.id], None
+            return as_fraction(f), [f.id], None
 
         first: dict[str, MetricResult] = {}
         for d in DEFINITIONS:
@@ -254,20 +255,47 @@ def _growth(figs: list[Fig]) -> list[MetricResult]:
     return out
 
 
+def _months_between(a: str, b: str) -> Optional[int]:
+    ka, kb = period_key(a), period_key(b)
+    if not (re.fullmatch(r"\d{4}-\d{2}", ka[2]) and re.fullmatch(r"\d{4}-\d{2}", kb[2])):
+        return None
+    return (kb[0] - ka[0]) * 12 + (kb[1] - ka[1])
+
+
 def _runway(figs: list[Fig]) -> list[MetricResult]:
+    """Runway = latest cash / monthly net burn. Burn is the latest reported monthly
+    net burn or, if none is reported, derived from the decline between the
+    earliest and latest month-dated cash balances (never from net income, which is
+    not a cash measure)."""
     cash = [f for f in figs if f.metric == "cash_balance"]
     burn = [f for f in figs if f.metric == "monthly_net_burn"]
     if not cash and not burn:
         return []
     formula = "cash_balance / monthly_net_burn (latest reported of each)"
-    if not cash or not burn:
-        return [MetricResult("runway_months", "LATEST", "unavailable", None, "months", formula, [],
-                             ["cash_balance (missing)"] if not cash else ["monthly_net_burn (missing)"],
-                             partial=True)]
+    out: list[MetricResult] = []
+    b_value, b_ids = None, []
+    if burn:
+        b = max(burn, key=lambda f: (period_key(f.period), f.source_class == "data_room"))
+        b_value, b_ids = b.value, [b.id]
+    elif len(cash) >= 2:
+        first = min(cash, key=lambda f: period_key(f.period))
+        last = max(cash, key=lambda f: period_key(f.period))
+        span = _months_between(first.period, last.period)
+        if span and span > 0:
+            b_value, b_ids = (first.value - last.value) / span, [first.id, last.id]
+            formula = "latest cash_balance / derived monthly burn"
+            out.append(MetricResult("monthly_net_burn", normalize_period(last.period), "computed",
+                                    quantize(b_value, "currency"), "currency",
+                                    "(earliest cash_balance - latest cash_balance) / months between", b_ids, [],
+                                    "derived from dated cash balances", raw=b_value))
+    if not cash or b_value is None:
+        return out + [MetricResult("runway_months", "LATEST", "unavailable", None, "months", formula, b_ids,
+                                   ["cash_balance (missing)"] if not cash else ["monthly_net_burn (missing)"],
+                                   partial=True)]
     c = max(cash, key=lambda f: (period_key(f.period), f.source_class == "data_room"))
-    b = max(burn, key=lambda f: (period_key(f.period), f.source_class == "data_room"))
-    if b.value <= 0:
-        return [MetricResult("runway_months", normalize_period(c.period), "unavailable", None, "months", formula,
-                             [c.id, b.id], [], "not burning cash", partial=True)]
-    return [MetricResult("runway_months", normalize_period(c.period), "computed",
-                         quantize(c.value / b.value, "months"), "months", formula, [c.id, b.id], [])]
+    if b_value <= 0:
+        return out + [MetricResult("runway_months", normalize_period(c.period), "unavailable", None, "months",
+                                   formula, [c.id, *b_ids], [], "not burning cash", partial=True)]
+    return out + [MetricResult("runway_months", normalize_period(c.period), "computed",
+                               quantize(c.value / b_value, "months"), "months", formula,
+                               list(dict.fromkeys([c.id, *b_ids])), [])]

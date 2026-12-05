@@ -184,7 +184,7 @@ class RuleBasedAnalyst(Provider):
               "inference", "New customers", "45% of customers"),
             [self.finding("retention", "negative", "high",
                           S("Repeat customers were 17,980 of 58,000 active customers in FY2025 (31%).", "evidence",
-                            "Repeat customers", "Active customers", hint=x)),
+                            "Repeat customers", "Active customers", hint=x, derived=["M-repeat_rate-FY2025"])),
              self.finding("quality", "negative", "medium",
                           S("Returns and refunds were 4.1% of orders in FY2025; the top complaint is crumbled "
                             "product.", "evidence", "Returns and refunds")),

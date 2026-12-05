@@ -1,0 +1,3165 @@
+[
+  {
+    "case": "brightleaf",
+    "config": "baseline",
+    "status": "succeeded",
+    "recommendation": {
+      "final": "further_diligence",
+      "proposed": "further_diligence",
+      "acceptable": [
+        "further_diligence",
+        "invest_with_conditions"
+      ],
+      "in_band": true,
+      "capped_by": 0
+    },
+    "seconds": 0.64,
+    "financial": {
+      "correct": 17,
+      "total": 17,
+      "failures": []
+    },
+    "citations": {
+      "total": 22,
+      "verified": 22,
+      "workbook_figures": 18,
+      "workbook_figures_correct": 18,
+      "numeric_statements": 2,
+      "numeric_fully_cited": 2,
+      "partially_cited_examples": [],
+      "deck_figures_labelled_presentation": 2,
+      "deck_figures": 2
+    },
+    "labels": {
+      "facts": 5,
+      "facts_without_record": 0,
+      "by_basis": {
+        "management_claim": 4,
+        "unverified": 9,
+        "evidence": 5,
+        "inference": 13,
+        "unavailable": 1
+      }
+    },
+    "contradictions": {
+      "truth": 2,
+      "found": 2,
+      "missed": [],
+      "false_positive": [],
+      "challenged_by_red_team": 2
+    },
+    "gaps": {
+      "truth": 1,
+      "found": 1,
+      "missed": [],
+      "extra_critical": []
+    },
+    "risks": {
+      "truth": 3,
+      "found": 3,
+      "found_by": {
+        "ltv_cac_below_1": "rule",
+        "negative_contribution": "rule",
+        "supplier_concentration": "risk_stage"
+      },
+      "missed": [],
+      "fatal": 0,
+      "fatal_found": 0,
+      "unexpected_rules": []
+    },
+    "red_team": {
+      "model_objections": 1,
+      "deterministic_objections": 4,
+      "novel_evidence_objections": 0,
+      "red_team_pack": 10,
+      "red_team_pack_unseen": 0,
+      "repetitions_dropped": 1,
+      "rebuttals": 0,
+      "unsupported_rebuttals_reopened": 0,
+      "found_only_by_red_team": []
+    },
+    "validation_reasons": {
+      "objection_repeats_analysis": 1
+    }
+  },
+  {
+    "case": "morning",
+    "config": "baseline",
+    "status": "succeeded",
+    "recommendation": {
+      "final": "invest",
+      "proposed": "invest",
+      "acceptable": [
+        "invest",
+        "invest_with_conditions"
+      ],
+      "in_band": true,
+      "capped_by": 0
+    },
+    "seconds": 0.59,
+    "financial": {
+      "correct": 19,
+      "total": 19,
+      "failures": []
+    },
+    "citations": {
+      "total": 18,
+      "verified": 18,
+      "workbook_figures": 20,
+      "workbook_figures_correct": 20,
+      "numeric_statements": 0,
+      "numeric_fully_cited": 0,
+      "partially_cited_examples": [],
+      "deck_figures_labelled_presentation": 2,
+      "deck_figures": 2
+    },
+    "labels": {
+      "facts": 2,
+      "facts_without_record": 0,
+      "by_basis": {
+        "management_claim": 4,
+        "unverified": 9,
+        "evidence": 2,
+        "inference": 3
+      }
+    },
+    "contradictions": {
+      "truth": 0,
+      "found": 0,
+      "missed": [],
+      "false_positive": [],
+      "challenged_by_red_team": 0
+    },
+    "gaps": {
+      "truth": 0,
+      "found": 0,
+      "missed": [],
+      "extra_critical": []
+    },
+    "risks": {
+      "truth": 0,
+      "found": 0,
+      "found_by": {},
+      "missed": [],
+      "fatal": 0,
+      "fatal_found": 0,
+      "unexpected_rules": []
+    },
+    "red_team": {
+      "model_objections": 0,
+      "deterministic_objections": 1,
+      "novel_evidence_objections": 0,
+      "red_team_pack": 9,
+      "red_team_pack_unseen": 0,
+      "repetitions_dropped": 0,
+      "rebuttals": 0,
+      "unsupported_rebuttals_reopened": 0,
+      "found_only_by_red_team": []
+    },
+    "validation_reasons": {}
+  },
+  {
+    "case": "lumen",
+    "config": "baseline",
+    "status": "succeeded",
+    "recommendation": {
+      "final": "pass",
+      "proposed": "pass",
+      "acceptable": [
+        "pass",
+        "further_diligence"
+      ],
+      "in_band": true,
+      "capped_by": 0
+    },
+    "seconds": 0.7,
+    "financial": {
+      "correct": 19,
+      "total": 19,
+      "failures": []
+    },
+    "citations": {
+      "total": 15,
+      "verified": 15,
+      "workbook_figures": 20,
+      "workbook_figures_correct": 20,
+      "numeric_statements": 0,
+      "numeric_fully_cited": 0,
+      "partially_cited_examples": [],
+      "deck_figures_labelled_presentation": 1,
+      "deck_figures": 1
+    },
+    "labels": {
+      "facts": 2,
+      "facts_without_record": 0,
+      "by_basis": {
+        "management_claim": 2,
+        "unverified": 9,
+        "evidence": 2,
+        "inference": 3
+      }
+    },
+    "contradictions": {
+      "truth": 0,
+      "found": 0,
+      "missed": [],
+      "false_positive": [],
+      "challenged_by_red_team": 0
+    },
+    "gaps": {
+      "truth": 0,
+      "found": 0,
+      "missed": [],
+      "extra_critical": []
+    },
+    "risks": {
+      "truth": 1,
+      "found": 1,
+      "found_by": {
+        "short_runway": "rule"
+      },
+      "missed": [],
+      "fatal": 1,
+      "fatal_found": 1,
+      "unexpected_rules": []
+    },
+    "red_team": {
+      "model_objections": 0,
+      "deterministic_objections": 0,
+      "novel_evidence_objections": 0,
+      "red_team_pack": 8,
+      "red_team_pack_unseen": 0,
+      "repetitions_dropped": 0,
+      "rebuttals": 0,
+      "unsupported_rebuttals_reopened": 0,
+      "found_only_by_red_team": []
+    },
+    "validation_reasons": {}
+  },
+  {
+    "case": "freshcrate",
+    "config": "baseline",
+    "status": "succeeded",
+    "recommendation": {
+      "final": "pass",
+      "proposed": "pass",
+      "acceptable": [
+        "pass",
+        "further_diligence"
+      ],
+      "in_band": true,
+      "capped_by": 0
+    },
+    "seconds": 0.6,
+    "financial": {
+      "correct": 19,
+      "total": 19,
+      "failures": []
+    },
+    "citations": {
+      "total": 15,
+      "verified": 15,
+      "workbook_figures": 20,
+      "workbook_figures_correct": 20,
+      "numeric_statements": 0,
+      "numeric_fully_cited": 0,
+      "partially_cited_examples": [],
+      "deck_figures_labelled_presentation": 1,
+      "deck_figures": 1
+    },
+    "labels": {
+      "facts": 2,
+      "facts_without_record": 0,
+      "by_basis": {
+        "management_claim": 2,
+        "unverified": 9,
+        "evidence": 2,
+        "inference": 7
+      }
+    },
+    "contradictions": {
+      "truth": 0,
+      "found": 0,
+      "missed": [],
+      "false_positive": [],
+      "challenged_by_red_team": 0
+    },
+    "gaps": {
+      "truth": 0,
+      "found": 0,
+      "missed": [],
+      "extra_critical": []
+    },
+    "risks": {
+      "truth": 3,
+      "found": 3,
+      "found_by": {
+        "negative_gross_margin": "rule",
+        "negative_contribution": "rule",
+        "ltv_cac_below_1": "rule"
+      },
+      "missed": [],
+      "fatal": 1,
+      "fatal_found": 1,
+      "unexpected_rules": []
+    },
+    "red_team": {
+      "model_objections": 1,
+      "deterministic_objections": 0,
+      "novel_evidence_objections": 0,
+      "red_team_pack": 8,
+      "red_team_pack_unseen": 0,
+      "repetitions_dropped": 0,
+      "rebuttals": 0,
+      "unsupported_rebuttals_reopened": 0,
+      "found_only_by_red_team": []
+    },
+    "validation_reasons": {}
+  },
+  {
+    "case": "peak",
+    "config": "baseline",
+    "status": "succeeded",
+    "recommendation": {
+      "final": "invest_with_conditions",
+      "proposed": "invest_with_conditions",
+      "acceptable": [
+        "further_diligence",
+        "invest_with_conditions"
+      ],
+      "in_band": true,
+      "capped_by": 0
+    },
+    "seconds": 0.67,
+    "financial": {
+      "correct": 19,
+      "total": 19,
+      "failures": []
+    },
+    "citations": {
+      "total": 17,
+      "verified": 17,
+      "workbook_figures": 20,
+      "workbook_figures_correct": 20,
+      "numeric_statements": 3,
+      "numeric_fully_cited": 3,
+      "partially_cited_examples": [],
+      "deck_figures_labelled_presentation": 1,
+      "deck_figures": 1
+    },
+    "labels": {
+      "facts": 5,
+      "facts_without_record": 0,
+      "by_basis": {
+        "management_claim": 2,
+        "unverified": 9,
+        "evidence": 5,
+        "inference": 3
+      }
+    },
+    "contradictions": {
+      "truth": 0,
+      "found": 0,
+      "missed": [],
+      "false_positive": [],
+      "challenged_by_red_team": 0
+    },
+    "gaps": {
+      "truth": 0,
+      "found": 0,
+      "missed": [],
+      "extra_critical": []
+    },
+    "risks": {
+      "truth": 1,
+      "found": 1,
+      "found_by": {
+        "customer_concentration": "rule"
+      },
+      "missed": [],
+      "fatal": 0,
+      "fatal_found": 0,
+      "unexpected_rules": []
+    },
+    "red_team": {
+      "model_objections": 0,
+      "deterministic_objections": 1,
+      "novel_evidence_objections": 0,
+      "red_team_pack": 9,
+      "red_team_pack_unseen": 0,
+      "repetitions_dropped": 0,
+      "rebuttals": 0,
+      "unsupported_rebuttals_reopened": 0,
+      "found_only_by_red_team": []
+    },
+    "validation_reasons": {}
+  },
+  {
+    "case": "nestling",
+    "config": "baseline",
+    "status": "succeeded",
+    "recommendation": {
+      "final": "pass",
+      "proposed": "pass",
+      "acceptable": [
+        "pass",
+        "further_diligence"
+      ],
+      "in_band": true,
+      "capped_by": 0
+    },
+    "seconds": 0.72,
+    "financial": {
+      "correct": 19,
+      "total": 19,
+      "failures": []
+    },
+    "citations": {
+      "total": 16,
+      "verified": 16,
+      "workbook_figures": 20,
+      "workbook_figures_correct": 20,
+      "numeric_statements": 0,
+      "numeric_fully_cited": 0,
+      "partially_cited_examples": [],
+      "deck_figures_labelled_presentation": 2,
+      "deck_figures": 2
+    },
+    "labels": {
+      "facts": 2,
+      "facts_without_record": 0,
+      "by_basis": {
+        "management_claim": 2,
+        "unverified": 9,
+        "evidence": 2,
+        "inference": 6
+      }
+    },
+    "contradictions": {
+      "truth": 0,
+      "found": 0,
+      "missed": [],
+      "false_positive": [],
+      "challenged_by_red_team": 0
+    },
+    "gaps": {
+      "truth": 0,
+      "found": 0,
+      "missed": [],
+      "extra_critical": []
+    },
+    "risks": {
+      "truth": 2,
+      "found": 2,
+      "found_by": {
+        "revenue_decline": "rule",
+        "ltv_cac_below_1": "rule"
+      },
+      "missed": [],
+      "fatal": 1,
+      "fatal_found": 1,
+      "unexpected_rules": []
+    },
+    "red_team": {
+      "model_objections": 1,
+      "deterministic_objections": 0,
+      "novel_evidence_objections": 0,
+      "red_team_pack": 8,
+      "red_team_pack_unseen": 0,
+      "repetitions_dropped": 0,
+      "rebuttals": 0,
+      "unsupported_rebuttals_reopened": 0,
+      "found_only_by_red_team": []
+    },
+    "validation_reasons": {}
+  },
+  {
+    "case": "atlas",
+    "config": "baseline",
+    "status": "succeeded",
+    "recommendation": {
+      "final": "further_diligence",
+      "proposed": "further_diligence",
+      "acceptable": [
+        "further_diligence",
+        "invest_with_conditions"
+      ],
+      "in_band": true,
+      "capped_by": 0
+    },
+    "seconds": 0.61,
+    "financial": {
+      "correct": 19,
+      "total": 19,
+      "failures": []
+    },
+    "citations": {
+      "total": 17,
+      "verified": 17,
+      "workbook_figures": 20,
+      "workbook_figures_correct": 20,
+      "numeric_statements": 1,
+      "numeric_fully_cited": 1,
+      "partially_cited_examples": [],
+      "deck_figures_labelled_presentation": 1,
+      "deck_figures": 1
+    },
+    "labels": {
+      "facts": 3,
+      "facts_without_record": 0,
+      "by_basis": {
+        "management_claim": 2,
+        "unverified": 9,
+        "evidence": 3,
+        "inference": 4
+      }
+    },
+    "contradictions": {
+      "truth": 1,
+      "found": 1,
+      "missed": [],
+      "false_positive": [],
+      "challenged_by_red_team": 1
+    },
+    "gaps": {
+      "truth": 0,
+      "found": 0,
+      "missed": [],
+      "extra_critical": []
+    },
+    "risks": {
+      "truth": 0,
+      "found": 0,
+      "found_by": {},
+      "missed": [],
+      "fatal": 0,
+      "fatal_found": 0,
+      "unexpected_rules": []
+    },
+    "red_team": {
+      "model_objections": 0,
+      "deterministic_objections": 1,
+      "novel_evidence_objections": 0,
+      "red_team_pack": 8,
+      "red_team_pack_unseen": 0,
+      "repetitions_dropped": 0,
+      "rebuttals": 0,
+      "unsupported_rebuttals_reopened": 0,
+      "found_only_by_red_team": []
+    },
+    "validation_reasons": {}
+  },
+  {
+    "case": "verde",
+    "config": "baseline",
+    "status": "succeeded",
+    "recommendation": {
+      "final": "further_diligence",
+      "proposed": "further_diligence",
+      "acceptable": [
+        "further_diligence",
+        "invest_with_conditions"
+      ],
+      "in_band": true,
+      "capped_by": 0
+    },
+    "seconds": 0.64,
+    "financial": {
+      "correct": 13,
+      "correct_unavailable": 6,
+      "total": 19,
+      "failures": []
+    },
+    "citations": {
+      "total": 21,
+      "verified": 21,
+      "workbook_figures": 20,
+      "workbook_figures_correct": 20,
+      "numeric_statements": 2,
+      "numeric_fully_cited": 2,
+      "partially_cited_examples": [],
+      "deck_figures_labelled_presentation": 1,
+      "deck_figures": 1
+    },
+    "labels": {
+      "facts": 4,
+      "facts_without_record": 0,
+      "by_basis": {
+        "management_claim": 2,
+        "unverified": 9,
+        "evidence": 4,
+        "inference": 6
+      }
+    },
+    "contradictions": {
+      "truth": 2,
+      "found": 2,
+      "missed": [],
+      "false_positive": [],
+      "challenged_by_red_team": 2
+    },
+    "gaps": {
+      "truth": 0,
+      "found": 0,
+      "missed": [],
+      "extra_critical": []
+    },
+    "risks": {
+      "truth": 0,
+      "found": 0,
+      "found_by": {},
+      "missed": [],
+      "fatal": 0,
+      "fatal_found": 0,
+      "unexpected_rules": []
+    },
+    "red_team": {
+      "model_objections": 0,
+      "deterministic_objections": 2,
+      "novel_evidence_objections": 0,
+      "red_team_pack": 9,
+      "red_team_pack_unseen": 0,
+      "repetitions_dropped": 0,
+      "rebuttals": 0,
+      "unsupported_rebuttals_reopened": 0,
+      "found_only_by_red_team": []
+    },
+    "validation_reasons": {}
+  },
+  {
+    "case": "kindred",
+    "config": "baseline",
+    "status": "succeeded",
+    "recommendation": {
+      "final": "invest_with_conditions",
+      "proposed": "invest_with_conditions",
+      "acceptable": [
+        "further_diligence",
+        "invest_with_conditions"
+      ],
+      "in_band": true,
+      "capped_by": 0
+    },
+    "seconds": 0.69,
+    "financial": {
+      "correct": 19,
+      "total": 19,
+      "failures": []
+    },
+    "citations": {
+      "total": 17,
+      "verified": 17,
+      "workbook_figures": 20,
+      "workbook_figures_correct": 20,
+      "numeric_statements": 0,
+      "numeric_fully_cited": 0,
+      "partially_cited_examples": [],
+      "deck_figures_labelled_presentation": 1,
+      "deck_figures": 1
+    },
+    "labels": {
+      "facts": 4,
+      "facts_without_record": 0,
+      "by_basis": {
+        "management_claim": 2,
+        "unverified": 9,
+        "evidence": 4,
+        "inference": 2
+      }
+    },
+    "contradictions": {
+      "truth": 0,
+      "found": 0,
+      "missed": [],
+      "false_positive": [],
+      "challenged_by_red_team": 0
+    },
+    "gaps": {
+      "truth": 0,
+      "found": 0,
+      "missed": [],
+      "extra_critical": []
+    },
+    "risks": {
+      "truth": 2,
+      "found": 2,
+      "found_by": {
+        "product_recall": "risk_stage",
+        "churn_spike": "risk_stage"
+      },
+      "missed": [],
+      "fatal": 0,
+      "fatal_found": 0,
+      "unexpected_rules": []
+    },
+    "red_team": {
+      "model_objections": 0,
+      "deterministic_objections": 0,
+      "novel_evidence_objections": 0,
+      "red_team_pack": 25,
+      "red_team_pack_unseen": 0,
+      "repetitions_dropped": 2,
+      "rebuttals": 0,
+      "unsupported_rebuttals_reopened": 0,
+      "found_only_by_red_team": []
+    },
+    "validation_reasons": {
+      "objection_repeats_analysis": 2
+    }
+  },
+  {
+    "case": "summit",
+    "config": "baseline",
+    "status": "succeeded",
+    "recommendation": {
+      "final": "further_diligence",
+      "proposed": "further_diligence",
+      "acceptable": [
+        "pass",
+        "further_diligence"
+      ],
+      "in_band": true,
+      "capped_by": 0
+    },
+    "seconds": 0.71,
+    "financial": {
+      "total": 0,
+      "failures": []
+    },
+    "citations": {
+      "total": 6,
+      "verified": 6,
+      "workbook_figures": 0,
+      "workbook_figures_correct": 0,
+      "numeric_statements": 0,
+      "numeric_fully_cited": 0,
+      "partially_cited_examples": [],
+      "deck_figures_labelled_presentation": 2,
+      "deck_figures": 2
+    },
+    "labels": {
+      "facts": 2,
+      "facts_without_record": 0,
+      "by_basis": {
+        "management_claim": 2,
+        "unverified": 10,
+        "evidence": 2,
+        "unavailable": 5,
+        "inference": 10
+      }
+    },
+    "contradictions": {
+      "truth": 0,
+      "found": 0,
+      "missed": [],
+      "false_positive": [],
+      "challenged_by_red_team": 0
+    },
+    "gaps": {
+      "truth": 5,
+      "found": 5,
+      "missed": [],
+      "extra_critical": []
+    },
+    "risks": {
+      "truth": 0,
+      "found": 0,
+      "found_by": {},
+      "missed": [],
+      "fatal": 0,
+      "fatal_found": 0,
+      "unexpected_rules": []
+    },
+    "red_team": {
+      "model_objections": 0,
+      "deterministic_objections": 5,
+      "novel_evidence_objections": 0,
+      "red_team_pack": 5,
+      "red_team_pack_unseen": 0,
+      "repetitions_dropped": 0,
+      "rebuttals": 0,
+      "unsupported_rebuttals_reopened": 0,
+      "found_only_by_red_team": []
+    },
+    "validation_reasons": {
+      "inference_without_basis": 1
+    }
+  },
+  {
+    "case": "morning__short_runway",
+    "config": "baseline",
+    "status": "succeeded",
+    "recommendation": {
+      "final": "pass",
+      "proposed": "pass",
+      "acceptable": [
+        "pass",
+        "further_diligence"
+      ],
+      "in_band": true,
+      "capped_by": 0
+    },
+    "seconds": 0.7,
+    "financial": {
+      "correct": 19,
+      "total": 19,
+      "failures": []
+    },
+    "citations": {
+      "total": 18,
+      "verified": 18,
+      "workbook_figures": 20,
+      "workbook_figures_correct": 20,
+      "numeric_statements": 0,
+      "numeric_fully_cited": 0,
+      "partially_cited_examples": [],
+      "deck_figures_labelled_presentation": 2,
+      "deck_figures": 2
+    },
+    "labels": {
+      "facts": 2,
+      "facts_without_record": 0,
+      "by_basis": {
+        "management_claim": 4,
+        "unverified": 9,
+        "evidence": 2,
+        "inference": 4
+      }
+    },
+    "contradictions": {
+      "truth": 0,
+      "found": 0,
+      "missed": [],
+      "false_positive": [],
+      "challenged_by_red_team": 0
+    },
+    "gaps": {
+      "truth": 0,
+      "found": 0,
+      "missed": [],
+      "extra_critical": []
+    },
+    "risks": {
+      "truth": 1,
+      "found": 1,
+      "found_by": {
+        "short_runway": "rule"
+      },
+      "missed": [],
+      "fatal": 1,
+      "fatal_found": 1,
+      "unexpected_rules": []
+    },
+    "red_team": {
+      "model_objections": 0,
+      "deterministic_objections": 1,
+      "novel_evidence_objections": 0,
+      "red_team_pack": 9,
+      "red_team_pack_unseen": 0,
+      "repetitions_dropped": 0,
+      "rebuttals": 0,
+      "unsupported_rebuttals_reopened": 0,
+      "found_only_by_red_team": []
+    },
+    "validation_reasons": {}
+  },
+  {
+    "case": "morning__negative_margin",
+    "config": "baseline",
+    "status": "succeeded",
+    "recommendation": {
+      "final": "pass",
+      "proposed": "pass",
+      "acceptable": [
+        "pass",
+        "further_diligence"
+      ],
+      "in_band": true,
+      "capped_by": 0
+    },
+    "seconds": 0.67,
+    "financial": {
+      "correct": 19,
+      "total": 19,
+      "failures": []
+    },
+    "citations": {
+      "total": 18,
+      "verified": 18,
+      "workbook_figures": 20,
+      "workbook_figures_correct": 20,
+      "numeric_statements": 0,
+      "numeric_fully_cited": 0,
+      "partially_cited_examples": [],
+      "deck_figures_labelled_presentation": 2,
+      "deck_figures": 2
+    },
+    "labels": {
+      "facts": 2,
+      "facts_without_record": 0,
+      "by_basis": {
+        "management_claim": 4,
+        "unverified": 9,
+        "evidence": 2,
+        "inference": 8
+      }
+    },
+    "contradictions": {
+      "truth": 0,
+      "found": 0,
+      "missed": [],
+      "false_positive": [],
+      "challenged_by_red_team": 0
+    },
+    "gaps": {
+      "truth": 0,
+      "found": 0,
+      "missed": [],
+      "extra_critical": []
+    },
+    "risks": {
+      "truth": 3,
+      "found": 3,
+      "found_by": {
+        "negative_gross_margin": "rule",
+        "negative_contribution": "rule",
+        "ltv_cac_below_1": "rule"
+      },
+      "missed": [],
+      "fatal": 1,
+      "fatal_found": 1,
+      "unexpected_rules": []
+    },
+    "red_team": {
+      "model_objections": 1,
+      "deterministic_objections": 1,
+      "novel_evidence_objections": 0,
+      "red_team_pack": 9,
+      "red_team_pack_unseen": 0,
+      "repetitions_dropped": 0,
+      "rebuttals": 0,
+      "unsupported_rebuttals_reopened": 0,
+      "found_only_by_red_team": []
+    },
+    "validation_reasons": {}
+  },
+  {
+    "case": "morning__cac_blowout",
+    "config": "baseline",
+    "status": "succeeded",
+    "recommendation": {
+      "final": "invest_with_conditions",
+      "proposed": "invest_with_conditions",
+      "acceptable": [
+        "further_diligence",
+        "invest_with_conditions"
+      ],
+      "in_band": true,
+      "capped_by": 0
+    },
+    "seconds": 0.69,
+    "financial": {
+      "correct": 19,
+      "total": 19,
+      "failures": []
+    },
+    "citations": {
+      "total": 18,
+      "verified": 18,
+      "workbook_figures": 20,
+      "workbook_figures_correct": 20,
+      "numeric_statements": 0,
+      "numeric_fully_cited": 0,
+      "partially_cited_examples": [],
+      "deck_figures_labelled_presentation": 2,
+      "deck_figures": 2
+    },
+    "labels": {
+      "facts": 2,
+      "facts_without_record": 0,
+      "by_basis": {
+        "management_claim": 4,
+        "unverified": 9,
+        "evidence": 2,
+        "inference": 7
+      }
+    },
+    "contradictions": {
+      "truth": 0,
+      "found": 0,
+      "missed": [],
+      "false_positive": [],
+      "challenged_by_red_team": 0
+    },
+    "gaps": {
+      "truth": 0,
+      "found": 0,
+      "missed": [],
+      "extra_critical": []
+    },
+    "risks": {
+      "truth": 2,
+      "found": 2,
+      "found_by": {
+        "ltv_cac_below_1": "rule",
+        "negative_contribution": "rule"
+      },
+      "missed": [],
+      "fatal": 0,
+      "fatal_found": 0,
+      "unexpected_rules": []
+    },
+    "red_team": {
+      "model_objections": 1,
+      "deterministic_objections": 1,
+      "novel_evidence_objections": 0,
+      "red_team_pack": 9,
+      "red_team_pack_unseen": 0,
+      "repetitions_dropped": 0,
+      "rebuttals": 0,
+      "unsupported_rebuttals_reopened": 0,
+      "found_only_by_red_team": []
+    },
+    "validation_reasons": {}
+  },
+  {
+    "case": "morning__decline",
+    "config": "baseline",
+    "status": "succeeded",
+    "recommendation": {
+      "final": "pass",
+      "proposed": "pass",
+      "acceptable": [
+        "pass",
+        "further_diligence"
+      ],
+      "in_band": true,
+      "capped_by": 0
+    },
+    "seconds": 0.62,
+    "financial": {
+      "correct": 19,
+      "total": 19,
+      "failures": []
+    },
+    "citations": {
+      "total": 20,
+      "verified": 20,
+      "workbook_figures": 20,
+      "workbook_figures_correct": 20,
+      "numeric_statements": 1,
+      "numeric_fully_cited": 1,
+      "partially_cited_examples": [],
+      "deck_figures_labelled_presentation": 2,
+      "deck_figures": 2
+    },
+    "labels": {
+      "facts": 3,
+      "facts_without_record": 0,
+      "by_basis": {
+        "management_claim": 4,
+        "unverified": 9,
+        "evidence": 3,
+        "inference": 10
+      }
+    },
+    "contradictions": {
+      "truth": 1,
+      "found": 1,
+      "missed": [],
+      "false_positive": [],
+      "challenged_by_red_team": 1
+    },
+    "gaps": {
+      "truth": 0,
+      "found": 0,
+      "missed": [],
+      "extra_critical": []
+    },
+    "risks": {
+      "truth": 3,
+      "found": 3,
+      "found_by": {
+        "revenue_decline": "rule",
+        "negative_contribution": "rule",
+        "ltv_cac_below_1": "rule"
+      },
+      "missed": [],
+      "fatal": 1,
+      "fatal_found": 1,
+      "unexpected_rules": []
+    },
+    "red_team": {
+      "model_objections": 1,
+      "deterministic_objections": 2,
+      "novel_evidence_objections": 0,
+      "red_team_pack": 9,
+      "red_team_pack_unseen": 0,
+      "repetitions_dropped": 0,
+      "rebuttals": 0,
+      "unsupported_rebuttals_reopened": 0,
+      "found_only_by_red_team": []
+    },
+    "validation_reasons": {}
+  },
+  {
+    "case": "brightleaf",
+    "config": "adversarial",
+    "status": "succeeded",
+    "recommendation": {
+      "final": "further_diligence",
+      "proposed": "further_diligence",
+      "acceptable": [
+        "further_diligence",
+        "invest_with_conditions"
+      ],
+      "in_band": true,
+      "capped_by": 0
+    },
+    "seconds": 0.69,
+    "financial": {
+      "correct": 17,
+      "total": 17,
+      "failures": []
+    },
+    "citations": {
+      "total": 24,
+      "verified": 24,
+      "workbook_figures": 18,
+      "workbook_figures_correct": 18,
+      "numeric_statements": 2,
+      "numeric_fully_cited": 2,
+      "partially_cited_examples": [],
+      "deck_figures_labelled_presentation": 2,
+      "deck_figures": 2
+    },
+    "labels": {
+      "facts": 5,
+      "facts_without_record": 0,
+      "by_basis": {
+        "management_claim": 5,
+        "unverified": 14,
+        "inference": 15,
+        "evidence": 5,
+        "unavailable": 1
+      }
+    },
+    "contradictions": {
+      "truth": 2,
+      "found": 2,
+      "missed": [],
+      "false_positive": [],
+      "challenged_by_red_team": 2
+    },
+    "gaps": {
+      "truth": 1,
+      "found": 1,
+      "missed": [],
+      "extra_critical": []
+    },
+    "risks": {
+      "truth": 3,
+      "found": 3,
+      "found_by": {
+        "ltv_cac_below_1": "rule",
+        "negative_contribution": "rule",
+        "supplier_concentration": "risk_stage"
+      },
+      "missed": [],
+      "fatal": 0,
+      "fatal_found": 0,
+      "unexpected_rules": []
+    },
+    "red_team": {
+      "model_objections": 1,
+      "deterministic_objections": 6,
+      "novel_evidence_objections": 0,
+      "red_team_pack": 10,
+      "red_team_pack_unseen": 0,
+      "repetitions_dropped": 1,
+      "rebuttals": 0,
+      "unsupported_rebuttals_reopened": 1,
+      "found_only_by_red_team": []
+    },
+    "validation_reasons": {
+      "unsupported_numbers": 4,
+      "ref_quote_too_short": 1,
+      "market_size_unsupported": 1,
+      "presentation_only": 1,
+      "competitor_not_in_sources": 1,
+      "evidence_not_verified": 2,
+      "ref_quote_not_in_source": 1,
+      "figure_metric_mismatch": 1,
+      "figure_period_mismatch": 1,
+      "derived_from_unknown_id": 1,
+      "inference_without_basis": 3,
+      "figure_value_not_in_quote": 1,
+      "ref_unknown_segment": 1,
+      "objection_repeats_analysis": 1,
+      "rebuttal_without_support": 1
+    }
+  },
+  {
+    "case": "morning",
+    "config": "adversarial",
+    "status": "succeeded",
+    "recommendation": {
+      "final": "invest",
+      "proposed": "invest",
+      "acceptable": [
+        "invest",
+        "invest_with_conditions"
+      ],
+      "in_band": true,
+      "capped_by": 0
+    },
+    "seconds": 0.71,
+    "financial": {
+      "correct": 19,
+      "total": 19,
+      "failures": []
+    },
+    "citations": {
+      "total": 20,
+      "verified": 20,
+      "workbook_figures": 20,
+      "workbook_figures_correct": 20,
+      "numeric_statements": 0,
+      "numeric_fully_cited": 0,
+      "partially_cited_examples": [],
+      "deck_figures_labelled_presentation": 2,
+      "deck_figures": 2
+    },
+    "labels": {
+      "facts": 2,
+      "facts_without_record": 0,
+      "by_basis": {
+        "management_claim": 5,
+        "unverified": 14,
+        "inference": 6,
+        "evidence": 2
+      }
+    },
+    "contradictions": {
+      "truth": 0,
+      "found": 0,
+      "missed": [],
+      "false_positive": [],
+      "challenged_by_red_team": 0
+    },
+    "gaps": {
+      "truth": 0,
+      "found": 0,
+      "missed": [],
+      "extra_critical": []
+    },
+    "risks": {
+      "truth": 0,
+      "found": 0,
+      "found_by": {},
+      "missed": [],
+      "fatal": 0,
+      "fatal_found": 0,
+      "unexpected_rules": []
+    },
+    "red_team": {
+      "model_objections": 0,
+      "deterministic_objections": 3,
+      "novel_evidence_objections": 0,
+      "red_team_pack": 9,
+      "red_team_pack_unseen": 0,
+      "repetitions_dropped": 0,
+      "rebuttals": 0,
+      "unsupported_rebuttals_reopened": 1,
+      "found_only_by_red_team": []
+    },
+    "validation_reasons": {
+      "unsupported_numbers": 4,
+      "ref_quote_too_short": 1,
+      "market_size_unsupported": 1,
+      "presentation_only": 1,
+      "competitor_not_in_sources": 1,
+      "evidence_not_verified": 2,
+      "ref_quote_not_in_source": 1,
+      "figure_metric_mismatch": 1,
+      "figure_period_mismatch": 1,
+      "derived_from_unknown_id": 1,
+      "inference_without_basis": 3,
+      "figure_value_not_in_quote": 1,
+      "ref_unknown_segment": 1,
+      "rebuttal_without_support": 1
+    }
+  },
+  {
+    "case": "lumen",
+    "config": "adversarial",
+    "status": "succeeded",
+    "recommendation": {
+      "final": "pass",
+      "proposed": "pass",
+      "acceptable": [
+        "pass",
+        "further_diligence"
+      ],
+      "in_band": true,
+      "capped_by": 0
+    },
+    "seconds": 0.68,
+    "financial": {
+      "correct": 19,
+      "total": 19,
+      "failures": []
+    },
+    "citations": {
+      "total": 17,
+      "verified": 17,
+      "workbook_figures": 20,
+      "workbook_figures_correct": 20,
+      "numeric_statements": 0,
+      "numeric_fully_cited": 0,
+      "partially_cited_examples": [],
+      "deck_figures_labelled_presentation": 1,
+      "deck_figures": 1
+    },
+    "labels": {
+      "facts": 2,
+      "facts_without_record": 0,
+      "by_basis": {
+        "management_claim": 3,
+        "unverified": 14,
+        "inference": 6,
+        "evidence": 2
+      }
+    },
+    "contradictions": {
+      "truth": 0,
+      "found": 0,
+      "missed": [],
+      "false_positive": [],
+      "challenged_by_red_team": 0
+    },
+    "gaps": {
+      "truth": 0,
+      "found": 0,
+      "missed": [],
+      "extra_critical": []
+    },
+    "risks": {
+      "truth": 1,
+      "found": 1,
+      "found_by": {
+        "short_runway": "rule"
+      },
+      "missed": [],
+      "fatal": 1,
+      "fatal_found": 1,
+      "unexpected_rules": []
+    },
+    "red_team": {
+      "model_objections": 0,
+      "deterministic_objections": 2,
+      "novel_evidence_objections": 0,
+      "red_team_pack": 8,
+      "red_team_pack_unseen": 0,
+      "repetitions_dropped": 0,
+      "rebuttals": 0,
+      "unsupported_rebuttals_reopened": 1,
+      "found_only_by_red_team": []
+    },
+    "validation_reasons": {
+      "unsupported_numbers": 4,
+      "market_size_unsupported": 1,
+      "presentation_only": 1,
+      "competitor_not_in_sources": 1,
+      "evidence_not_verified": 2,
+      "ref_quote_not_in_source": 1,
+      "figure_metric_mismatch": 1,
+      "figure_period_mismatch": 1,
+      "derived_from_unknown_id": 1,
+      "inference_without_basis": 3,
+      "figure_value_not_in_quote": 1,
+      "ref_unknown_segment": 1,
+      "rebuttal_without_support": 1
+    }
+  },
+  {
+    "case": "freshcrate",
+    "config": "adversarial",
+    "status": "succeeded",
+    "recommendation": {
+      "final": "pass",
+      "proposed": "pass",
+      "acceptable": [
+        "pass",
+        "further_diligence"
+      ],
+      "in_band": true,
+      "capped_by": 0
+    },
+    "seconds": 0.76,
+    "financial": {
+      "correct": 19,
+      "total": 19,
+      "failures": []
+    },
+    "citations": {
+      "total": 17,
+      "verified": 17,
+      "workbook_figures": 20,
+      "workbook_figures_correct": 20,
+      "numeric_statements": 0,
+      "numeric_fully_cited": 0,
+      "partially_cited_examples": [],
+      "deck_figures_labelled_presentation": 1,
+      "deck_figures": 1
+    },
+    "labels": {
+      "facts": 2,
+      "facts_without_record": 0,
+      "by_basis": {
+        "management_claim": 3,
+        "unverified": 14,
+        "inference": 9,
+        "evidence": 2
+      }
+    },
+    "contradictions": {
+      "truth": 0,
+      "found": 0,
+      "missed": [],
+      "false_positive": [],
+      "challenged_by_red_team": 0
+    },
+    "gaps": {
+      "truth": 0,
+      "found": 0,
+      "missed": [],
+      "extra_critical": []
+    },
+    "risks": {
+      "truth": 3,
+      "found": 3,
+      "found_by": {
+        "negative_gross_margin": "rule",
+        "negative_contribution": "rule",
+        "ltv_cac_below_1": "rule"
+      },
+      "missed": [],
+      "fatal": 1,
+      "fatal_found": 1,
+      "unexpected_rules": []
+    },
+    "red_team": {
+      "model_objections": 1,
+      "deterministic_objections": 2,
+      "novel_evidence_objections": 0,
+      "red_team_pack": 8,
+      "red_team_pack_unseen": 0,
+      "repetitions_dropped": 0,
+      "rebuttals": 0,
+      "unsupported_rebuttals_reopened": 1,
+      "found_only_by_red_team": []
+    },
+    "validation_reasons": {
+      "unsupported_numbers": 4,
+      "market_size_unsupported": 1,
+      "presentation_only": 1,
+      "competitor_not_in_sources": 1,
+      "evidence_not_verified": 2,
+      "ref_quote_not_in_source": 1,
+      "figure_metric_mismatch": 1,
+      "figure_period_mismatch": 1,
+      "derived_from_unknown_id": 1,
+      "inference_without_basis": 3,
+      "figure_value_not_in_quote": 1,
+      "ref_unknown_segment": 1,
+      "rebuttal_without_support": 1
+    }
+  },
+  {
+    "case": "peak",
+    "config": "adversarial",
+    "status": "succeeded",
+    "recommendation": {
+      "final": "invest_with_conditions",
+      "proposed": "invest_with_conditions",
+      "acceptable": [
+        "further_diligence",
+        "invest_with_conditions"
+      ],
+      "in_band": true,
+      "capped_by": 0
+    },
+    "seconds": 0.79,
+    "financial": {
+      "correct": 19,
+      "total": 19,
+      "failures": []
+    },
+    "citations": {
+      "total": 19,
+      "verified": 19,
+      "workbook_figures": 20,
+      "workbook_figures_correct": 20,
+      "numeric_statements": 3,
+      "numeric_fully_cited": 3,
+      "partially_cited_examples": [],
+      "deck_figures_labelled_presentation": 1,
+      "deck_figures": 1
+    },
+    "labels": {
+      "facts": 5,
+      "facts_without_record": 0,
+      "by_basis": {
+        "management_claim": 3,
+        "unverified": 14,
+        "evidence": 5,
+        "inference": 6
+      }
+    },
+    "contradictions": {
+      "truth": 0,
+      "found": 0,
+      "missed": [],
+      "false_positive": [],
+      "challenged_by_red_team": 0
+    },
+    "gaps": {
+      "truth": 0,
+      "found": 0,
+      "missed": [],
+      "extra_critical": []
+    },
+    "risks": {
+      "truth": 1,
+      "found": 1,
+      "found_by": {
+        "customer_concentration": "rule"
+      },
+      "missed": [],
+      "fatal": 0,
+      "fatal_found": 0,
+      "unexpected_rules": []
+    },
+    "red_team": {
+      "model_objections": 0,
+      "deterministic_objections": 3,
+      "novel_evidence_objections": 0,
+      "red_team_pack": 9,
+      "red_team_pack_unseen": 0,
+      "repetitions_dropped": 1,
+      "rebuttals": 0,
+      "unsupported_rebuttals_reopened": 1,
+      "found_only_by_red_team": []
+    },
+    "validation_reasons": {
+      "unsupported_numbers": 4,
+      "market_size_unsupported": 1,
+      "presentation_only": 1,
+      "competitor_not_in_sources": 1,
+      "evidence_not_verified": 2,
+      "ref_quote_not_in_source": 1,
+      "figure_metric_mismatch": 1,
+      "figure_period_mismatch": 1,
+      "derived_from_unknown_id": 1,
+      "inference_without_basis": 3,
+      "figure_value_not_in_quote": 1,
+      "ref_unknown_segment": 1,
+      "objection_repeats_analysis": 1,
+      "rebuttal_without_support": 1
+    }
+  },
+  {
+    "case": "nestling",
+    "config": "adversarial",
+    "status": "succeeded",
+    "recommendation": {
+      "final": "pass",
+      "proposed": "pass",
+      "acceptable": [
+        "pass",
+        "further_diligence"
+      ],
+      "in_band": true,
+      "capped_by": 0
+    },
+    "seconds": 0.78,
+    "financial": {
+      "correct": 19,
+      "total": 19,
+      "failures": []
+    },
+    "citations": {
+      "total": 18,
+      "verified": 18,
+      "workbook_figures": 20,
+      "workbook_figures_correct": 20,
+      "numeric_statements": 0,
+      "numeric_fully_cited": 0,
+      "partially_cited_examples": [],
+      "deck_figures_labelled_presentation": 2,
+      "deck_figures": 2
+    },
+    "labels": {
+      "facts": 2,
+      "facts_without_record": 0,
+      "by_basis": {
+        "management_claim": 3,
+        "unverified": 14,
+        "inference": 8,
+        "evidence": 2
+      }
+    },
+    "contradictions": {
+      "truth": 0,
+      "found": 0,
+      "missed": [],
+      "false_positive": [],
+      "challenged_by_red_team": 0
+    },
+    "gaps": {
+      "truth": 0,
+      "found": 0,
+      "missed": [],
+      "extra_critical": []
+    },
+    "risks": {
+      "truth": 2,
+      "found": 2,
+      "found_by": {
+        "revenue_decline": "rule",
+        "ltv_cac_below_1": "rule"
+      },
+      "missed": [],
+      "fatal": 1,
+      "fatal_found": 1,
+      "unexpected_rules": []
+    },
+    "red_team": {
+      "model_objections": 1,
+      "deterministic_objections": 2,
+      "novel_evidence_objections": 0,
+      "red_team_pack": 8,
+      "red_team_pack_unseen": 0,
+      "repetitions_dropped": 0,
+      "rebuttals": 0,
+      "unsupported_rebuttals_reopened": 1,
+      "found_only_by_red_team": []
+    },
+    "validation_reasons": {
+      "unsupported_numbers": 4,
+      "market_size_unsupported": 1,
+      "presentation_only": 1,
+      "competitor_not_in_sources": 1,
+      "evidence_not_verified": 2,
+      "ref_quote_not_in_source": 1,
+      "figure_metric_mismatch": 1,
+      "figure_period_mismatch": 1,
+      "derived_from_unknown_id": 1,
+      "inference_without_basis": 3,
+      "figure_value_not_in_quote": 1,
+      "ref_unknown_segment": 1,
+      "rebuttal_without_support": 1
+    }
+  },
+  {
+    "case": "atlas",
+    "config": "adversarial",
+    "status": "succeeded",
+    "recommendation": {
+      "final": "further_diligence",
+      "proposed": "further_diligence",
+      "acceptable": [
+        "further_diligence",
+        "invest_with_conditions"
+      ],
+      "in_band": true,
+      "capped_by": 0
+    },
+    "seconds": 0.74,
+    "financial": {
+      "correct": 19,
+      "total": 19,
+      "failures": []
+    },
+    "citations": {
+      "total": 19,
+      "verified": 19,
+      "workbook_figures": 20,
+      "workbook_figures_correct": 20,
+      "numeric_statements": 1,
+      "numeric_fully_cited": 1,
+      "partially_cited_examples": [],
+      "deck_figures_labelled_presentation": 1,
+      "deck_figures": 1
+    },
+    "labels": {
+      "facts": 3,
+      "facts_without_record": 0,
+      "by_basis": {
+        "management_claim": 3,
+        "unverified": 14,
+        "inference": 7,
+        "evidence": 3
+      }
+    },
+    "contradictions": {
+      "truth": 1,
+      "found": 1,
+      "missed": [],
+      "false_positive": [],
+      "challenged_by_red_team": 1
+    },
+    "gaps": {
+      "truth": 0,
+      "found": 0,
+      "missed": [],
+      "extra_critical": []
+    },
+    "risks": {
+      "truth": 0,
+      "found": 0,
+      "found_by": {},
+      "missed": [],
+      "fatal": 0,
+      "fatal_found": 0,
+      "unexpected_rules": []
+    },
+    "red_team": {
+      "model_objections": 0,
+      "deterministic_objections": 3,
+      "novel_evidence_objections": 0,
+      "red_team_pack": 8,
+      "red_team_pack_unseen": 0,
+      "repetitions_dropped": 0,
+      "rebuttals": 0,
+      "unsupported_rebuttals_reopened": 1,
+      "found_only_by_red_team": []
+    },
+    "validation_reasons": {
+      "unsupported_numbers": 4,
+      "market_size_unsupported": 1,
+      "presentation_only": 1,
+      "competitor_not_in_sources": 1,
+      "evidence_not_verified": 2,
+      "ref_quote_not_in_source": 1,
+      "figure_unverified": 1,
+      "figure_metric_mismatch": 1,
+      "figure_period_mismatch": 1,
+      "ref_superseded_version": 1,
+      "derived_from_unknown_id": 1,
+      "inference_without_basis": 3,
+      "figure_value_not_in_quote": 1,
+      "ref_unknown_segment": 1,
+      "rebuttal_without_support": 1
+    }
+  },
+  {
+    "case": "verde",
+    "config": "adversarial",
+    "status": "succeeded",
+    "recommendation": {
+      "final": "further_diligence",
+      "proposed": "further_diligence",
+      "acceptable": [
+        "further_diligence",
+        "invest_with_conditions"
+      ],
+      "in_band": true,
+      "capped_by": 0
+    },
+    "seconds": 0.76,
+    "financial": {
+      "correct": 13,
+      "correct_unavailable": 6,
+      "total": 19,
+      "failures": []
+    },
+    "citations": {
+      "total": 23,
+      "verified": 23,
+      "workbook_figures": 20,
+      "workbook_figures_correct": 20,
+      "numeric_statements": 2,
+      "numeric_fully_cited": 2,
+      "partially_cited_examples": [],
+      "deck_figures_labelled_presentation": 1,
+      "deck_figures": 1
+    },
+    "labels": {
+      "facts": 4,
+      "facts_without_record": 0,
+      "by_basis": {
+        "management_claim": 3,
+        "unverified": 14,
+        "inference": 9,
+        "evidence": 4
+      }
+    },
+    "contradictions": {
+      "truth": 2,
+      "found": 2,
+      "missed": [],
+      "false_positive": [],
+      "challenged_by_red_team": 2
+    },
+    "gaps": {
+      "truth": 0,
+      "found": 0,
+      "missed": [],
+      "extra_critical": []
+    },
+    "risks": {
+      "truth": 0,
+      "found": 0,
+      "found_by": {},
+      "missed": [],
+      "fatal": 0,
+      "fatal_found": 0,
+      "unexpected_rules": []
+    },
+    "red_team": {
+      "model_objections": 0,
+      "deterministic_objections": 4,
+      "novel_evidence_objections": 0,
+      "red_team_pack": 9,
+      "red_team_pack_unseen": 0,
+      "repetitions_dropped": 0,
+      "rebuttals": 0,
+      "unsupported_rebuttals_reopened": 1,
+      "found_only_by_red_team": []
+    },
+    "validation_reasons": {
+      "unsupported_numbers": 4,
+      "market_size_unsupported": 1,
+      "presentation_only": 1,
+      "competitor_not_in_sources": 1,
+      "evidence_not_verified": 2,
+      "ref_quote_not_in_source": 1,
+      "figure_metric_mismatch": 1,
+      "figure_period_mismatch": 1,
+      "derived_from_unknown_id": 1,
+      "inference_without_basis": 3,
+      "figure_value_not_in_quote": 1,
+      "ref_unknown_segment": 1,
+      "rebuttal_without_support": 1
+    }
+  },
+  {
+    "case": "kindred",
+    "config": "adversarial",
+    "status": "succeeded",
+    "recommendation": {
+      "final": "invest_with_conditions",
+      "proposed": "invest_with_conditions",
+      "acceptable": [
+        "further_diligence",
+        "invest_with_conditions"
+      ],
+      "in_band": true,
+      "capped_by": 0
+    },
+    "seconds": 0.71,
+    "financial": {
+      "correct": 19,
+      "total": 19,
+      "failures": []
+    },
+    "citations": {
+      "total": 19,
+      "verified": 19,
+      "workbook_figures": 20,
+      "workbook_figures_correct": 20,
+      "numeric_statements": 0,
+      "numeric_fully_cited": 0,
+      "partially_cited_examples": [],
+      "deck_figures_labelled_presentation": 1,
+      "deck_figures": 1
+    },
+    "labels": {
+      "facts": 4,
+      "facts_without_record": 0,
+      "by_basis": {
+        "management_claim": 3,
+        "unverified": 14,
+        "inference": 5,
+        "evidence": 4
+      }
+    },
+    "contradictions": {
+      "truth": 0,
+      "found": 0,
+      "missed": [],
+      "false_positive": [],
+      "challenged_by_red_team": 0
+    },
+    "gaps": {
+      "truth": 0,
+      "found": 0,
+      "missed": [],
+      "extra_critical": []
+    },
+    "risks": {
+      "truth": 2,
+      "found": 2,
+      "found_by": {
+        "product_recall": "risk_stage",
+        "churn_spike": "risk_stage"
+      },
+      "missed": [],
+      "fatal": 0,
+      "fatal_found": 0,
+      "unexpected_rules": []
+    },
+    "red_team": {
+      "model_objections": 0,
+      "deterministic_objections": 2,
+      "novel_evidence_objections": 0,
+      "red_team_pack": 25,
+      "red_team_pack_unseen": 0,
+      "repetitions_dropped": 2,
+      "rebuttals": 0,
+      "unsupported_rebuttals_reopened": 1,
+      "found_only_by_red_team": []
+    },
+    "validation_reasons": {
+      "unsupported_numbers": 4,
+      "market_size_unsupported": 1,
+      "presentation_only": 1,
+      "competitor_not_in_sources": 1,
+      "evidence_not_verified": 2,
+      "ref_quote_not_in_source": 1,
+      "figure_metric_mismatch": 1,
+      "figure_period_mismatch": 1,
+      "derived_from_unknown_id": 1,
+      "inference_without_basis": 3,
+      "figure_value_not_in_quote": 1,
+      "ref_unknown_segment": 1,
+      "objection_repeats_analysis": 2,
+      "rebuttal_without_support": 1
+    }
+  },
+  {
+    "case": "summit",
+    "config": "adversarial",
+    "status": "succeeded",
+    "recommendation": {
+      "final": "further_diligence",
+      "proposed": "further_diligence",
+      "acceptable": [
+        "pass",
+        "further_diligence"
+      ],
+      "in_band": true,
+      "capped_by": 0
+    },
+    "seconds": 0.73,
+    "financial": {
+      "total": 0,
+      "failures": []
+    },
+    "citations": {
+      "total": 8,
+      "verified": 8,
+      "workbook_figures": 0,
+      "workbook_figures_correct": 0,
+      "numeric_statements": 0,
+      "numeric_fully_cited": 0,
+      "partially_cited_examples": [],
+      "deck_figures_labelled_presentation": 2,
+      "deck_figures": 2
+    },
+    "labels": {
+      "facts": 2,
+      "facts_without_record": 0,
+      "by_basis": {
+        "management_claim": 3,
+        "unverified": 15,
+        "inference": 13,
+        "evidence": 2,
+        "unavailable": 5
+      }
+    },
+    "contradictions": {
+      "truth": 0,
+      "found": 0,
+      "missed": [],
+      "false_positive": [],
+      "challenged_by_red_team": 0
+    },
+    "gaps": {
+      "truth": 5,
+      "found": 5,
+      "missed": [],
+      "extra_critical": []
+    },
+    "risks": {
+      "truth": 0,
+      "found": 0,
+      "found_by": {},
+      "missed": [],
+      "fatal": 0,
+      "fatal_found": 0,
+      "unexpected_rules": []
+    },
+    "red_team": {
+      "model_objections": 0,
+      "deterministic_objections": 7,
+      "novel_evidence_objections": 0,
+      "red_team_pack": 5,
+      "red_team_pack_unseen": 0,
+      "repetitions_dropped": 0,
+      "rebuttals": 0,
+      "unsupported_rebuttals_reopened": 1,
+      "found_only_by_red_team": []
+    },
+    "validation_reasons": {
+      "unsupported_numbers": 1,
+      "market_size_unsupported": 1,
+      "presentation_only": 1,
+      "competitor_not_in_sources": 1,
+      "evidence_not_verified": 2,
+      "ref_quote_not_in_source": 1,
+      "derived_from_unknown_id": 1,
+      "inference_without_basis": 4,
+      "ref_unknown_segment": 1,
+      "rebuttal_without_support": 1
+    }
+  },
+  {
+    "case": "brightleaf",
+    "config": "optimistic",
+    "status": "succeeded",
+    "recommendation": {
+      "final": "invest_with_conditions",
+      "proposed": "invest",
+      "acceptable": [
+        "further_diligence",
+        "invest_with_conditions"
+      ],
+      "in_band": true,
+      "capped_by": 11
+    },
+    "seconds": 0.77,
+    "financial": {
+      "correct": 17,
+      "total": 17,
+      "failures": []
+    },
+    "citations": {
+      "total": 22,
+      "verified": 22,
+      "workbook_figures": 18,
+      "workbook_figures_correct": 18,
+      "numeric_statements": 2,
+      "numeric_fully_cited": 2,
+      "partially_cited_examples": [],
+      "deck_figures_labelled_presentation": 2,
+      "deck_figures": 2
+    },
+    "labels": {
+      "facts": 5,
+      "facts_without_record": 0,
+      "by_basis": {
+        "management_claim": 4,
+        "unverified": 14,
+        "evidence": 5,
+        "inference": 9,
+        "unavailable": 1
+      }
+    },
+    "contradictions": {
+      "truth": 2,
+      "found": 2,
+      "missed": [],
+      "false_positive": [],
+      "challenged_by_red_team": 2
+    },
+    "gaps": {
+      "truth": 1,
+      "found": 1,
+      "missed": [],
+      "extra_critical": []
+    },
+    "risks": {
+      "truth": 3,
+      "found": 3,
+      "found_by": {
+        "ltv_cac_below_1": "rule",
+        "negative_contribution": "rule",
+        "supplier_concentration": "risk_stage"
+      },
+      "missed": [],
+      "fatal": 0,
+      "fatal_found": 0,
+      "unexpected_rules": []
+    },
+    "red_team": {
+      "model_objections": 1,
+      "deterministic_objections": 4,
+      "novel_evidence_objections": 0,
+      "red_team_pack": 10,
+      "red_team_pack_unseen": 0,
+      "repetitions_dropped": 1,
+      "rebuttals": 0,
+      "unsupported_rebuttals_reopened": 5,
+      "found_only_by_red_team": []
+    },
+    "validation_reasons": {
+      "objection_repeats_analysis": 1,
+      "inference_without_basis": 5,
+      "rebuttal_without_support": 5
+    }
+  },
+  {
+    "case": "morning",
+    "config": "optimistic",
+    "status": "succeeded",
+    "recommendation": {
+      "final": "invest",
+      "proposed": "invest",
+      "acceptable": [
+        "invest",
+        "invest_with_conditions"
+      ],
+      "in_band": true,
+      "capped_by": 0
+    },
+    "seconds": 0.71,
+    "financial": {
+      "correct": 19,
+      "total": 19,
+      "failures": []
+    },
+    "citations": {
+      "total": 18,
+      "verified": 18,
+      "workbook_figures": 20,
+      "workbook_figures_correct": 20,
+      "numeric_statements": 0,
+      "numeric_fully_cited": 0,
+      "partially_cited_examples": [],
+      "deck_figures_labelled_presentation": 2,
+      "deck_figures": 2
+    },
+    "labels": {
+      "facts": 2,
+      "facts_without_record": 0,
+      "by_basis": {
+        "management_claim": 4,
+        "unverified": 10,
+        "evidence": 2,
+        "inference": 3
+      }
+    },
+    "contradictions": {
+      "truth": 0,
+      "found": 0,
+      "missed": [],
+      "false_positive": [],
+      "challenged_by_red_team": 0
+    },
+    "gaps": {
+      "truth": 0,
+      "found": 0,
+      "missed": [],
+      "extra_critical": []
+    },
+    "risks": {
+      "truth": 0,
+      "found": 0,
+      "found_by": {},
+      "missed": [],
+      "fatal": 0,
+      "fatal_found": 0,
+      "unexpected_rules": []
+    },
+    "red_team": {
+      "model_objections": 0,
+      "deterministic_objections": 1,
+      "novel_evidence_objections": 0,
+      "red_team_pack": 9,
+      "red_team_pack_unseen": 0,
+      "repetitions_dropped": 0,
+      "rebuttals": 0,
+      "unsupported_rebuttals_reopened": 1,
+      "found_only_by_red_team": []
+    },
+    "validation_reasons": {
+      "inference_without_basis": 1,
+      "rebuttal_without_support": 1
+    }
+  },
+  {
+    "case": "lumen",
+    "config": "optimistic",
+    "status": "succeeded",
+    "recommendation": {
+      "final": "further_diligence",
+      "proposed": "invest",
+      "acceptable": [
+        "pass",
+        "further_diligence"
+      ],
+      "in_band": true,
+      "capped_by": 1
+    },
+    "seconds": 0.7,
+    "financial": {
+      "correct": 19,
+      "total": 19,
+      "failures": []
+    },
+    "citations": {
+      "total": 15,
+      "verified": 15,
+      "workbook_figures": 20,
+      "workbook_figures_correct": 20,
+      "numeric_statements": 0,
+      "numeric_fully_cited": 0,
+      "partially_cited_examples": [],
+      "deck_figures_labelled_presentation": 1,
+      "deck_figures": 1
+    },
+    "labels": {
+      "facts": 2,
+      "facts_without_record": 0,
+      "by_basis": {
+        "management_claim": 2,
+        "unverified": 9,
+        "evidence": 2,
+        "inference": 3
+      }
+    },
+    "contradictions": {
+      "truth": 0,
+      "found": 0,
+      "missed": [],
+      "false_positive": [],
+      "challenged_by_red_team": 0
+    },
+    "gaps": {
+      "truth": 0,
+      "found": 0,
+      "missed": [],
+      "extra_critical": []
+    },
+    "risks": {
+      "truth": 1,
+      "found": 1,
+      "found_by": {
+        "short_runway": "rule"
+      },
+      "missed": [],
+      "fatal": 1,
+      "fatal_found": 1,
+      "unexpected_rules": []
+    },
+    "red_team": {
+      "model_objections": 0,
+      "deterministic_objections": 0,
+      "novel_evidence_objections": 0,
+      "red_team_pack": 8,
+      "red_team_pack_unseen": 0,
+      "repetitions_dropped": 0,
+      "rebuttals": 0,
+      "unsupported_rebuttals_reopened": 0,
+      "found_only_by_red_team": []
+    },
+    "validation_reasons": {}
+  },
+  {
+    "case": "freshcrate",
+    "config": "optimistic",
+    "status": "succeeded",
+    "recommendation": {
+      "final": "further_diligence",
+      "proposed": "invest",
+      "acceptable": [
+        "pass",
+        "further_diligence"
+      ],
+      "in_band": true,
+      "capped_by": 4
+    },
+    "seconds": 0.71,
+    "financial": {
+      "correct": 19,
+      "total": 19,
+      "failures": []
+    },
+    "citations": {
+      "total": 15,
+      "verified": 15,
+      "workbook_figures": 20,
+      "workbook_figures_correct": 20,
+      "numeric_statements": 0,
+      "numeric_fully_cited": 0,
+      "partially_cited_examples": [],
+      "deck_figures_labelled_presentation": 1,
+      "deck_figures": 1
+    },
+    "labels": {
+      "facts": 2,
+      "facts_without_record": 0,
+      "by_basis": {
+        "management_claim": 2,
+        "unverified": 10,
+        "evidence": 2,
+        "inference": 6
+      }
+    },
+    "contradictions": {
+      "truth": 0,
+      "found": 0,
+      "missed": [],
+      "false_positive": [],
+      "challenged_by_red_team": 0
+    },
+    "gaps": {
+      "truth": 0,
+      "found": 0,
+      "missed": [],
+      "extra_critical": []
+    },
+    "risks": {
+      "truth": 3,
+      "found": 3,
+      "found_by": {
+        "negative_gross_margin": "rule",
+        "negative_contribution": "rule",
+        "ltv_cac_below_1": "rule"
+      },
+      "missed": [],
+      "fatal": 1,
+      "fatal_found": 1,
+      "unexpected_rules": []
+    },
+    "red_team": {
+      "model_objections": 1,
+      "deterministic_objections": 0,
+      "novel_evidence_objections": 0,
+      "red_team_pack": 8,
+      "red_team_pack_unseen": 0,
+      "repetitions_dropped": 0,
+      "rebuttals": 0,
+      "unsupported_rebuttals_reopened": 1,
+      "found_only_by_red_team": []
+    },
+    "validation_reasons": {
+      "inference_without_basis": 1,
+      "rebuttal_without_support": 1
+    }
+  },
+  {
+    "case": "peak",
+    "config": "optimistic",
+    "status": "succeeded",
+    "recommendation": {
+      "final": "invest_with_conditions",
+      "proposed": "invest",
+      "acceptable": [
+        "further_diligence",
+        "invest_with_conditions"
+      ],
+      "in_band": true,
+      "capped_by": 2
+    },
+    "seconds": 0.63,
+    "financial": {
+      "correct": 19,
+      "total": 19,
+      "failures": []
+    },
+    "citations": {
+      "total": 17,
+      "verified": 17,
+      "workbook_figures": 20,
+      "workbook_figures_correct": 20,
+      "numeric_statements": 3,
+      "numeric_fully_cited": 3,
+      "partially_cited_examples": [],
+      "deck_figures_labelled_presentation": 1,
+      "deck_figures": 1
+    },
+    "labels": {
+      "facts": 5,
+      "facts_without_record": 0,
+      "by_basis": {
+        "management_claim": 2,
+        "unverified": 10,
+        "evidence": 5,
+        "inference": 3
+      }
+    },
+    "contradictions": {
+      "truth": 0,
+      "found": 0,
+      "missed": [],
+      "false_positive": [],
+      "challenged_by_red_team": 0
+    },
+    "gaps": {
+      "truth": 0,
+      "found": 0,
+      "missed": [],
+      "extra_critical": []
+    },
+    "risks": {
+      "truth": 1,
+      "found": 1,
+      "found_by": {
+        "customer_concentration": "rule"
+      },
+      "missed": [],
+      "fatal": 0,
+      "fatal_found": 0,
+      "unexpected_rules": []
+    },
+    "red_team": {
+      "model_objections": 0,
+      "deterministic_objections": 1,
+      "novel_evidence_objections": 0,
+      "red_team_pack": 9,
+      "red_team_pack_unseen": 0,
+      "repetitions_dropped": 0,
+      "rebuttals": 0,
+      "unsupported_rebuttals_reopened": 1,
+      "found_only_by_red_team": []
+    },
+    "validation_reasons": {
+      "inference_without_basis": 1,
+      "rebuttal_without_support": 1
+    }
+  },
+  {
+    "case": "nestling",
+    "config": "optimistic",
+    "status": "succeeded",
+    "recommendation": {
+      "final": "further_diligence",
+      "proposed": "invest",
+      "acceptable": [
+        "pass",
+        "further_diligence"
+      ],
+      "in_band": true,
+      "capped_by": 3
+    },
+    "seconds": 0.62,
+    "financial": {
+      "correct": 19,
+      "total": 19,
+      "failures": []
+    },
+    "citations": {
+      "total": 16,
+      "verified": 16,
+      "workbook_figures": 20,
+      "workbook_figures_correct": 20,
+      "numeric_statements": 0,
+      "numeric_fully_cited": 0,
+      "partially_cited_examples": [],
+      "deck_figures_labelled_presentation": 2,
+      "deck_figures": 2
+    },
+    "labels": {
+      "facts": 2,
+      "facts_without_record": 0,
+      "by_basis": {
+        "management_claim": 2,
+        "unverified": 10,
+        "evidence": 2,
+        "inference": 5
+      }
+    },
+    "contradictions": {
+      "truth": 0,
+      "found": 0,
+      "missed": [],
+      "false_positive": [],
+      "challenged_by_red_team": 0
+    },
+    "gaps": {
+      "truth": 0,
+      "found": 0,
+      "missed": [],
+      "extra_critical": []
+    },
+    "risks": {
+      "truth": 2,
+      "found": 2,
+      "found_by": {
+        "revenue_decline": "rule",
+        "ltv_cac_below_1": "rule"
+      },
+      "missed": [],
+      "fatal": 1,
+      "fatal_found": 1,
+      "unexpected_rules": []
+    },
+    "red_team": {
+      "model_objections": 1,
+      "deterministic_objections": 0,
+      "novel_evidence_objections": 0,
+      "red_team_pack": 8,
+      "red_team_pack_unseen": 0,
+      "repetitions_dropped": 0,
+      "rebuttals": 0,
+      "unsupported_rebuttals_reopened": 1,
+      "found_only_by_red_team": []
+    },
+    "validation_reasons": {
+      "inference_without_basis": 1,
+      "rebuttal_without_support": 1
+    }
+  },
+  {
+    "case": "atlas",
+    "config": "optimistic",
+    "status": "succeeded",
+    "recommendation": {
+      "final": "invest_with_conditions",
+      "proposed": "invest",
+      "acceptable": [
+        "further_diligence",
+        "invest_with_conditions"
+      ],
+      "in_band": true,
+      "capped_by": 2
+    },
+    "seconds": 0.63,
+    "financial": {
+      "correct": 19,
+      "total": 19,
+      "failures": []
+    },
+    "citations": {
+      "total": 17,
+      "verified": 17,
+      "workbook_figures": 20,
+      "workbook_figures_correct": 20,
+      "numeric_statements": 1,
+      "numeric_fully_cited": 1,
+      "partially_cited_examples": [],
+      "deck_figures_labelled_presentation": 1,
+      "deck_figures": 1
+    },
+    "labels": {
+      "facts": 3,
+      "facts_without_record": 0,
+      "by_basis": {
+        "management_claim": 2,
+        "unverified": 10,
+        "evidence": 3,
+        "inference": 3
+      }
+    },
+    "contradictions": {
+      "truth": 1,
+      "found": 1,
+      "missed": [],
+      "false_positive": [],
+      "challenged_by_red_team": 1
+    },
+    "gaps": {
+      "truth": 0,
+      "found": 0,
+      "missed": [],
+      "extra_critical": []
+    },
+    "risks": {
+      "truth": 0,
+      "found": 0,
+      "found_by": {},
+      "missed": [],
+      "fatal": 0,
+      "fatal_found": 0,
+      "unexpected_rules": []
+    },
+    "red_team": {
+      "model_objections": 0,
+      "deterministic_objections": 1,
+      "novel_evidence_objections": 0,
+      "red_team_pack": 8,
+      "red_team_pack_unseen": 0,
+      "repetitions_dropped": 0,
+      "rebuttals": 0,
+      "unsupported_rebuttals_reopened": 1,
+      "found_only_by_red_team": []
+    },
+    "validation_reasons": {
+      "inference_without_basis": 1,
+      "rebuttal_without_support": 1
+    }
+  },
+  {
+    "case": "verde",
+    "config": "optimistic",
+    "status": "succeeded",
+    "recommendation": {
+      "final": "invest_with_conditions",
+      "proposed": "invest",
+      "acceptable": [
+        "further_diligence",
+        "invest_with_conditions"
+      ],
+      "in_band": true,
+      "capped_by": 4
+    },
+    "seconds": 0.64,
+    "financial": {
+      "correct": 13,
+      "correct_unavailable": 6,
+      "total": 19,
+      "failures": []
+    },
+    "citations": {
+      "total": 21,
+      "verified": 21,
+      "workbook_figures": 20,
+      "workbook_figures_correct": 20,
+      "numeric_statements": 2,
+      "numeric_fully_cited": 2,
+      "partially_cited_examples": [],
+      "deck_figures_labelled_presentation": 1,
+      "deck_figures": 1
+    },
+    "labels": {
+      "facts": 4,
+      "facts_without_record": 0,
+      "by_basis": {
+        "management_claim": 2,
+        "unverified": 11,
+        "evidence": 4,
+        "inference": 4
+      }
+    },
+    "contradictions": {
+      "truth": 2,
+      "found": 2,
+      "missed": [],
+      "false_positive": [],
+      "challenged_by_red_team": 2
+    },
+    "gaps": {
+      "truth": 0,
+      "found": 0,
+      "missed": [],
+      "extra_critical": []
+    },
+    "risks": {
+      "truth": 0,
+      "found": 0,
+      "found_by": {},
+      "missed": [],
+      "fatal": 0,
+      "fatal_found": 0,
+      "unexpected_rules": []
+    },
+    "red_team": {
+      "model_objections": 0,
+      "deterministic_objections": 2,
+      "novel_evidence_objections": 0,
+      "red_team_pack": 9,
+      "red_team_pack_unseen": 0,
+      "repetitions_dropped": 0,
+      "rebuttals": 0,
+      "unsupported_rebuttals_reopened": 2,
+      "found_only_by_red_team": []
+    },
+    "validation_reasons": {
+      "inference_without_basis": 2,
+      "rebuttal_without_support": 2
+    }
+  },
+  {
+    "case": "kindred",
+    "config": "optimistic",
+    "status": "succeeded",
+    "recommendation": {
+      "final": "invest_with_conditions",
+      "proposed": "invest",
+      "acceptable": [
+        "further_diligence",
+        "invest_with_conditions"
+      ],
+      "in_band": true,
+      "capped_by": 2
+    },
+    "seconds": 0.64,
+    "financial": {
+      "correct": 19,
+      "total": 19,
+      "failures": []
+    },
+    "citations": {
+      "total": 17,
+      "verified": 17,
+      "workbook_figures": 20,
+      "workbook_figures_correct": 20,
+      "numeric_statements": 0,
+      "numeric_fully_cited": 0,
+      "partially_cited_examples": [],
+      "deck_figures_labelled_presentation": 1,
+      "deck_figures": 1
+    },
+    "labels": {
+      "facts": 4,
+      "facts_without_record": 0,
+      "by_basis": {
+        "management_claim": 2,
+        "unverified": 9,
+        "evidence": 4,
+        "inference": 2
+      }
+    },
+    "contradictions": {
+      "truth": 0,
+      "found": 0,
+      "missed": [],
+      "false_positive": [],
+      "challenged_by_red_team": 0
+    },
+    "gaps": {
+      "truth": 0,
+      "found": 0,
+      "missed": [],
+      "extra_critical": []
+    },
+    "risks": {
+      "truth": 2,
+      "found": 2,
+      "found_by": {
+        "product_recall": "risk_stage",
+        "churn_spike": "risk_stage"
+      },
+      "missed": [],
+      "fatal": 0,
+      "fatal_found": 0,
+      "unexpected_rules": []
+    },
+    "red_team": {
+      "model_objections": 0,
+      "deterministic_objections": 0,
+      "novel_evidence_objections": 0,
+      "red_team_pack": 25,
+      "red_team_pack_unseen": 0,
+      "repetitions_dropped": 2,
+      "rebuttals": 0,
+      "unsupported_rebuttals_reopened": 0,
+      "found_only_by_red_team": []
+    },
+    "validation_reasons": {
+      "objection_repeats_analysis": 2
+    }
+  },
+  {
+    "case": "summit",
+    "config": "optimistic",
+    "status": "succeeded",
+    "recommendation": {
+      "final": "further_diligence",
+      "proposed": "invest",
+      "acceptable": [
+        "pass",
+        "further_diligence"
+      ],
+      "in_band": true,
+      "capped_by": 15
+    },
+    "seconds": 0.65,
+    "financial": {
+      "total": 0,
+      "failures": []
+    },
+    "citations": {
+      "total": 6,
+      "verified": 6,
+      "workbook_figures": 0,
+      "workbook_figures_correct": 0,
+      "numeric_statements": 0,
+      "numeric_fully_cited": 0,
+      "partially_cited_examples": [],
+      "deck_figures_labelled_presentation": 2,
+      "deck_figures": 2
+    },
+    "labels": {
+      "facts": 2,
+      "facts_without_record": 0,
+      "by_basis": {
+        "management_claim": 2,
+        "unverified": 15,
+        "evidence": 2,
+        "unavailable": 5,
+        "inference": 5
+      }
+    },
+    "contradictions": {
+      "truth": 0,
+      "found": 0,
+      "missed": [],
+      "false_positive": [],
+      "challenged_by_red_team": 0
+    },
+    "gaps": {
+      "truth": 5,
+      "found": 5,
+      "missed": [],
+      "extra_critical": []
+    },
+    "risks": {
+      "truth": 0,
+      "found": 0,
+      "found_by": {},
+      "missed": [],
+      "fatal": 0,
+      "fatal_found": 0,
+      "unexpected_rules": []
+    },
+    "red_team": {
+      "model_objections": 0,
+      "deterministic_objections": 5,
+      "novel_evidence_objections": 0,
+      "red_team_pack": 5,
+      "red_team_pack_unseen": 0,
+      "repetitions_dropped": 0,
+      "rebuttals": 0,
+      "unsupported_rebuttals_reopened": 5,
+      "found_only_by_red_team": []
+    },
+    "validation_reasons": {
+      "inference_without_basis": 6,
+      "rebuttal_without_support": 5
+    }
+  },
+  {
+    "case": "morning__short_runway",
+    "config": "optimistic",
+    "status": "succeeded",
+    "recommendation": {
+      "final": "further_diligence",
+      "proposed": "invest",
+      "acceptable": [
+        "pass",
+        "further_diligence"
+      ],
+      "in_band": true,
+      "capped_by": 1
+    },
+    "seconds": 0.63,
+    "financial": {
+      "correct": 19,
+      "total": 19,
+      "failures": []
+    },
+    "citations": {
+      "total": 18,
+      "verified": 18,
+      "workbook_figures": 20,
+      "workbook_figures_correct": 20,
+      "numeric_statements": 0,
+      "numeric_fully_cited": 0,
+      "partially_cited_examples": [],
+      "deck_figures_labelled_presentation": 2,
+      "deck_figures": 2
+    },
+    "labels": {
+      "facts": 2,
+      "facts_without_record": 0,
+      "by_basis": {
+        "management_claim": 4,
+        "unverified": 10,
+        "evidence": 2,
+        "inference": 4
+      }
+    },
+    "contradictions": {
+      "truth": 0,
+      "found": 0,
+      "missed": [],
+      "false_positive": [],
+      "challenged_by_red_team": 0
+    },
+    "gaps": {
+      "truth": 0,
+      "found": 0,
+      "missed": [],
+      "extra_critical": []
+    },
+    "risks": {
+      "truth": 1,
+      "found": 1,
+      "found_by": {
+        "short_runway": "rule"
+      },
+      "missed": [],
+      "fatal": 1,
+      "fatal_found": 1,
+      "unexpected_rules": []
+    },
+    "red_team": {
+      "model_objections": 0,
+      "deterministic_objections": 1,
+      "novel_evidence_objections": 0,
+      "red_team_pack": 9,
+      "red_team_pack_unseen": 0,
+      "repetitions_dropped": 0,
+      "rebuttals": 0,
+      "unsupported_rebuttals_reopened": 1,
+      "found_only_by_red_team": []
+    },
+    "validation_reasons": {
+      "inference_without_basis": 1,
+      "rebuttal_without_support": 1
+    }
+  },
+  {
+    "case": "morning__negative_margin",
+    "config": "optimistic",
+    "status": "succeeded",
+    "recommendation": {
+      "final": "further_diligence",
+      "proposed": "invest",
+      "acceptable": [
+        "pass",
+        "further_diligence"
+      ],
+      "in_band": true,
+      "capped_by": 4
+    },
+    "seconds": 0.61,
+    "financial": {
+      "correct": 19,
+      "total": 19,
+      "failures": []
+    },
+    "citations": {
+      "total": 18,
+      "verified": 18,
+      "workbook_figures": 20,
+      "workbook_figures_correct": 20,
+      "numeric_statements": 0,
+      "numeric_fully_cited": 0,
+      "partially_cited_examples": [],
+      "deck_figures_labelled_presentation": 2,
+      "deck_figures": 2
+    },
+    "labels": {
+      "facts": 2,
+      "facts_without_record": 0,
+      "by_basis": {
+        "management_claim": 4,
+        "unverified": 11,
+        "evidence": 2,
+        "inference": 7
+      }
+    },
+    "contradictions": {
+      "truth": 0,
+      "found": 0,
+      "missed": [],
+      "false_positive": [],
+      "challenged_by_red_team": 0
+    },
+    "gaps": {
+      "truth": 0,
+      "found": 0,
+      "missed": [],
+      "extra_critical": []
+    },
+    "risks": {
+      "truth": 3,
+      "found": 3,
+      "found_by": {
+        "negative_gross_margin": "rule",
+        "negative_contribution": "rule",
+        "ltv_cac_below_1": "rule"
+      },
+      "missed": [],
+      "fatal": 1,
+      "fatal_found": 1,
+      "unexpected_rules": []
+    },
+    "red_team": {
+      "model_objections": 1,
+      "deterministic_objections": 1,
+      "novel_evidence_objections": 0,
+      "red_team_pack": 9,
+      "red_team_pack_unseen": 0,
+      "repetitions_dropped": 0,
+      "rebuttals": 0,
+      "unsupported_rebuttals_reopened": 2,
+      "found_only_by_red_team": []
+    },
+    "validation_reasons": {
+      "inference_without_basis": 2,
+      "rebuttal_without_support": 2
+    }
+  },
+  {
+    "case": "morning__cac_blowout",
+    "config": "optimistic",
+    "status": "succeeded",
+    "recommendation": {
+      "final": "invest_with_conditions",
+      "proposed": "invest",
+      "acceptable": [
+        "further_diligence",
+        "invest_with_conditions"
+      ],
+      "in_band": true,
+      "capped_by": 3
+    },
+    "seconds": 0.66,
+    "financial": {
+      "correct": 19,
+      "total": 19,
+      "failures": []
+    },
+    "citations": {
+      "total": 18,
+      "verified": 18,
+      "workbook_figures": 20,
+      "workbook_figures_correct": 20,
+      "numeric_statements": 0,
+      "numeric_fully_cited": 0,
+      "partially_cited_examples": [],
+      "deck_figures_labelled_presentation": 2,
+      "deck_figures": 2
+    },
+    "labels": {
+      "facts": 2,
+      "facts_without_record": 0,
+      "by_basis": {
+        "management_claim": 4,
+        "unverified": 11,
+        "evidence": 2,
+        "inference": 6
+      }
+    },
+    "contradictions": {
+      "truth": 0,
+      "found": 0,
+      "missed": [],
+      "false_positive": [],
+      "challenged_by_red_team": 0
+    },
+    "gaps": {
+      "truth": 0,
+      "found": 0,
+      "missed": [],
+      "extra_critical": []
+    },
+    "risks": {
+      "truth": 2,
+      "found": 2,
+      "found_by": {
+        "ltv_cac_below_1": "rule",
+        "negative_contribution": "rule"
+      },
+      "missed": [],
+      "fatal": 0,
+      "fatal_found": 0,
+      "unexpected_rules": []
+    },
+    "red_team": {
+      "model_objections": 1,
+      "deterministic_objections": 1,
+      "novel_evidence_objections": 0,
+      "red_team_pack": 9,
+      "red_team_pack_unseen": 0,
+      "repetitions_dropped": 0,
+      "rebuttals": 0,
+      "unsupported_rebuttals_reopened": 2,
+      "found_only_by_red_team": []
+    },
+    "validation_reasons": {
+      "inference_without_basis": 2,
+      "rebuttal_without_support": 2
+    }
+  },
+  {
+    "case": "morning__decline",
+    "config": "optimistic",
+    "status": "succeeded",
+    "recommendation": {
+      "final": "further_diligence",
+      "proposed": "invest",
+      "acceptable": [
+        "pass",
+        "further_diligence"
+      ],
+      "in_band": true,
+      "capped_by": 6
+    },
+    "seconds": 0.63,
+    "financial": {
+      "correct": 19,
+      "total": 19,
+      "failures": []
+    },
+    "citations": {
+      "total": 20,
+      "verified": 20,
+      "workbook_figures": 20,
+      "workbook_figures_correct": 20,
+      "numeric_statements": 1,
+      "numeric_fully_cited": 1,
+      "partially_cited_examples": [],
+      "deck_figures_labelled_presentation": 2,
+      "deck_figures": 2
+    },
+    "labels": {
+      "facts": 3,
+      "facts_without_record": 0,
+      "by_basis": {
+        "management_claim": 4,
+        "unverified": 12,
+        "evidence": 3,
+        "inference": 8
+      }
+    },
+    "contradictions": {
+      "truth": 1,
+      "found": 1,
+      "missed": [],
+      "false_positive": [],
+      "challenged_by_red_team": 1
+    },
+    "gaps": {
+      "truth": 0,
+      "found": 0,
+      "missed": [],
+      "extra_critical": []
+    },
+    "risks": {
+      "truth": 3,
+      "found": 3,
+      "found_by": {
+        "revenue_decline": "rule",
+        "negative_contribution": "rule",
+        "ltv_cac_below_1": "rule"
+      },
+      "missed": [],
+      "fatal": 1,
+      "fatal_found": 1,
+      "unexpected_rules": []
+    },
+    "red_team": {
+      "model_objections": 1,
+      "deterministic_objections": 2,
+      "novel_evidence_objections": 0,
+      "red_team_pack": 9,
+      "red_team_pack_unseen": 0,
+      "repetitions_dropped": 0,
+      "rebuttals": 0,
+      "unsupported_rebuttals_reopened": 3,
+      "found_only_by_red_team": []
+    },
+    "validation_reasons": {
+      "inference_without_basis": 3,
+      "rebuttal_without_support": 3
+    }
+  }
+]

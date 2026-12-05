@@ -72,6 +72,36 @@ def unsupported_numbers(text: str, allowed: set[Decimal]) -> list[str]:
     return [format(v.normalize(), "f") for v, bare in _scan(text) if not supported(v, allowed, bare)]
 
 
+_NEG_TOKEN = re.compile(r"(?:-|−|\()\s?[$€£₹]?\s?\d")
+_LOSS_WORDS = re.compile(r"\b(loss|losses|deficit|negative|decline|declined|decrease|burn|outflow)\b", re.I)
+
+
+def _token_matches(value: Decimal, quote: str) -> list[re.Match]:
+    return [m for m in _NUM.finditer(quote or "")
+            if any(matches(c, value) or matches(value, c) for c in variants(_scan(m.group(0))[0][0]))]
+
+
 def value_in_quote(value: float | Decimal, quote: str) -> bool:
+    """The value's magnitude appears in the quote AND its sign is consistent: a
+    negative figure needs a negative token ("-910,000", "(450,000)") or a loss word;
+    a positive figure may not be read from a negative token."""
     v = Decimal(str(value))
-    return any(matches(c, v) or matches(v, c) for q in numbers_in(quote) for c in variants(q))
+    hits = _token_matches(v, quote)
+    if not hits:
+        return False
+    negative_tokens = [m for m in hits if _NEG_TOKEN.match(quote, max(0, m.start() - 1))
+                       or quote[max(0, m.start() - 1):m.start()] in ("-", "−", "(")]
+    if v < 0:
+        return bool(negative_tokens) or bool(_LOSS_WORDS.search(quote))
+    return len(negative_tokens) < len(hits)
+
+
+def percent_fraction(value: float | Decimal, quote: str) -> Decimal:
+    """Fraction for a percent figure: a value written with '%' in the quote is a
+    percentage (0.8 -> 0.008); otherwise values above 1 are percentages, values
+    up to 1 are already fractions."""
+    v = Decimal(str(value))
+    for m in _token_matches(v, quote):
+        if (m.group(3) or "").lower() in ("%", "percent") and matches(_scan(m.group(0))[0][0], v):
+            return v / 100
+    return v / 100 if abs(v) > 1 else v

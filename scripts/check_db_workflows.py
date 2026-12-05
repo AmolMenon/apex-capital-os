@@ -7,7 +7,7 @@ Every workflow in .github/workflows:
       AUDIT_READER_DATABASE_URL, APEX_*_PASSWORD, LLM provider API keys) appear only
       in PRIVILEGED files.
 
-Each privileged workflow (db-migrate.yml, db-ops.yml, llm-smoke.yml):
+Each privileged workflow (db-migrate.yml, db-ops.yml, llm-smoke.yml, diligence-eval.yml):
   P1  is triggered by ``workflow_dispatch`` only;
   P2  declares top-level ``permissions: {}`` and job permissions within
       {contents: read, actions: read};
@@ -44,6 +44,9 @@ PRIVILEGED = {
     # Phase 2b: live provider smoke test. No database access, so a GitHub-hosted runner.
     "llm-smoke.yml": {"environment": "llm-smoke", "free_text": set(), "runner": ["ubuntu-latest"],
                       "gate": "vars.APEX_LLM_SMOKE_ENABLED == 'true'", "env_input": False},
+    # Phase 4B: live-model evaluation on the synthetic dataset (throwaway service DB).
+    "diligence-eval.yml": {"environment": "diligence-eval", "free_text": set(), "runner": ["ubuntu-latest"],
+                           "gate": "vars.APEX_DILIGENCE_EVAL_ENABLED == 'true'", "env_input": False},
 }
 ALLOWED_ENVIRONMENTS = {"staging"}
 ALLOWED_JOB_PERMISSIONS = {"contents": "read", "actions": "read"}

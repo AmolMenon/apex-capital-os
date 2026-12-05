@@ -274,6 +274,7 @@ class Gap(_Strict):
     request: str
     critical: bool = False
     origin: Literal["analysis", "playbook"]
+    blocking: bool = False          # playbook: no investment decision without it
 
 
 class Risk(_Strict):
@@ -286,6 +287,7 @@ class Risk(_Strict):
     linked_ids: list[str] = Field(default_factory=list)
     mitigants: list[Statement] = Field(default_factory=list)
     origin: Literal["analysis", "deterministic"]
+    rule: Optional[str] = None      # playbook metric rule that raised it (deterministic risks)
 
 
 class Objection(_Strict):

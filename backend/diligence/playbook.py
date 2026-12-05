@@ -24,6 +24,21 @@ class Requirement(BaseModel):
     description: str
     critical: bool = False
     satisfied_by: dict
+    records_only: bool = False   # figures from company presentations do not satisfy it
+    blocks_investment: bool = False  # missing it limits the recommendation to further diligence
+
+
+class MetricRule(BaseModel):
+    """Deterministic risk rule on a computed metric or a reported figure (latest period)."""
+    model_config = ConfigDict(extra="forbid")
+    id: str
+    title: str
+    category: str
+    severity: Literal["low", "medium", "high", "critical"]
+    metric: Optional[str] = None      # computed metric name
+    figure: Optional[str] = None      # reported figure metric (fraction for percent figures)
+    op: Literal["<", ">"]
+    threshold: float
 
 
 class StageConfig(BaseModel):
@@ -53,6 +68,8 @@ class Playbook(BaseModel):
     figure_metrics: dict[str, Literal["currency", "count", "percent"]]
     risk_categories: list[str]
     stages: list[StageConfig]
+    metric_rules: list[MetricRule] = Field(default_factory=list)
+    figure_aliases: dict[str, list[str]] = Field(default_factory=dict)   # row labels per figure metric
 
     def stage(self, stage_id: str) -> StageConfig:
         for s in self.stages:

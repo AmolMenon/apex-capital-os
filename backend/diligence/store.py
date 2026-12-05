@@ -7,7 +7,7 @@ from typing import Optional
 from sqlalchemy.exc import IntegrityError
 
 from agent_runtime.common import utcnow
-from db.models import AgentJob, DiligenceRun, DiligenceStageResult
+from db.models import AgentJob, DiligenceRun, DiligenceRunEvent, DiligenceStageResult
 from diligence.playbook import load_playbook
 
 WORKFLOW_AGENT = "diligence_workflow"
@@ -22,6 +22,16 @@ class RunNotFound(Exception):
 
 class RunStateError(Exception):
     code = "RUN_STATE_CONFLICT"
+
+
+def record(db, run: DiligenceRun, actor: str, action: str, clock=utcnow, **detail) -> None:
+    """Append an audit event (caller commits). Detail: ids, codes, counts only."""
+    db.add(DiligenceRunEvent(run_id=run.id, workspace_id=run.workspace_id, actor=actor[:80], action=action[:40],
+                             detail=detail or None, created_at=clock()))
+
+
+def events(db, run: DiligenceRun) -> list[DiligenceRunEvent]:
+    return db.query(DiligenceRunEvent).filter_by(run_id=run.id).order_by(DiligenceRunEvent.id).all()
 
 
 def job_key(run: DiligenceRun, attempt: int) -> str:
@@ -59,6 +69,7 @@ def create_run(db, user, decision_id: int, workspace_id: int, playbook_id: str, 
     job = JobService(db, clock=clock).enqueue(user, WORKFLOW_AGENT, {"run_id": run.public_id},
                                               decision_id=decision_id, idempotency_key=job_key(run, 1), commit=False)
     run.job_id = job.id
+    record(db, run, f"user:{user.id}", "run_started", playbook=f"{pb.id}@{pb.version}", job=job.public_id)
     db.commit()
     return run
 
@@ -75,13 +86,18 @@ def resume_run(db, user, run: DiligenceRun, clock=utcnow) -> DiligenceRun:
     job = JobService(db, clock=clock).enqueue(user, WORKFLOW_AGENT, {"run_id": run.public_id},
                                               decision_id=run.decision_id, idempotency_key=job_key(run, attempt),
                                               commit=False)
+    previous = run.status
     run.status, run.error_code, run.job_id, run.updated_at, run.completed_at = "queued", None, job.id, clock(), None
+    record(db, run, f"user:{user.id}", "run_resumed", previous_status=previous, job=job.public_id)
     db.commit()
     return run
 
 
-def update_run(db, run: DiligenceRun, clock=utcnow, **fields) -> None:
+def update_run(db, run: DiligenceRun, clock=utcnow, actor: str = "system", **fields) -> None:
     status = fields.get("status")
+    if status and status != run.status:
+        record(db, run, actor, "status_changed", clock=clock, **{"from": run.status, "to": status},
+               error_code=fields.get("error_code"))
     if status and status != run.status and status not in TRANSITIONS[run.status]:
         raise RunStateError(f"invalid run transition {run.status} -> {status}")
     for k, v in fields.items():
@@ -94,7 +110,7 @@ def update_run(db, run: DiligenceRun, clock=utcnow, **fields) -> None:
 
 
 def save_stage(db, run: DiligenceRun, stage: str, seq: int, output: dict, model: Optional[str],
-               clock=utcnow) -> DiligenceStageResult:
+               clock=utcnow, actor: str = "system") -> DiligenceStageResult:
     existing = db.query(DiligenceStageResult).filter_by(run_id=run.id, stage=stage).first()
     if existing is not None:
         return existing   # a recovered worker never overwrites a completed stage
@@ -106,4 +122,8 @@ def save_stage(db, run: DiligenceRun, stage: str, seq: int, output: dict, model:
     except IntegrityError:
         db.rollback()
         return db.query(DiligenceStageResult).filter_by(run_id=run.id, stage=stage).one()
+    v = output.get("validation") or {}
+    record(db, run, actor, "stage_completed", clock=clock, stage=stage, model=row.model,
+           findings=len(output.get("findings") or []), statements_rejected=v.get("statements_rejected", 0),
+           refs_rejected=v.get("refs_rejected", 0))
     return row

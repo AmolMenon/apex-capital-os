@@ -1,0 +1,67 @@
+# Live-model diligence evaluation (Phase 4B). MANUAL ONLY: never runs on push/PR.
+#
+# INACTIVE until the repository variable APEX_DILIGENCE_EVAL_ENABLED == 'true' and the
+# protected environment `diligence-eval` (required reviewers, main only) holds the provider
+# key(s). Runs the evaluation harness (backend/tests/evaluation) on the SYNTHETIC dataset
+# only, against a throwaway PostgreSQL service container, comparing the live model with
+# the deterministic baseline. Publishes only the aggregate scorecard (numbers and codes,
+# no document text or model output) to the job summary; nothing else leaves the job.
+# Rules: scripts/check_db_workflows.py.
+name: diligence-eval (manual)
+
+on:
+  workflow_dispatch:
+    inputs:
+      cases:
+        description: Synthetic cases to run
+        type: choice
+        options: [smoke, full]
+        default: smoke
+        required: true
+
+permissions: {}
+
+concurrency:
+  group: diligence-eval
+  cancel-in-progress: false
+
+jobs:
+  evaluate:
+    if: vars.APEX_DILIGENCE_EVAL_ENABLED == 'true' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: diligence-eval
+    permissions:
+      contents: read
+    timeout-minutes: 60
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: apex_eval_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres -d apex_eval_test"
+          --health-interval 2s --health-timeout 3s --health-retries 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.13"
+      - name: Install pinned dependencies
+        run: pip install -r backend/requirements-dev.txt
+      - name: Evaluate live model vs deterministic baseline (synthetic data only)
+        working-directory: backend
+        env:
+          EVAL_CASES: ${{ inputs.cases }}
+          APP_ENV: development
+          APEX_LLM_MODE: live
+          APEX_EVAL_SYNTHETIC_ONLY: "yes"
+          TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/apex_eval_test
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: python -m tests.evaluation.harness --live --cases "$EVAL_CASES" --out ../eval-out > /dev/null
+      - name: Publish aggregate scorecard only
+        run: cat eval-out/scorecard.md >> "$GITHUB_STEP_SUMMARY"

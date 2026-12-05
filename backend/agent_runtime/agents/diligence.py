@@ -108,5 +108,6 @@ class DiligenceWorkflowAgent(Agent):
         except (ValueError, KeyError, TypeError, store.RunNotFound):
             return
         if run.status in ("queued", "running") and run.job_id == job.id:
-            store.update_run(db, run, status="cancelled" if status == "cancelled" else "failed",
+            store.update_run(db, run, actor=f"job:{job.public_id}",
+                             status="cancelled" if status == "cancelled" else "failed",
                              error_code=(job.error_code or "WORKFLOW_FAILED")[:60])

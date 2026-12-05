@@ -28,6 +28,8 @@ TABLE_PRIVILEGES = {
     # Phase 4: runs are never deleted by the app; stage results are an insert-only audit record.
     "diligence_runs": frozenset({"SELECT", "INSERT", "UPDATE"}),
     "diligence_stage_results": frozenset({"SELECT", "INSERT"}),
+    # Phase 4B: append-only audit trail of diligence runs.
+    "diligence_run_events": frozenset({"SELECT", "INSERT"}),
 }
 
 # Privileges that must never be held on any table by the runtime role.
