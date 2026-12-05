@@ -60,15 +60,19 @@ SOURCES: dict[str, SourceDef] = {s.id: s for s in [
         {"posts": C("yes", S, "channel uploads / explicit video ids (search costs 100 quota units)"),
          "comments": C("yes", S, "commentThreads.list"),
          "replies": C("yes", S, "comments.list?parentId when a thread has more replies than returned"),
-         "history": C("yes", D, "comments that are still public on existing videos")},
+         "history": C("partial", D, "public comments on the videos selected (bounded by max_videos and the "
+                                    "quota budget)")},
         ("free_api_key", "legal_basis_review"), ("www.googleapis.com",),
         ("Default quota 10,000 units/day (documented by Google; verify for the project).",
          "Deleted or hidden comments are not returned.",
          "YouTube API Services terms impose data refresh/deletion obligations; review before activation.")),
     SourceDef(
         "reddit_data_api", "Reddit Data API (OAuth)", ("reddit",), "official_api", True, ("api",),
-        {"posts": C("yes", S), "comments": C("yes", S, "comment tree for each post"),
-         "replies": C("yes", S, "nested replies flattened with parent ids; 'more' stubs reported as gaps"),
+        {"posts": C("yes", S),
+         "comments": C("partial", S, "the comment tree returned by one request per post (limit 500, depth 10); "
+                                     "collapsed 'more' branches are NOT fetched and are reported as a gap"),
+         "replies": C("partial", S, "nested replies present in that tree only; collapsed replies ('more' stubs) "
+                                    "are NOT fetched and are reported as collapsed_replies_not_fetched"),
          "history": C("partial", D, "listings capped (~1,000 items); no complete archive")},
         ("reddit_commercial_or_research_approval", "oauth_app", "legal_basis_review"),
         ("www.reddit.com", "oauth.reddit.com"),
@@ -77,21 +81,30 @@ SOURCES: dict[str, SourceDef] = {s.id: s for s in [
          "Unauthenticated .json endpoints are not used.")),
     SourceDef(
         "bluesky_public_api", "Bluesky AT Protocol public API", ("bluesky",), "official_api", True, ("api",),
-        {"posts": C("yes", S, "app.bsky.feed.searchPosts"), "comments": C("yes", S, "getPostThread replies"),
-         "replies": C("yes", S, "nested thread replies"), "history": C("partial", D, "search depth limited")},
+        {"posts": C("yes", S, "app.bsky.feed.searchPosts"),
+         "comments": C("partial", S, "getPostThread replies as returned; blocked/not-found replies reported"),
+         "replies": C("partial", S, "nested replies up to thread depth 10"),
+         "history": C("partial", D, "search depth limited")},
         ("legal_basis_review",), ("public.api.bsky.app",),
         ("Low reach for Indian consumer brands.",)),
     SourceDef(
         "mastodon_api", "Mastodon public API (per instance)", ("mastodon",), "official_api", True, ("api",),
-        {"posts": C("yes", S, "hashtag timelines"), "comments": C("yes", S, "status context"),
-         "replies": C("yes", S, "context descendants"), "history": C("partial", D)},
+        {"posts": C("partial", S, "latest 40 statuses per hashtag per run (no pagination)"),
+         "comments": C("partial", S, "status context as known to the configured instance; replies held only on "
+                                     "other federated servers may be missing"),
+         "replies": C("partial", S, "context descendants known to the configured instance (federation-limited)"),
+         "history": C("partial", D, "recent hashtag timeline only")},
         ("legal_basis_review", "instance_rules_review"), (),
         ("Each instance has its own rules and rate limits; instance hosts must be allowlisted.",
          "Low reach for Indian consumer brands.")),
     SourceDef(
         "hackernews_api", "Hacker News (Algolia HN Search API)", ("hackernews",), "official_api", True, ("api",),
-        {"posts": C("yes", S), "comments": C("yes", S), "replies": C("yes", S, "parent ids preserved"),
-         "history": C("yes", D)},
+        {"posts": C("yes", S, "stories matching a query"),
+         "comments": C("partial", S, "only comments whose own text matches a query; full story threads are NOT "
+                                     "fetched"),
+         "replies": C("partial", S, "only matching replies (parent ids preserved); the rest of the thread is not "
+                                    "collected"),
+         "history": C("partial", D, "search_by_date, bounded by max_pages x 100 hits")},
         ("legal_basis_review",), ("hn.algolia.com",), ("Low reach for consumer brands.",)),
     SourceDef(
         "apple_app_store_reviews", "Apple App Store customer-reviews feed", ("app_store",), "rss", True, ("rss",),
@@ -103,14 +116,15 @@ SOURCES: dict[str, SourceDef] = {s.id: s for s in [
         "meta_graph_owned", "Meta Graph API (company-authorised Instagram/Facebook accounts)",
         ("instagram", "facebook"), "owned_oauth", True, ("api",),
         {"posts": C("yes", S, "the company's own media/posts"), "comments": C("yes", S, "on the company's own media"),
-         "replies": C("yes", S), "history": C("yes", D, "for the authorised account")},
+         "replies": C("yes", S, "replies returned with each comment"),
+         "history": C("partial", D, "authorised account only, bounded by max_pages per listing")},
         ("company_oauth_token", "meta_app_review", "legal_basis_review"), ("graph.facebook.com",),
         ("Owned channels only; third-party Instagram/Facebook content is a coverage gap.",)),
     SourceDef(
         "google_business_profile_owned", "Google Business Profile API (company-authorised)", ("google_reviews",),
         "owned_oauth", True, ("api",),
         {"posts": C("no", U), "comments": C("yes", S, "reviews on the company's own locations"),
-         "replies": C("yes", S, "owner replies"), "history": C("yes", D)},
+         "replies": C("yes", S, "owner replies"), "history": C("partial", D, "bounded by max_pages")},
         ("company_oauth_token", "google_api_access_approval", "legal_basis_review"), ("mybusiness.googleapis.com",),
         ("Owned locations only.",)),
     SourceDef(
@@ -122,7 +136,7 @@ SOURCES: dict[str, SourceDef] = {s.id: s for s in [
         ("Owned apps only.",)),
     SourceDef(
         "google_alerts", "Google Alerts", ("web", "news", "blogs"), "rss", True, ("rss", "email"),
-        {"posts": C("yes", S, "links to new web pages/news matching the alert"), "comments": C("no", U),
+        {"posts": C("partial", S, "links and snippets of new pages/news matching the alert"), "comments": C("no", U),
          "replies": C("no", U), "history": C("no", U, "new results only; no backfill")},
         ("alert_created_by_operator", "legal_basis_review"), ("www.google.com",),
         ("Discovery only: titles, snippets and links, not conversations.",
@@ -132,7 +146,7 @@ SOURCES: dict[str, SourceDef] = {s.id: s for s in [
     SourceDef(
         "talkwalker_alerts", "Talkwalker Alerts (free)", ("web", "news", "blogs", "forums", "x"), "rss", True,
         ("rss", "email"),
-        {"posts": C("yes", S, "links/snippets of matching mentions"), "comments": C("no", U),
+        {"posts": C("partial", S, "links and snippets of matching mentions"), "comments": C("no", U),
          "replies": C("no", U), "history": C("no", U, "new results only")},
         ("alert_created_by_operator", "legal_basis_review"), (),
         ("Discovery only. Source coverage is the vendor's and is not independently verifiable.",
@@ -141,7 +155,8 @@ SOURCES: dict[str, SourceDef] = {s.id: s for s in [
         discovery_only=True, manual_fallback="email (.eml) upload"),
     SourceDef(
         "f5bot", "F5Bot (free email alerts)", ("reddit", "hackernews", "lobsters"), "email", False, ("email",),
-        {"posts": C("yes", S, "links to matching posts"), "comments": C("yes", S, "links to matching comments"),
+        {"posts": C("partial", S, "link and snippet of matching posts"),
+         "comments": C("partial", S, "link and snippet of matching comments (no thread)"),
          "replies": C("no", U, "no thread context"), "history": C("no", U, "new mentions only")},
         ("alert_created_by_operator", "mailbox_or_manual_upload", "legal_basis_review"), (),
         ("Free tier is email-only; RSS/JSON appear to be paid and are not used.",
@@ -159,7 +174,8 @@ SOURCES: dict[str, SourceDef] = {s.id: s for s in [
         discovery_only=True, manual_fallback="CSV/JSON export import or email upload"),
     SourceDef(
         "rss_feed", "Generic RSS/Atom feed", ("web", "blogs", "forums"), "rss", True, ("rss",),
-        {"posts": C("yes", S), "comments": C("partial", S, "only if the feed publishes comments"),
+        {"posts": C("partial", S, "feed entries stored as link + summary items"),
+         "comments": C("no", U, "comment feeds are not parsed as comments"),
          "replies": C("no", U), "history": C("partial", D, "whatever the feed retains")},
         ("feed_host_allowlisted", "legal_basis_review"), (),
         ("The feed host must be an approved allowlist entry.",)),
@@ -168,7 +184,7 @@ SOURCES: dict[str, SourceDef] = {s.id: s for s in [
         ("web", "forums", "brand_site"), "allowlisted_web", True, ("crawl", "render"),
         {"posts": C("yes", S, "per approved extraction config"),
          "comments": C("partial", S, "only where rendered in public HTML and configured"),
-         "replies": C("partial", S, "only where nesting is visible in public HTML"),
+         "replies": C("no", U, "one level of comments per item; nested replies are not extracted"),
          "history": C("partial", D, "site-dependent; bounded by max_pages")},
         ("allowlist_approval_terms_and_robots_reviewed",), (),
         ("robots.txt obeyed; crawl-delay honoured; no cookies, logins, proxies or evasion.",)),

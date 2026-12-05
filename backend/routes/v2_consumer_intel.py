@@ -27,10 +27,12 @@ from auth.dependencies import get_current_active_user
 from consumer_intel import access, catalog
 from consumer_intel.connectors.email_alerts import EmailRejected, parse_alert_email
 from consumer_intel.connectors.imports import PRESETS, ImportRejected, read_import
+from consumer_intel.fetcher import dev_environment, is_loopback
 from consumer_intel.health import coverage
 from consumer_intel.pipeline import IngestionRefused, finish_batch, ingest, normalize, require_secure_author_key, start_batch
 from consumer_intel.reporting import monthly_report
 from consumer_intel.runner import SECRET_REF, SUBSCRIPTION_SCOPED
+from consumer_intel.secrets_guard import find_secrets
 from consumer_intel.web.extract import ExtractionInvalid, validate_extraction
 from core.config import settings
 from core.problems import Problem
@@ -45,6 +47,16 @@ IMPORT_SOURCES = ("manual_import", "social_searcher", "f5bot", "google_alerts", 
 EMAIL_SOURCES = ("google_alerts", "talkwalker_alerts", "f5bot", "social_searcher")
 DOMAIN_RX = re.compile(r"^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}(:\d{1,5})?$|"
                        r"^(127\.0\.0\.1|localhost)(:\d{1,5})?$")
+
+
+def _is_ip_literal(host: str) -> bool:
+    import ipaddress
+
+    try:
+        ip = ipaddress.ip_address(host.strip("[]"))
+    except ValueError:
+        return False
+    return not (ip.is_loopback and dev_environment())        # 127.0.0.1 mocks in dev/test only
 
 
 def _iso(dt):
@@ -250,9 +262,12 @@ def _validate_subscription(db, c: CICompany, body: SubscriptionCreate) -> None:
         raise Problem(422, "INVALID_SECRET_REF", "secret_ref must name an environment variable CI_SECRET_<NAME>")
     if len(json.dumps(body.config)) > 20000:
         raise Problem(422, "CONFIG_TOO_LARGE", "Subscription config is too large")
-    for k in body.config:
-        if k.lower() in ("token", "secret", "password", "api_key", "key", "client_secret", "authorization"):
-            raise Problem(422, "SECRET_IN_CONFIG", "Secrets must be referenced by secret_ref, never stored in config")
+    leaked = find_secrets(body.config)
+    if leaked:
+        raise Problem(422, "SECRET_IN_CONFIG", "Secrets must be referenced by secret_ref, never stored in config",
+                      fields=leaked)
+    if find_secrets({"label": body.label, "legal_basis": body.legal_basis or ""}):
+        raise Problem(422, "SECRET_IN_CONFIG", "Credential-like text is not accepted here")
     if body.source_id == "allowlisted_web":
         a = db.query(CIAllowlistEntry).filter_by(public_id=str(body.config.get("allowlist_id")),
                                                  workspace_id=c.workspace_id).first()
@@ -359,6 +374,11 @@ def create_allowlist(body: AllowlistCreate, db: Session = Depends(get_db), user=
     domain = body.domain.strip().lower()
     if not DOMAIN_RX.match(domain):
         raise Problem(422, "INVALID_DOMAIN", "domain must be a bare host name (optionally host:port)")
+    host_only = urlsplit("//" + domain).hostname or ""
+    if (is_loopback(host_only) and not dev_environment()) or _is_ip_literal(host_only):
+        raise Problem(422, "INVALID_DOMAIN", "Internal or IP-literal destinations cannot be allowlisted")
+    if find_secrets({"extraction": body.extraction, "terms_url": body.terms_url or ""}):
+        raise Problem(422, "SECRET_IN_CONFIG", "Credential-like values are not accepted in allowlist entries")
     try:
         validate_extraction(body.extraction)
     except (ExtractionInvalid, re.error) as exc:
@@ -393,6 +413,8 @@ def approve_allowlist(entry_id: str, body: AllowlistApproval, db: Session = Depe
         raise Problem(409, "INVALID_STATE", f"Entry is {a.status}")
     if a.created_by == user.id:
         raise Problem(403, "SELF_APPROVAL", "The requester cannot approve their own allowlist entry")
+    if find_secrets({"terms_url": body.terms_url, "review_notes": body.review_notes}):
+        raise Problem(422, "SECRET_IN_CONFIG", "Credential-like values are not accepted in review records")
     if not body.terms_url.startswith(("https://", "http://")):
         raise Problem(422, "INVALID_TERMS_URL", "terms_url must be an http(s) URL")
     now = utcnow()

@@ -15,6 +15,8 @@ from consumer_intel.pipeline import ITEM_TYPES, RawItem
 
 MAX_IMPORT_BYTES = 20 * 1024 * 1024
 MAX_ROWS = 50000
+# An export can carry anything the exporting tool had, including parent ids.
+CAPABILITY_CEILING = {"posts": "yes", "comments": "yes", "replies": "yes", "history": "yes"}
 FIELDS = ("external_id", "url", "title", "text", "author", "published_at", "platform", "item_type",
           "parent_external_id", "thread_external_id", "likes")
 PRESETS = {
@@ -69,7 +71,7 @@ def resolve_mapping(columns: list[str], preset: str, explicit: Optional[dict]) -
 def read_import(data: bytes, fmt: str, *, preset: str = "generic", mapping: Optional[dict] = None,
                 default_platform: Optional[str] = None) -> tuple[list[RawItem], dict]:
     rows = _rows(data, fmt)
-    cols = list(rows[0].keys()) if rows else []
+    cols = list(dict.fromkeys(k for r in rows for k in r))   # union: JSON rows need not share keys
     m = resolve_mapping(cols, preset, mapping)
     problems: dict[str, int] = {}
     items = []

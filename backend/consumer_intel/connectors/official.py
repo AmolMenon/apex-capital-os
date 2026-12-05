@@ -30,6 +30,7 @@ class YouTubeConnector(Connector):
     """Videos of configured channels/videos, all their public comment threads, and every
     reply (fetching comments.list when a thread returns fewer replies than it has)."""
     source_id = "youtube_data_api"
+    ceiling = {"posts": "yes", "comments": "yes", "replies": "yes", "history": "partial"}
     default_base = "https://www.googleapis.com/youtube/v3"
 
     def _get(self, ctx, path, params):
@@ -123,6 +124,7 @@ class RedditConnector(Connector):
     """Search/subreddit listings and full comment trees via the OAuth API. 'more'
     placeholders (collapsed replies) are reported as a coverage gap, not followed."""
     source_id = "reddit_data_api"
+    ceiling = {"posts": "yes", "comments": "partial", "replies": "partial", "history": "partial"}
     default_base = "https://oauth.reddit.com"
     token_url = "https://www.reddit.com/api/v1/access_token"
 
@@ -191,6 +193,7 @@ class RedditConnector(Connector):
 # --------------------------------------------------------------------------- Bluesky
 class BlueskyConnector(Connector):
     source_id = "bluesky_public_api"
+    ceiling = {"posts": "yes", "comments": "partial", "replies": "partial", "history": "partial"}
     default_base = "https://public.api.bsky.app"
 
     def collect(self, ctx):
@@ -237,6 +240,7 @@ class BlueskyConnector(Connector):
 # --------------------------------------------------------------------------- Mastodon
 class MastodonConnector(Connector):
     source_id = "mastodon_api"
+    ceiling = {"posts": "partial", "comments": "partial", "replies": "partial", "history": "partial"}
 
     def base(self, ctx):
         return ctx.config["instance"].rstrip("/")
@@ -270,6 +274,7 @@ class MastodonConnector(Connector):
 # --------------------------------------------------------------------------- Hacker News
 class HackerNewsConnector(Connector):
     source_id = "hackernews_api"
+    ceiling = {"posts": "yes", "comments": "partial", "replies": "partial", "history": "partial"}
     default_base = "https://hn.algolia.com"
 
     def collect(self, ctx):
@@ -303,6 +308,7 @@ class HackerNewsConnector(Connector):
 # --------------------------------------------------------------------------- Apple App Store reviews
 class AppleReviewsConnector(Connector):
     source_id = "apple_app_store_reviews"
+    ceiling = {"posts": "no", "comments": "yes", "replies": "no", "history": "partial"}
     default_base = "https://itunes.apple.com"
 
     def collect(self, ctx):
@@ -333,6 +339,7 @@ class MetaGraphOwnedConnector(Connector):
     """The company's OWN Instagram media and Facebook page posts, with comments and
     replies, using a token the company granted. Third-party content is out of scope."""
     source_id = "meta_graph_owned"
+    ceiling = {"posts": "yes", "comments": "yes", "replies": "yes", "history": "partial"}
     default_base = "https://graph.facebook.com/v21.0"
 
     def _pages(self, ctx, url, params):
@@ -389,6 +396,7 @@ class MetaGraphOwnedConnector(Connector):
 
 class GoogleBusinessProfileOwnedConnector(Connector):
     source_id = "google_business_profile_owned"
+    ceiling = {"posts": "no", "comments": "yes", "replies": "yes", "history": "partial"}
     default_base = "https://mybusiness.googleapis.com/v4"
 
     def collect(self, ctx):
@@ -420,6 +428,7 @@ class GoogleBusinessProfileOwnedConnector(Connector):
 
 class GooglePlayOwnedConnector(Connector):
     source_id = "google_play_developer_owned"
+    ceiling = {"posts": "no", "comments": "yes", "replies": "yes", "history": "partial"}
     default_base = "https://androidpublisher.googleapis.com/androidpublisher/v3"
 
     def collect(self, ctx):

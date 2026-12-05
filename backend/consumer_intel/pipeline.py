@@ -32,6 +32,7 @@ from sqlalchemy.exc import IntegrityError
 
 from agent_runtime.common import utcnow
 from core.config import settings
+from consumer_intel.secrets_guard import redact_text, redact_url
 from db.models import CIBatch, CICompany, CIItem, CITerm
 
 logger = logging.getLogger("apex.consumer_intel")
@@ -159,7 +160,7 @@ def ingest(db, company: CICompany, batch: CIBatch, items: Iterable[RawItem], *, 
         batch.discovered += 1
         if raw.item_type not in ITEM_TYPES:
             batch.rejected += 1; err("invalid_item_type"); continue
-        url = (raw.url or "").strip() or None
+        url = redact_url((raw.url or "").strip()) or None    # no credentials in stored provenance
         if url and (len(url) > MAX_RAW_URL or urlsplit(url).scheme not in ("http", "https")):
             batch.rejected += 1; err("invalid_url"); continue
         text = (raw.text or "")[:MAX_TEXT] or None
@@ -175,7 +176,7 @@ def ingest(db, company: CICompany, batch: CIBatch, items: Iterable[RawItem], *, 
                 batch.unmatched += 1; continue
             relevance = "thread_context"
         canon = canonical_url(url)
-        external_id = (raw.external_id or "").strip()[:300] or (
+        external_id = (redact_text(raw.external_id) or "").strip()[:300] or (
             "url:" + hashlib.sha256((canon or url or "").encode()).hexdigest() if (canon or url) else
             "text:" + hashlib.sha256(normalize(f"{title} {text}").encode()).hexdigest())
         content_sha = hashlib.sha256(normalize(f"{title or ''}\n{text or ''}\n{canon or ''}").encode()).hexdigest()

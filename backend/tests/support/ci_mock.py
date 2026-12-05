@@ -168,3 +168,22 @@ BRAND_A = {"brand": ["Zentora"], "alias": ["Zentora Foods"], "product": ["Zentor
            "campaign": ["Crunch Week"], "hashtag": ["#ZentoraCrunch"], "exclude": ["zentora mining"]}
 BRAND_B = {"brand": ["Plumora"], "alias": ["Plumora Skin"], "product": ["Plumora Glow Serum"],
            "competitor": ["Vellisa"], "misspelling": ["Plumorra"], "hashtag": ["#PlumoraGlow"]}
+
+
+# ------------------------------------------------------------------ declared vs emitted capabilities
+CAP_TYPES = {"posts": {"post", "alert_hit", "mention"}, "comments": {"comment", "review"}, "replies": {"reply"}}
+
+
+def check_capabilities(source_id: str, item_types) -> None:
+    """Item types a synthetic run emitted must be backed by a declared capability, and every
+    capability declared synthetic_verified must actually have been emitted by the run."""
+    from consumer_intel import catalog
+
+    types = set(item_types)
+    caps = catalog.source(source_id).capabilities
+    for cap, kinds in CAP_TYPES.items():
+        emitted = bool(types & kinds)
+        if emitted:
+            assert caps[cap].support != "no", f"{source_id} emitted {cap} but declares none"
+        if caps[cap].support != "no" and caps[cap].evidence == "synthetic_verified":
+            assert emitted, f"{source_id} declares {cap} as synthetic_verified but the run emitted none"

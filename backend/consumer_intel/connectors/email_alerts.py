@@ -23,6 +23,9 @@ from consumer_intel.connectors.feeds import platform_for, unwrap_redirect
 from consumer_intel.pipeline import RawItem
 
 MAX_EMAIL_BYTES = 2 * 1024 * 1024
+# What alert emails can yield: a link and snippet per hit (Reddit comment links classed as
+# comments); never threads, replies or history.
+CAPABILITY_CEILING = {"posts": "partial", "comments": "partial", "replies": "no", "history": "no"}
 SENDERS = {"google.com": "google_alerts", "talkwalker.com": "talkwalker_alerts", "f5bot.com": "f5bot",
            "social-searcher.com": "social_searcher"}
 SKIP_LINK = re.compile(r"unsubscribe|manage|settings|preferences|feedback|privacy|terms|help|login|signin|"
@@ -136,11 +139,12 @@ class ImapMailbox:
 
     def fetch_unseen(self, limit: int = 200) -> Iterator[bytes]:
         from core.config import settings
-        from consumer_intel.fetcher import PolicyBlocked, is_loopback
+        from consumer_intel.fetcher import PolicyBlocked, is_loopback, vet_destination
 
         live = settings.CI_LIVE_COLLECTION == "enabled" and settings.CI_LIVE_COLLECTION_APPROVED_AT
         if not live and not is_loopback(self.host):     # applies to injected test clients too
             raise PolicyBlocked("live_collection_disabled")
+        vet_destination(self.host)                      # no internal hosts outside dev/test
         import imaplib
 
         client = (self.client_factory or imaplib.IMAP4_SSL)(self.host)

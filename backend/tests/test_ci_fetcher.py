@@ -207,3 +207,99 @@ def test_query_strings_with_keys_are_redacted_from_request_log(srv):
     f.get(f"{srv.base}/k", params={"key": "SYNTHETIC-SECRET"})
     assert f.requests_made == [f"{srv.base}/k"]
     assert all("SYNTHETIC-SECRET" not in r for r in f.requests_made)
+
+
+# ------------------------------------------------------------------ SSRF / internal destinations
+def _staging_live(monkeypatch):
+    monkeypatch.setattr(settings, "APP_ENV", "staging")
+    monkeypatch.setattr(settings, "CI_LIVE_COLLECTION", "enabled")
+    monkeypatch.setattr(settings, "CI_LIVE_COLLECTION_APPROVED_AT", "2026-12-01")
+
+
+def test_loopback_refused_in_staging_even_with_live_collection_disabled(srv, monkeypatch):
+    monkeypatch.setattr(settings, "APP_ENV", "staging")
+    f, _ = fetcher(srv)
+    with pytest.raises(PolicyBlocked) as e:
+        f.get(f"{srv.base}/x")
+    assert e.value.code == "internal_destination" and srv.log == []
+
+
+@pytest.mark.parametrize("target", ["http://169.254.169.254/latest/meta-data/", "http://10.0.0.8/admin",
+                                    "http://[::1]:8080/", "http://[fd00::5]/", "http://[::ffff:127.0.0.1]/",
+                                    "http://0.0.0.0/"])
+def test_internal_literals_refused_when_live_in_staging(guard, monkeypatch, target):
+    _staging_live(monkeypatch)
+    from urllib.parse import urlsplit
+    p = urlsplit(target)
+    f = PoliteFetcher(TestingSessionLocal, Scope(api_hosts=(p.netloc, p.hostname)))
+    with pytest.raises(PolicyBlocked) as e:
+        f.get(target)
+    assert e.value.code == "internal_destination"
+
+
+def test_hostname_resolving_to_private_address_refused(guard, monkeypatch):
+    from tests.test_ci_units import _fake_dns
+    _staging_live(monkeypatch)
+    _fake_dns(monkeypatch, {"api.evil.example.test": ["93.184.216.34", "10.0.0.9"]})
+    f = PoliteFetcher(TestingSessionLocal, Scope(api_hosts=("api.evil.example.test",)))
+    with pytest.raises(PolicyBlocked) as e:
+        f.get("https://api.evil.example.test/x")
+    assert e.value.code == "internal_destination"
+
+
+def test_dns_rebinding_cannot_redirect_a_vetted_connection(srv, monkeypatch):
+    """The first answer is vetted and the socket is connected to THAT address (pinned);
+    the HTTP library never resolves the name again. A later rebinding answer (internal)
+    is re-vetted on the next request and refused."""
+    import consumer_intel.fetcher as F
+    from tests.test_ci_units import _fake_dns
+
+    _staging_live(monkeypatch)
+    # Treat the loopback mock as if it were the public address the name first resolves to.
+    real_public = F.is_public_ip
+    monkeypatch.setattr(F, "is_public_ip", lambda ip: ip == "127.0.0.1" or real_public(ip))
+    monkeypatch.setattr(F, "is_loopback", lambda h: False)
+    calls = _fake_dns(monkeypatch, {"rebind.example.test": [["127.0.0.1"], ["10.0.0.9"]]})
+    srv.route("/x", json_ok({"ok": 1}))
+    host = f"rebind.example.test:{srv.port}"
+    f = PoliteFetcher(TestingSessionLocal, Scope(api_hosts=(host,)), sleep=lambda s: None)
+    assert f.get(f"http://{host}/x").json() == {"ok": 1}
+    assert calls == ["rebind.example.test"]                       # resolved once, by the policy only
+    assert srv.requests_to("/x")[0]["headers"]["host"] == host     # Host header keeps the name
+    with pytest.raises(PolicyBlocked) as e:
+        f.get(f"http://{host}/x")
+    assert e.value.code == "internal_destination" and len(srv.requests_to("/x")) == 1
+
+
+@pytest.mark.parametrize("location", ["http://169.254.169.254/latest/meta-data/", "http://[::1]/",
+                                      "http://10.0.0.1/", "http://internal.example.test/"])
+def test_redirects_to_internal_destinations_are_never_followed(srv, location):
+    srv.route("/r", (301, {"Location": location}, b""))
+    f, _ = fetcher(srv)
+    with pytest.raises(PolicyBlocked) as e:
+        f.get(f"{srv.base}/r")
+    assert e.value.code == "redirect_not_followed" and len(srv.log) == 1
+
+
+# ------------------------------------------------------------------ credential leakage
+def test_network_errors_never_carry_urls_or_keys(guard):
+    import socket as _s
+    sock = _s.socket()
+    sock.bind(("127.0.0.1", 0))
+    port = sock.getsockname()[1]
+    sock.close()                                                  # nothing listens: connection refused
+    f = PoliteFetcher(TestingSessionLocal, Scope(api_hosts=(f"127.0.0.1:{port}",)), sleep=lambda s: None)
+    with pytest.raises(AccessFailed) as e:
+        f.get(f"http://127.0.0.1:{port}/v3/videos", params={"key": "SYNTHETIC-KEY-123"})
+    assert "SYNTHETIC-KEY-123" not in str(e.value) and "127.0.0.1" not in str(e.value)
+    assert e.value.__cause__ is None and e.value.__suppress_context__
+    assert e.value.code.startswith("network_error")
+
+
+def test_credentials_in_urls_are_refused_and_never_logged(srv):
+    f, _ = fetcher(srv)
+    with pytest.raises(PolicyBlocked) as e:
+        f.get(f"http://user:pw@{srv.host}/u")
+    assert e.value.code == "credentials_in_url" and srv.log == [] and f.requests_made == []
+    from consumer_intel.fetcher import _redact
+    assert _redact(f"http://user:pw@{srv.host}/u?key=1") == f"{srv.base}/u"

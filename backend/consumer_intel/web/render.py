@@ -33,7 +33,12 @@ def render_pages(fetcher: PoliteFetcher, extraction: dict, *, max_pages: int, br
         return r.continue_()
 
     with sync_playwright() as pw:
-        launch = dict(headless=True, args=["--no-proxy-server", "--disable-extensions"])
+        args = ["--no-proxy-server", "--disable-extensions"]
+        pins = fetcher.pins                       # hostnames vetted by permit(): Chromium resolves nothing else
+        if pins:
+            rules = [f"MAP {h} {ip if ':' not in ip else '[' + ip + ']'}" for h, ip in pins.items()]
+            args.append("--host-resolver-rules=" + ", ".join(rules + ["MAP * ~NOTFOUND"]))
+        launch = dict(headless=True, args=args)
         if settings.CI_BROWSER_EXECUTABLE:
             launch["executable_path"] = settings.CI_BROWSER_EXECUTABLE
         browser = (browser_factory or pw.chromium.launch)(**launch)

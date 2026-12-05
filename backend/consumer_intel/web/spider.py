@@ -17,6 +17,9 @@ from urllib.parse import urlsplit
 
 import scrapy
 from scrapy.exceptions import IgnoreRequest
+from twisted.internet.address import IPv4Address, IPv6Address
+from twisted.internet.interfaces import IHostnameResolver, IHostResolution
+from zope.interface import implementer
 
 from consumer_intel.web.extract import extract_items, follow_links
 
@@ -44,6 +47,43 @@ class ScopeMiddleware:
             if h in request.headers:
                 del request.headers[h]
         return None
+
+
+@implementer(IHostResolution)
+class _Resolution:
+    def __init__(self, name: str):
+        self.name = name
+
+    def cancel(self) -> None:
+        pass
+
+
+@implementer(IHostnameResolver)
+class PinnedResolver:
+    """DNS for the crawl: answers ONLY with addresses the parent process already vetted
+    (APEX_DNS_PINS). Unknown names resolve to nothing, so a re-resolution (DNS rebinding)
+    can never send the crawler to a different, unvetted address."""
+
+    def __init__(self, reactor, pins: dict):
+        self.reactor, self.pins = reactor, {k.lower(): v for k, v in pins.items()}
+
+    @classmethod
+    def from_crawler(cls, crawler, reactor):
+        return cls(reactor, crawler.settings.getdict("APEX_DNS_PINS"))
+
+    def install_on_reactor(self) -> None:
+        self.reactor.installNameResolver(self)
+
+    def resolveHostName(self, resolutionReceiver, hostName, portNumber=0, addressTypes=None,
+                        transportSemantics="TCP"):
+        res = _Resolution(hostName)
+        resolutionReceiver.resolutionBegan(res)
+        ip = self.pins.get(hostName.lower().strip("[]"))
+        if ip:
+            cls = IPv6Address if ":" in ip else IPv4Address
+            resolutionReceiver.addressResolved(cls("TCP", ip, portNumber))
+        resolutionReceiver.resolutionComplete()
+        return res
 
 
 class AllowlistSpider(scrapy.Spider):
@@ -125,6 +165,8 @@ def crawl_settings(job: dict) -> dict:
         "LOG_LEVEL": "WARNING",
         "APEX_ALLOWED_HOSTS": job["allowed_hosts"],
         "DOWNLOADER_MIDDLEWARES": {"consumer_intel.web.spider.ScopeMiddleware": 50},
+        "TWISTED_DNS_RESOLVER": "consumer_intel.web.spider.PinnedResolver",
+        "APEX_DNS_PINS": job["dns_pins"],
         "REQUEST_FINGERPRINTER_IMPLEMENTATION": "2.7",
     }
 

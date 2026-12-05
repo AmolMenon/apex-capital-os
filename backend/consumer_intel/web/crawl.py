@@ -15,6 +15,7 @@ from urllib.parse import urlsplit
 from consumer_intel.connectors.base import CollectContext, Connector, parse_time
 from consumer_intel.fetcher import PolicyBlocked
 from consumer_intel.pipeline import RawItem
+from consumer_intel.secrets_guard import redact_text
 from consumer_intel.web.extract import validate_extraction
 from core.config import settings
 
@@ -30,6 +31,7 @@ def _child_env() -> dict:
 
 class AllowlistedWebConnector(Connector):
     source_id = "allowlisted_web"
+    ceiling = {"posts": "yes", "comments": "partial", "replies": "no", "history": "partial"}
 
     def collect(self, ctx: CollectContext) -> Iterator[RawItem]:
         entry = ctx.config.get("allowlist")
@@ -48,6 +50,7 @@ class AllowlistedWebConnector(Connector):
 
             items, stats = render_pages(ctx.fetcher, extraction, max_pages=max_pages)
         else:
+            self._fetcher = ctx.fetcher
             items, stats = self._scrapy(entry["domain"], extraction, delay, max_pages)
         ctx.units += stats.get("pages", 0)
         for code in ("robots_forbidden", "scope_blocked", "http_errors", "redirects_not_followed",
@@ -59,7 +62,11 @@ class AllowlistedWebConnector(Connector):
         yield from items[: ctx.max_items]
 
     def _scrapy(self, domain: str, extraction: dict, delay: float, max_pages: int):
+        hostname = (urlsplit("//" + domain).hostname or "").lower()
+        # the parent vetted the start host (fetcher.permit); the crawler may connect only there
+        pins = {hostname: self._fetcher.pins.get(hostname) or hostname} if hostname else {}
         job = {"extraction": extraction, "allowed_hosts": [domain.lower()], "user_agent": settings.CI_USER_AGENT,
+               "dns_pins": pins,
                "delay_s": delay, "max_pages": max_pages, "timeout_s": settings.CI_REQUEST_TIMEOUT_SECONDS,
                "max_bytes": settings.CI_MAX_RESPONSE_BYTES,
                "max_seconds": int(min(3600, 60 + max_pages * (delay + settings.CI_REQUEST_TIMEOUT_SECONDS)))}
@@ -70,7 +77,7 @@ class AllowlistedWebConnector(Connector):
                                   cwd=str(BACKEND_DIR), env=_child_env(), capture_output=True, text=True,
                                   timeout=job["max_seconds"] + 60)
             if proc.returncode != 0 or not out_path.exists():
-                raise PolicyBlocked("crawler_failed", (proc.stderr or "")[-300:])
+                raise PolicyBlocked("crawler_failed", redact_text((proc.stderr or "")[-300:]))
             return parse_output(out_path.read_text(encoding="utf-8"))
 
 

@@ -304,3 +304,175 @@ def test_ingestion_refused_outside_dev_without_a_unique_author_key(monkeypatch):
         require_secure_author_key()
     monkeypatch.setattr(settings, "CI_AUTHOR_HMAC_KEY", "k" * 40)
     require_secure_author_key()
+
+
+# ------------------------------------------------------------------ capability ceilings
+_RANK = {"no": 0, "partial": 1, "yes": 2}
+
+
+def test_declared_capabilities_never_exceed_what_the_code_implements():
+    from consumer_intel.connectors import email_alerts, imports
+    from consumer_intel.connectors.registry import CONNECTORS
+
+    for sid, src in catalog.SOURCES.items():
+        ceilings = []
+        if sid in CONNECTORS:
+            ceilings.append(CONNECTORS[sid].ceiling)
+        if "email" in src.ingestion:
+            ceilings.append(email_alerts.CAPABILITY_CEILING)
+        if "import" in src.ingestion:
+            ceilings.append(imports.CAPABILITY_CEILING)
+        assert ceilings, f"{sid}: declared capabilities with no implementation"
+        for cap, c in src.capabilities.items():
+            best = max(_RANK[x[cap]] for x in ceilings)
+            assert _RANK[c.support] <= best, f"{sid}.{cap} declares {c.support} beyond the implementation"
+
+
+def test_known_partial_coverage_is_declared_partial_and_explained():
+    s = catalog.SOURCES
+    assert s["reddit_data_api"].capabilities["replies"].support == "partial"
+    assert "more" in s["reddit_data_api"].capabilities["replies"].note
+    assert s["hackernews_api"].capabilities["comments"].support == "partial"
+    assert "not fetched" in s["hackernews_api"].capabilities["comments"].note.lower()
+    for cap in ("comments", "replies"):
+        assert s["mastodon_api"].capabilities[cap].support == "partial"
+    assert "federat" in s["mastodon_api"].capabilities["comments"].note
+    assert s["rss_feed"].capabilities["comments"].support == "no"
+
+
+# ------------------------------------------------------------------ internal destinations (SSRF)
+@pytest.mark.parametrize("ip", ["127.0.0.1", "127.8.9.10", "10.1.2.3", "172.16.0.1", "192.168.1.1", "169.254.169.254",
+                                "100.64.0.1", "0.0.0.0", "224.0.0.1", "255.255.255.255", "198.18.0.1",
+                                "::1", "::", "fe80::1", "fc00::1", "fd12:3456::1", "ff02::1", "::ffff:127.0.0.1",
+                                "::ffff:10.0.0.1", "::ffff:169.254.169.254", "64:ff9b::7f00:1", "64:ff9b::a00:1",
+                                "2002:7f00:1::", "2001::1", "fe80::1%eth0", "not-an-ip"])
+def test_internal_addresses_are_never_public(ip):
+    from consumer_intel.fetcher import is_public_ip
+    assert is_public_ip(ip) is False
+
+
+@pytest.mark.parametrize("ip", ["93.184.216.34", "8.8.8.8", "2606:4700:4700::1111", "::ffff:8.8.8.8",
+                                "64:ff9b::808:808"])
+def test_public_addresses_are_public(ip):
+    from consumer_intel.fetcher import is_public_ip
+    assert is_public_ip(ip) is True
+
+
+def _fake_dns(monkeypatch, answers):
+    import socket as _s
+
+    calls = []
+    real = _s.getaddrinfo
+
+    def fake(host, *a, **k):
+        if host in answers:
+            calls.append(host)
+            seq = answers[host]
+            ips = seq.pop(0) if isinstance(seq[0], list) else seq
+            return [(_s.AF_INET6 if ":" in ip else _s.AF_INET, _s.SOCK_STREAM, 6, "", (ip, 0)) for ip in ips]
+        return real(host, *a, **k)
+    monkeypatch.setattr(_s, "getaddrinfo", fake)
+    return calls
+
+
+@pytest.mark.parametrize("env", ["staging", "production"])
+def test_vet_destination_blocks_loopback_private_and_mixed_dns_outside_dev(monkeypatch, env):
+    from consumer_intel.fetcher import PolicyBlocked, vet_destination
+    from core.config import settings
+
+    monkeypatch.setattr(settings, "APP_ENV", env)
+    _fake_dns(monkeypatch, {"intranet.example.test": ["10.0.0.5"], "mixed.example.test": ["93.184.216.34", "127.0.0.1"],
+                            "v6.example.test": ["fd00::7"], "ok.example.test": ["93.184.216.34"]})
+    for host in ("127.0.0.1", "localhost", "::1", "[::1]", "169.254.169.254", "intranet.example.test",
+                 "mixed.example.test", "v6.example.test"):
+        with pytest.raises(PolicyBlocked) as e:
+            vet_destination(host)
+        assert e.value.code == "internal_destination", host
+    assert vet_destination("ok.example.test") == "93.184.216.34"
+
+
+def test_vet_destination_allows_loopback_only_in_dev_and_test(monkeypatch):
+    from consumer_intel.fetcher import PolicyBlocked, vet_destination
+    from core.config import settings
+
+    for env in ("development", "test"):
+        monkeypatch.setattr(settings, "APP_ENV", env)
+        assert vet_destination("127.0.0.1") is None
+    monkeypatch.setattr(settings, "APP_ENV", "test")
+    _fake_dns(monkeypatch, {"intranet.example.test": ["10.0.0.5"]})
+    with pytest.raises(PolicyBlocked):                       # private (non-loopback) is refused even in test
+        vet_destination("intranet.example.test")
+
+
+def test_scrapy_resolver_answers_only_pinned_addresses():
+    from consumer_intel.web.spider import PinnedResolver
+
+    class Rx:
+        def __init__(self):
+            self.addrs, self.done = [], False
+
+        def resolutionBegan(self, r):
+            pass
+
+        def addressResolved(self, a):
+            self.addrs.append(a.host)
+
+        def resolutionComplete(self):
+            self.done = True
+
+    r = PinnedResolver(reactor=None, pins={"forum.example.test": "93.184.216.34"})
+    a, b = Rx(), Rx()
+    r.resolveHostName(a, "FORUM.example.test", 443)
+    r.resolveHostName(b, "rebind.example.test", 443)
+    assert a.addrs == ["93.184.216.34"] and b.addrs == [] and b.done
+
+
+def test_renderer_pins_chromium_dns_to_vetted_addresses():
+    from consumer_intel.web import render
+
+    class F:
+        pins = {"forum.example.test": "93.184.216.34"}
+        scope = type("S", (), {"api_hosts": (), "allowlisted_hosts": ("forum.example.test",)})()
+
+    seen = {}
+
+    def factory(**kw):
+        seen.update(kw)
+        raise RuntimeError("stop before launching")
+    with pytest.raises(RuntimeError):
+        render.render_pages(F(), {"start_urls": ["https://forum.example.test/"]}, max_pages=1, browser_factory=factory)
+    rules = [a for a in seen["args"] if a.startswith("--host-resolver-rules=")]
+    assert rules == ["--host-resolver-rules=MAP forum.example.test 93.184.216.34, MAP * ~NOTFOUND"]
+    assert "--no-proxy-server" in seen["args"]
+
+
+# ------------------------------------------------------------------ secrets
+@pytest.mark.parametrize("cfg", [
+    {"access_token": "abc"}, {"Refresh-Token": "abc"}, {"API_KEY": "abc"}, {"apiKey": "abc"},
+    {"Authorization": "x"}, {"client_secret": "x"}, {"x-api-key": "x"}, {"password": "x"}, {"key": "x"},
+    {"nested": {"deep": [{"sessionId": "x"}]}}, {"header": "Bearer abcdefghijklmnop"},
+    {"note": "authorization: Basic dXNlcjpwYXNzd29yZDEy"}, {"v": "AIzaSyA1234567890abcdefghijklmnopqrstuv"},
+    {"v": "EAAGm0PX4ZCpsBAKZCZAsynthetic0000000000"}, {"v": "ya29.a0AfH6SMBsyntheticsyntheticsynthetic"},
+    {"v": "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTYifQ.c3ludGhldGljc2lnbmF0dXJl"},
+    {"feed_url": "https://feeds.example.test/rss?access_token=abc123"},
+    {"api_base": "https://user:pass@api.example.test/v1"}, {"v": "ghp_aaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
+    {"v": "AKIAABCDEFGHIJKLMNOP"}, {"v": "sk-syntheticsyntheticsynthetic1234"},
+])
+def test_secret_detection_by_name_and_pattern(cfg):
+    from consumer_intel.secrets_guard import find_secrets
+    assert find_secrets(cfg), cfg
+
+
+def test_ordinary_config_is_not_flagged():
+    from consumer_intel.secrets_guard import find_secrets
+    cfg = {"api_base": "https://hn.algolia.com", "token_url": "https://www.reddit.com/api/v1/access_token",
+           "queries": ["zentora", "keyword list"], "channel_id": "UC123", "max_pages": 5, "author_field": "user",
+           "feed_url": "https://www.google.com/alerts/feeds/123/456", "keywords": ["Bearer of good news"]}
+    assert find_secrets(cfg) == []
+
+
+def test_redaction_of_urls_and_text():
+    from consumer_intel.secrets_guard import redact_text, redact_url
+    u = redact_url("https://u:p@api.example.test/x?id=3&access_token=SECRET&API_KEY=k2#f")
+    assert u == "https://api.example.test/x?id=3#f"
+    assert "SECRET" not in redact_text("failed GET with Bearer abcdefghijklmnopq and AIzaSyA1234567890abcdefghijklmnopqrstuv")

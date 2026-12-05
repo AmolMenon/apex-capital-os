@@ -31,6 +31,9 @@ class CollectContext:
 class Connector(abc.ABC):
     source_id: str
     default_base: str = ""
+    # The most this code can actually collect, per capability (no < partial < yes). The
+    # catalog may never declare more than this (tests/test_ci_units.py enforces it).
+    ceiling: dict = {"posts": "no", "comments": "no", "replies": "no", "history": "no"}
 
     def base(self, ctx: CollectContext) -> str:
         return (ctx.config.get("api_base") or self.default_base).rstrip("/")

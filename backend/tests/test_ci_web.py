@@ -74,6 +74,8 @@ def test_scrapy_crawl_obeys_robots_scope_and_extracts_comments(forum):
     assert all("cookie" not in r["headers"] for r in srv.log)
     comment = _items(s, c)[1]
     assert comment.parent_external_id == _items(s, c)[0].external_id
+    from tests.support.ci_mock import check_capabilities
+    check_capabilities("allowlisted_web", {i.item_type for i in _items(s, c)})
 
 
 def test_page_cap_is_enforced_and_reported(forum):

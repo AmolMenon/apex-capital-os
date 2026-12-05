@@ -10,8 +10,8 @@ import db.models as m
 from agent_runtime.common import utcnow
 from consumer_intel.runner import RunRefused, run_due, run_subscription
 from tests.conftest import TestingSessionLocal
-from tests.support.ci_mock import (BRAND_A, BRAND_B, MockServer, json_ok, make_company, make_subscription,
-                                   make_workspace, socket_guard)
+from tests.support.ci_mock import (BRAND_A, BRAND_B, MockServer, check_capabilities, json_ok, make_company,
+                                   make_subscription, make_workspace, socket_guard)
 
 NOSLEEP = {"sleep": lambda s: None}
 
@@ -82,6 +82,7 @@ def test_youtube_videos_comments_and_all_replies(env, monkeypatch):
     # v2 and its comments do not mention the company and are not stored.
     assert got == {("post", "yt:video:v1"), ("comment", "yt:comment:t1"), ("reply", "yt:comment:t1.r1"),
                    ("reply", "yt:comment:t1.r2"), ("reply", "yt:comment:t1.r3")}
+    check_capabilities("youtube_data_api", {t for t, _ in got})
     replies = items(s, a, item_type="reply")
     assert all(r.parent_external_id == "yt:comment:t1" and r.relevance == "thread_context" for r in replies)
     assert srv.requests_to("/videos")[0]["query"]["key"] == "synthetic-yt-key"
@@ -137,6 +138,7 @@ def test_reddit_posts_comment_tree_and_honest_gaps(env, monkeypatch):
     assert out["error"] is None
     assert [(i.item_type, i.external_id) for i in items(s, a)] == [
         ("post", "reddit:t3_p1"), ("comment", "reddit:t1_c1"), ("reply", "reddit:t1_c2")]
+    check_capabilities("reddit_data_api", {i.item_type for i in items(s, a)})
     assert out["gaps"]["collapsed_replies_not_fetched"] == 2          # 'more' is reported, not followed
     assert out["gaps"]["pagination_loop_detected"] == 1               # repeated cursor stops the loop
     tok_req = srv.requests_to("/api/v1/access_token")[0]
@@ -168,11 +170,15 @@ def test_bluesky_search_and_threads_per_company_matching(env):
          "record": {"text": "Zentora snacks"}, "replyCount": 0}]}))
     srv.route("/xrpc/app.bsky.feed.getPostThread", json_ok({"thread": {"replies": [
         {"post": {"uri": "at://did:plc:z/app.bsky.feed.post/r2", "author": {"handle": "cy.test"},
-                  "record": {"text": "agreed, my skin loves it"}}, "replies": []}, {"notFound": True}]}}))
+                  "record": {"text": "agreed, my skin loves it"}}, "replies": [
+            {"post": {"uri": "at://did:plc:w/app.bsky.feed.post/r3", "author": {"handle": "di.test"},
+                      "record": {"text": "same here"}}, "replies": []}]}, {"notFound": True}]}}))
     sub = make_subscription(s, b, "bluesky_public_api", {"api_base": srv.base, "queries": ["plumora"]})
     out = run(sub)
     assert [(i.item_type, i.text) for i in items(s, b)] == [("post", "Plumora Glow Serum is lovely"),
-                                                            ("comment", "agreed, my skin loves it")]
+                                                            ("comment", "agreed, my skin loves it"),
+                                                            ("reply", "same here")]
+    check_capabilities("bluesky_public_api", {i.item_type for i in items(s, b)})
     assert out["gaps"] == {"blocked_or_missing_reply": 1}
     assert items(s, a) == []                                          # company A's data is untouched
 
@@ -184,10 +190,14 @@ def test_mastodon_tag_timeline_with_context(env):
                                                                "account": {"acct": "a"}, "replies_count": 1}]))
     srv.route("/api/v1/statuses/1/context", json_ok({"descendants": [
         {"id": "2", "in_reply_to_id": "1", "url": f"{srv.base}/@b/2", "content": "<p>same</p>",
-         "account": {"acct": "b"}}]}))
+         "account": {"acct": "b"}},
+        {"id": "3", "in_reply_to_id": "2", "url": f"{srv.base}/@c/3", "content": "<p>agreed</p>",
+         "account": {"acct": "c@other.example.test"}}]}))
     sub = make_subscription(s, a, "mastodon_api", {"instance": srv.base, "hashtags": ["#ZentoraCrunch"]})
     run(sub)
-    assert [(i.item_type, i.text) for i in items(s, a)] == [("post", "#ZentoraCrunch yum"), ("comment", "same")]
+    assert [(i.item_type, i.text) for i in items(s, a)] == [("post", "#ZentoraCrunch yum"), ("comment", "same"),
+                                                            ("reply", "agreed")]
+    check_capabilities("mastodon_api", {i.item_type for i in items(s, a)})
 
 
 def test_hackernews_stories_and_comments(env):
@@ -196,11 +206,19 @@ def test_hackernews_stories_and_comments(env):
         {"objectID": "100", "_tags": ["story"], "title": "Zentora raises seed round", "author": "pg1",
          "created_at": "2026-03-01T10:00:00Z", "points": 10},
         {"objectID": "101", "_tags": ["comment"], "comment_text": "<p>Zentora tastes fine</p>", "parent_id": 100,
-         "story_id": 100, "author": "hn2"}]}))
+         "story_id": 100, "author": "hn2"},
+        {"objectID": "103", "_tags": ["comment"], "comment_text": "<p>zentora? meh</p>", "parent_id": 102,
+         "story_id": 100, "author": "hn4"}]}))
     sub = make_subscription(s, a, "hackernews_api", {"api_base": srv.base, "queries": ["zentora"]})
     run(sub)
     got = items(s, a)
-    assert [(i.item_type, i.parent_external_id) for i in got] == [("post", None), ("comment", "hn:100")]
+    assert [(i.item_type, i.parent_external_id) for i in got] == [("post", None), ("comment", "hn:100"),
+                                                                 ("reply", "hn:102")]
+    check_capabilities("hackernews_api", {i.item_type for i in got})
+    # Thread coverage is partial by design: only search hits are collected. Comment 102 (the parent
+    # of 103, which does not mention the company) is never fetched, and no item/thread endpoint is called.
+    assert {r["path"] for r in srv.log} == {"/api/v1/search_by_date"}
+    assert "hn:102" not in {i.external_id for i in got}
 
 
 # ------------------------------------------------------------------ reviews and owned channels
@@ -216,6 +234,7 @@ def test_apple_reviews_recent_only_gap(env):
     out = run(sub)
     (rv,) = items(s, a)
     assert rv.item_type == "review" and rv.engagement == {"rating": 4} and rv.relevance == "subscription"
+    check_capabilities("apple_app_store_reviews", {rv.item_type})
     assert out["gaps"] == {"recent_reviews_only": 1}
 
 
@@ -234,6 +253,7 @@ def test_meta_owned_instagram_comments_and_replies(env, monkeypatch):
     run(sub)
     assert [(i.item_type, i.external_id) for i in items(s, a)] == [
         ("post", "instagram:m1"), ("comment", "instagram:c1"), ("reply", "instagram:r1"), ("post", "instagram:m2")]
+    check_capabilities("meta_graph_owned", {i.item_type for i in items(s, a)})
     assert srv.requests_to("/IG1/media")[0]["headers"]["authorization"] == "Bearer synthetic-page-token"
 
 
@@ -256,6 +276,8 @@ def test_google_business_profile_and_play_owned_reviews_with_owner_replies(env, 
     got = [(i.platform, i.item_type, i.text) for i in items(s, a)]
     assert got == [("google_reviews", "review", "Fresh stock"), ("google_reviews", "reply", "Thank you"),
                    ("google_play", "review", "App crashes"), ("google_play", "reply", "Fixed in 2.1")]
+    check_capabilities("google_business_profile_owned", {"review", "reply"})
+    check_capabilities("google_play_developer_owned", {"review", "reply"})
 
 
 # ------------------------------------------------------------------ alerts feeds and cross-source dedup
@@ -277,6 +299,7 @@ def test_google_alerts_feed_then_reddit_api_links_duplicates(env, monkeypatch):
     alert = items(s, a, source_id="google_alerts")[0]
     post = [i for i in items(s, a, source_id="reddit_data_api") if i.item_type == "post"][0]
     assert alert.item_type == "alert_hit" and alert.platform == "reddit"
+    check_capabilities("google_alerts", {alert.item_type})
     assert post.duplicate_of_id == alert.id              # linked, not deleted: both provenances kept
 
 
@@ -329,3 +352,54 @@ def test_run_due_runs_only_active_due_subscriptions_once(env):
     assert run_due(TestingSessionLocal, **NOSLEEP) == []
     s.expire_all()
     assert s.get(m.CISubscription, due.id).next_run_at > utcnow() + timedelta(minutes=50)
+
+
+def test_talkwalker_and_generic_rss_feeds(env):
+    s, srv, a, _ = env
+    rss = """<?xml version="1.0"?><rss version="2.0"><channel>
+<item><guid>tw-1</guid><title>Zentora in the news</title><link>https://news.example.test/z1</link>
+<description>Zentora crunch launch</description></item></channel></rss>"""
+    srv.route("/feed", (200, {"Content-Type": "application/rss+xml"}, rss))
+    for sid in ("talkwalker_alerts", "rss_feed"):
+        out = run(make_subscription(s, a, sid, {"feed_url": srv.base + "/feed"}))
+        assert out["error"] is None and out["gaps"] == {"discovery_only_no_conversation": 1}
+        got = items(s, a, source_id=sid)
+        assert [i.item_type for i in got] == ["alert_hit"]
+        check_capabilities(sid, {i.item_type for i in got})
+
+
+def test_config_loopback_hosts_refused_outside_dev_and_test(env, monkeypatch):
+    from core.config import settings
+    s, srv, a, _ = env
+    monkeypatch.setattr(settings, "APP_ENV", "staging")
+    monkeypatch.setattr(settings, "CI_AUTHOR_HMAC_KEY", "k" * 40)
+    for cfg in ({"api_base": srv.base, "queries": ["zentora"]}, {"api_base": "http://localhost:9/"},
+                {"api_base": "http://[::1]:9/"}):
+        out = run(make_subscription(s, a, "hackernews_api", cfg))
+        assert out["error"] == "internal_destination", cfg
+    assert srv.log == []
+
+
+def test_secrets_never_reach_logs_errors_or_stored_provenance(env, monkeypatch, caplog):
+    import logging
+    s, srv, a, _ = env
+    token = "EAAGsyntheticPageToken0000000000000"
+    monkeypatch.setenv("CI_SECRET_META", token)
+    srv.route("/IG1/media", json_ok({"data": [{"id": "m1", "caption": "Zentora drop",
+                                                 "permalink": f"https://www.instagram.com/p/m1/?access_token={token}&igsh=1"}],
+                                       "paging": {"next": f"{srv.base}/IG1/media?after=x&access_token={token}"}}))
+    srv.route("/m1/comments", (500, {}, {"error": f"upstream echoed {token}"}))
+    caplog.set_level(logging.DEBUG)
+    sub = make_subscription(s, a, "meta_graph_owned", {"api_base": srv.base, "instagram_user_id": "IG1"},
+                            secret_ref="CI_SECRET_META")
+    out = run(sub)
+    assert out["error"] == "http_error"
+    stored = items(s, a)
+    assert stored[0].url == "https://www.instagram.com/p/m1/?igsh=1"            # access_token stripped
+    s.expire_all()
+    rows = [str(r.detail) for r in s.query(m.CISourceHealth).filter_by(subscription_id=sub.id)]
+    rows += [str(b.error_codes) for b in s.query(m.CIBatch).filter_by(subscription_id=sub.id)]
+    rows += [str(e.detail) for e in s.query(m.CIEvent).all()]
+    rows += [f"{i.url} {i.external_id} {i.engagement}" for i in stored]
+    for blob in rows + [caplog.text, str(out)]:
+        assert token not in blob

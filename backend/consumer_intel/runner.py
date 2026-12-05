@@ -27,7 +27,7 @@ from agent_runtime.common import utcnow
 from consumer_intel import catalog
 from consumer_intel.connectors.base import CollectContext
 from consumer_intel.connectors.registry import CONNECTORS, connector_for
-from consumer_intel.fetcher import AccessFailed, PoliteFetcher, PolicyBlocked, Scope, is_loopback
+from consumer_intel.fetcher import AccessFailed, PoliteFetcher, PolicyBlocked, Scope, dev_environment, is_loopback
 from consumer_intel.health import record_health
 from consumer_intel.pipeline import IngestionRefused, finish_batch, ingest, start_batch
 from db.models import CIAllowlistEntry, CICompany, CIEvent, CISubscription
@@ -83,6 +83,8 @@ def build_scope(db, sub: CISubscription) -> tuple[Scope, dict]:
             raise PolicyBlocked("invalid_config_url")
         host = p.netloc.lower()
         if is_loopback(p.hostname):
+            if not dev_environment():                 # mocks only: never in staging/production
+                raise PolicyBlocked("internal_destination")
             hosts.add(host)
         elif host in hosts or p.hostname in hosts:
             pass

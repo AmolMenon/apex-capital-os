@@ -3,8 +3,14 @@ reaches the network.
 
 Enforced for every request (tests prove each rule):
 * Network scope: with CI_LIVE_COLLECTION=disabled (the default) only loopback hosts
-  (synthetic mock servers) are reachable. When enabled (requires a recorded approval),
-  only the source's registered official API hosts or an approved allowlist domain.
+  (synthetic mock servers) are reachable, and only in development/test. When enabled
+  (requires a recorded approval), only the source's registered official API hosts or an
+  approved allowlist domain.
+* Internal destinations (SSRF): outside development/test, every destination is resolved
+  and refused unless ALL its addresses are public (no loopback, private, link-local,
+  CGNAT, multicast, reserved, unspecified, IPv4-mapped/NAT64/6to4/Teredo forms of
+  those). The connection is then made to the vetted address itself (pinned), so a
+  second DNS answer (rebinding) can never redirect it.
 * robots.txt (Protego) for allowlisted web sources, including Crawl-delay.
 * Per-host token bucket (shared, in the database) and a circuit breaker that opens
   after repeated 401/403/429/5xx responses.
@@ -18,6 +24,7 @@ from __future__ import annotations
 
 import ipaddress
 import logging
+import socket
 import time
 from dataclasses import dataclass, field
 from datetime import timedelta
@@ -26,6 +33,8 @@ from typing import Callable, Optional
 from urllib.parse import urlsplit
 
 import requests
+from requests.adapters import HTTPAdapter
+from urllib3.util import connection as _u3conn
 
 from agent_runtime.common import utcnow
 from core.config import settings
@@ -53,6 +62,86 @@ class AccessFailed(Exception):
     def __init__(self, code: str, status: Optional[int] = None):
         super().__init__(code)
         self.code, self.status = code, status
+
+
+DEV_ENVS = frozenset({"development", "test"})
+NAT64 = (ipaddress.ip_network("64:ff9b::/96"), ipaddress.ip_network("64:ff9b:1::/48"))
+
+
+def dev_environment() -> bool:
+    return settings.APP_ENV in DEV_ENVS
+
+
+def is_public_ip(value) -> bool:
+    """True only for globally routable unicast addresses (embedded IPv4 forms checked)."""
+    try:
+        ip = ipaddress.ip_address(str(value).split("%")[0])
+    except ValueError:
+        return False
+    if ip.version == 6:
+        if ip.ipv4_mapped is not None:
+            return is_public_ip(ip.ipv4_mapped)
+        if ip.sixtofour is not None:
+            return is_public_ip(ip.sixtofour)
+        if ip.teredo is not None:
+            return False
+        if any(ip in n for n in NAT64):
+            return is_public_ip(ipaddress.IPv4Address(int(ip) & 0xFFFFFFFF))
+    return bool(ip.is_global and not (ip.is_multicast or ip.is_reserved or ip.is_loopback or ip.is_link_local
+                                      or ip.is_private or ip.is_unspecified))
+
+
+def resolve_host(hostname: str) -> list[str]:
+    """All addresses for a host (an IP literal resolves to itself)."""
+    h = (hostname or "").strip("[]")
+    try:
+        return [str(ipaddress.ip_address(h.split("%")[0]))]
+    except ValueError:
+        pass
+    try:
+        infos = socket.getaddrinfo(h, None, proto=socket.IPPROTO_TCP)
+    except (socket.gaierror, UnicodeError):
+        raise PolicyBlocked("dns_resolution_failed") from None
+    return list(dict.fromkeys(i[4][0] for i in infos))
+
+
+def vet_destination(hostname: str) -> Optional[str]:
+    """Return the vetted address to connect to (None for dev/test loopback, which needs no
+    pin). Raises PolicyBlocked('internal_destination') for any non-public destination."""
+    if is_loopback(hostname):
+        if dev_environment():
+            return None
+        raise PolicyBlocked("internal_destination")
+    addresses = resolve_host(hostname)
+    if not addresses or not all(is_public_ip(a) for a in addresses):
+        raise PolicyBlocked("internal_destination")
+    return addresses[0]
+
+
+class _PinnedAdapter(HTTPAdapter):
+    """Connects to the address vetted for the request's host; the hostname is kept for
+    the Host header and TLS (SNI and certificate verification)."""
+
+    def __init__(self):
+        super().__init__(max_retries=0)
+        self.pins: dict[str, str] = {}
+
+    def get_connection_with_tls_context(self, request, verify, proxies=None, cert=None):
+        pool = super().get_connection_with_tls_context(request, verify, proxies=proxies, cert=cert)
+        host = (urlsplit(request.url).hostname or "").lower()
+        base = pool.__dict__.get("_apex_base_cls") or pool.ConnectionCls
+        pool._apex_base_cls = base
+        ip = self.pins.get(host)
+        pool.ConnectionCls = _pinned_connection_cls(base, ip) if ip else base
+        return pool
+
+
+def _pinned_connection_cls(base, ip: str):
+    class Pinned(base):
+        def _new_conn(self):
+            return _u3conn.create_connection((ip, self.port), self.timeout, source_address=self.source_address,
+                                             socket_options=self.socket_options)
+    return Pinned
 
 
 def is_loopback(host: str) -> bool:
@@ -115,6 +204,14 @@ class PoliteFetcher:
         self._session.proxies = {}
         self._session.cookies.set_policy(_NoCookies())
         self._session.headers.update({"User-Agent": settings.CI_USER_AGENT, "Accept-Encoding": "gzip, deflate"})
+        self._adapter = _PinnedAdapter()
+        self._session.mount("http://", self._adapter)
+        self._session.mount("https://", self._adapter)
+
+    @property
+    def pins(self) -> dict:
+        """hostname -> vetted address, for engines that connect on their own (Scrapy, Chromium)."""
+        return dict(self._adapter.pins)
 
     # ------------------------------------------------------------------ public
     def get(self, url: str, *, params: Optional[dict] = None, headers: Optional[dict] = None,
@@ -131,6 +228,8 @@ class PoliteFetcher:
         parts = urlsplit(url)
         if parts.scheme not in ("http", "https"):
             raise PolicyBlocked("scheme_not_allowed")
+        if parts.username is not None or parts.password is not None:
+            raise PolicyBlocked("credentials_in_url")         # credentials only via named secrets
         host = parts.netloc.lower()
         self._check_scope(parts.hostname or "", host)
         hdrs = {k: v for k, v in (headers or {}).items()}
@@ -144,6 +243,7 @@ class PoliteFetcher:
             import base64
 
             hdrs["Authorization"] = "Basic " + base64.b64encode(f"{basic[0]}:{basic[1]}".encode()).decode()
+        self._vet(parts.hostname or "")
         if self.scope.obey_robots:
             self._check_robots(parts)
         attempt = 0
@@ -169,11 +269,20 @@ class PoliteFetcher:
             if not is_loopback(hostname):
                 raise PolicyBlocked("live_collection_disabled", "external hosts are refused until live collection "
                                                                 "is approved")
+            if not dev_environment():
+                raise PolicyBlocked("internal_destination")
             if not self._in_scope(hostname, host):
                 raise PolicyBlocked("host_not_in_scope")
             return
         if not self._in_scope(hostname, host):
             raise PolicyBlocked("host_not_in_scope")
+
+    def _vet(self, hostname: str) -> None:
+        ip = vet_destination(hostname)           # re-resolved and re-vetted for every request
+        if ip:
+            self._adapter.pins[hostname.lower()] = ip
+        else:
+            self._adapter.pins.pop(hostname.lower(), None)
 
     def _in_scope(self, hostname: str, host: str) -> bool:
         allowed = {h.lower() for h in (*self.scope.api_hosts, *self.scope.allowlisted_hosts)}
@@ -188,7 +297,7 @@ class PoliteFetcher:
                 r = self._send(origin + "/robots.txt", None, {})
                 self.requests_made.append(origin + "/robots.txt")
                 body = r.text if r.status < 400 else ("" if r.status == 404 else None)
-            except requests.RequestException:
+            except (requests.RequestException, AccessFailed):
                 body = None
             if body is None:   # robots.txt unreachable / forbidden: be conservative
                 raise PolicyBlocked("robots_unavailable")
@@ -251,8 +360,13 @@ class PoliteFetcher:
             db.close()
 
     def _send(self, url, params, headers, method="GET", data=None) -> Response:
-        r = self._session.request(method, url, params=params, data=data, headers=headers,
-                                  timeout=settings.CI_REQUEST_TIMEOUT_SECONDS, allow_redirects=False, stream=True)
+        try:
+            r = self._session.request(method, url, params=params, data=data, headers=headers,
+                                      timeout=settings.CI_REQUEST_TIMEOUT_SECONDS, allow_redirects=False,
+                                      stream=True)
+        except requests.RequestException as exc:
+            # requests' messages embed the full URL (query strings may hold API keys): drop them
+            raise AccessFailed("network_error:" + type(exc).__name__) from None
         try:
             chunks, size = [], 0
             for chunk in r.iter_content(65536):
@@ -272,13 +386,20 @@ class PoliteFetcher:
         parts = urlsplit(url)
         if parts.scheme not in ("http", "https"):
             raise PolicyBlocked("scheme_not_allowed")
+        if parts.username is not None or parts.password is not None:
+            raise PolicyBlocked("credentials_in_url")
         self._check_scope(parts.hostname or "", parts.netloc.lower())
+        self._vet(parts.hostname or "")
         if self.scope.obey_robots:
             self._check_robots(parts)
         self._acquire(parts.netloc.lower())
 
 
 def _redact(url: str) -> str:
-    """Scheme, host and path only: query strings may carry API keys."""
+    """Scheme, host[:port] and path only: query strings and userinfo may carry keys."""
+    from consumer_intel.secrets_guard import redact_text
+
     p = urlsplit(url)
-    return f"{p.scheme}://{p.netloc}{p.path}"
+    host = p.hostname or ""
+    host = f"[{host}]" if ":" in host else host
+    return redact_text(f"{p.scheme}://{host}{':' + str(p.port) if p.port else ''}{p.path}")

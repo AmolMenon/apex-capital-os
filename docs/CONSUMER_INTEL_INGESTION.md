@@ -85,22 +85,26 @@ Nothing is `live_verified`.
 
 | Source | Ingestion | Posts | Comments | Replies | History | Automated? |
 |---|---|---|---|---|---|---|
-| youtube_data_api | API (free key) | yes S | yes S | yes S (all, via comments.list) | partial D | yes, once approved |
-| reddit_data_api | API (OAuth) | yes S | yes S | partial S ("more" not fetched; reported) | partial D | yes, **only if free commercial access is confirmed** (see Reddit doc) |
-| bluesky_public_api | API (public) | yes S | yes S | yes S | partial D | yes |
-| mastodon_api | API (public, per instance) | yes S | yes S | yes S | partial D | yes (instance must be allowlisted) |
-| hackernews_api | API (Algolia) | yes S | yes S | yes S | yes D | yes |
-| apple_app_store_reviews | public JSON feed | reviews S | no | no | recent only | yes |
+| youtube_data_api | API (free key) | yes S | yes S | yes S (all, via comments.list) | partial D (max_videos, quota) | yes, once approved |
+| reddit_data_api | API (OAuth) | yes S | **partial** S (one tree request per post, limit 500/depth 10) | **partial** S (collapsed "more" replies are NOT fetched; reported as `collapsed_replies_not_fetched`) | partial D | yes, **only if free commercial access is confirmed** (see Reddit doc) |
+| bluesky_public_api | API (public) | yes S | partial S | partial S (thread depth ≤ 10) | partial D | yes |
+| mastodon_api | API (public, per instance) | partial S (latest 40 per hashtag) | **partial** S | **partial** S (only replies known to the configured instance; replies held on other federated servers may be missing) | partial D | yes (instance must be allowlisted) |
+| hackernews_api | API (Algolia) | yes S | **partial** S (only comments whose own text matches a query; story threads are NOT fetched) | **partial** S (matching replies only) | partial D | yes |
+| apple_app_store_reviews | public JSON feed | no | reviews S | no | recent only | yes |
 | meta_graph_owned | company OAuth | own posts S | yes S | yes S | partial D | yes (company token) |
-| google_business_profile_owned | company OAuth | own reviews S | n/a | owner replies S | partial D | yes (company token) |
-| google_play_developer_owned | company OAuth | own reviews S | n/a | developer replies S | recent only D | yes (company token) |
-| google_alerts | RSS + email | links and snippets S | no | no | no | RSS yes; email via upload |
-| talkwalker_alerts | RSS + email | links and snippets S | no | no | no | RSS yes (feed host allowlisted); email |
-| f5bot | email only (free tier) | links and snippets S | links S | no | no | manual (email upload) |
+| google_business_profile_owned | company OAuth | no | own reviews S | owner replies S | partial D | yes (company token) |
+| google_play_developer_owned | company OAuth | no | own reviews S | developer replies S | recent only D | yes (company token) |
+| google_alerts | RSS + email | partial S (link and snippet) | no | no | no | RSS yes; email via upload |
+| talkwalker_alerts | RSS + email | partial S (link and snippet) | no | no | no | RSS yes (feed host allowlisted); email via upload |
+| f5bot | email only (free tier) | partial S (link and snippet) | partial S (comment links and snippets, no thread) | no | no | manual (email upload) |
 | social_searcher | manual import + email | partial UV | no UV | no UV | no UV | **manual only** (free API unverified) |
-| rss_feed | RSS | yes S | partial S | no | partial D | yes (feed host allowlisted) |
-| allowlisted_web | Scrapy / Playwright | yes S | partial S (only where public HTML shows them and the config names them) | partial S | bounded by max_pages | yes (allowlist approved) |
-| manual_import | CSV/JSON | yes S | yes S | yes S | whatever the export holds | manual |
+| rss_feed | RSS | partial S (link and summary entries) | no | no | partial D | yes (feed host allowlisted) |
+| allowlisted_web | Scrapy / Playwright | yes S | partial S (one level, only where public HTML shows them and the config names them) | **no** (nested replies are not extracted) | bounded by max_pages | yes (allowlist approved) |
+| manual_import | CSV/JSON | yes S | yes S | yes S (when parent ids are present) | whatever the export holds | manual |
+
+**Two tests stop declarations drifting above implementation:**
+- Each connector carries a `ceiling` placed next to its code, and email and import have their own. `test_declared_capabilities_never_exceed_what_the_code_implements` fails if the catalog declares more than that ceiling.
+- `check_capabilities`, run in every connector's synthetic test, fails if a run emits an item type the source does not declare. It also fails if a capability declared `synthetic_verified` is never exercised.
 
 **Explicit gaps.** These appear in every coverage report:
 - third-party Instagram and Facebook content;
@@ -155,6 +159,11 @@ Each must be checked against one genuine sample before it is relied on.
 | Allowlist approval requires terms URL, terms review date, reviewer, robots review date and notes; start URLs on the domain | API | `test_ci_api.py` |
 | Tenant isolation (non-members get 404); Founder has no access; Viewer is read-only | `access.py` | `test_ci_api.py` |
 | No deletion of items or history; append-only health and events | migration grants and triggers | `test_ci_api.py::test_items_and_audit_cannot_be_deleted...` |
+| Internal destinations (SSRF), outside development/test: loopback, private, link-local, CGNAT, multicast, reserved and unspecified addresses, plus IPv4-mapped, NAT64, 6to4 and Teredo forms, are refused for literal IPs and for every resolved address. Loopback mocks are permitted only when `APP_ENV` is development or test. | `fetcher.vet_destination` (fetcher, renderer `permit`, Scrapy start URLs, IMAP), runner config URLs, allowlist API | `test_ci_units.py`, `test_ci_fetcher.py`, `test_ci_connectors.py`, `test_ci_api.py` |
+| DNS rebinding: each request re-resolves and re-vets the host, then connects to the vetted address (pinned), keeping the hostname for the Host header and TLS. Scrapy uses a resolver that answers only with pinned addresses. Chromium gets `--host-resolver-rules` mapping only the vetted host (`MAP * ~NOTFOUND`). | `_PinnedAdapter`, `spider.PinnedResolver`, `render.py` | `test_dns_rebinding_cannot_redirect_a_vetted_connection`, resolver and renderer unit tests |
+| Redirect destinations are never followed: any 3xx is refused, whatever the target. | fetcher, Scrapy `REDIRECT_ENABLED=False`, renderer | `test_redirects_to_internal_destinations_are_never_followed` |
+| Secret detection: field names are checked case- and separator-insensitively and recursively (`access_token`, `refresh_token`, `api_key`/`apiKey`/`X-API-KEY`, `authorization`, `client_secret`, `password`, `cookie`, `session_id`, …). Values are matched against bearer/basic headers, JWTs and Google, Meta, GitHub, Slack, AWS and `sk-` keys, and URLs are checked for credential query parameters or userinfo. Matching config, allowlist entries and review records are rejected without echoing the value. | `secrets_guard.py`, API | `test_ci_units.py`, `test_ci_api.py` |
+| Secrets cannot leak: URLs with userinfo are refused; logged and stored URLs drop credential query parameters; network errors carry only an error code (the URL and the chained exception are dropped); crawler stderr is redacted; only codes and counts are stored in health, batches and events. | fetcher, pipeline, crawl | `test_secrets_never_reach_logs_errors_or_stored_provenance`, `test_network_errors_never_carry_urls_or_keys` |
 | No non-loopback socket during tests | `tests/support/ci_mock.socket_guard` | every consumer-intel Postgres test |
 
 ## 6. Activation steps per source
@@ -204,6 +213,14 @@ All sources share a common preamble.
 5. **Social Searcher's free API and export columns are unverified.** F5Bot RSS/JSON is a paid feature, so only email is used.
 6. **OAuth token refresh** for the Meta, Google Business Profile and Google Play owned sources is not implemented.
 7. **Deletion propagation** (`deleted_at_source`) has no re-check job yet.
-8. **Rate limits for Scrapy and Chromium.** Scrapy crawls use Scrapy's own per-domain delay and concurrency of 1, after the parent process applies the shared DB token bucket, circuit breaker and robots crawl-delay to the start URLs. Chromium sub-requests are limited to the approved host but are not individually rate-limited.
-9. **Interim role policy.** RBAC uses the global roles (as diligence does) until Phase 1 Stage 1.6 introduces workspace-scoped membership roles. The `ci_*` tables carry `workspace_id` and composite foreign keys, so they are ready for RLS.
-10. **Unavailable sources.** X, TikTok, LinkedIn, third-party Instagram and Facebook, and the marketplaces (Amazon, Flipkart, Nykaa, Myntra) are not available on free, terms-compliant terms. They remain gaps.
+8. **Known partial coverage, by design:**
+   - **Reddit:** collapsed replies ("more") are not fetched.
+   - **Hacker News:** only comments that match a query are collected, not whole threads.
+   - **Mastodon:** only replies the configured instance knows about are collected (federation).
+   - **Allowlisted sites:** nested replies are not extracted.
+
+   Each limitation is declared `partial` or `no` and, where it can be counted, reported as a run gap.
+9. **SSRF pinning does not cover every Chromium sub-request.** Chromium's own sub-requests are confined to the approved host by the request router and the resolver rules. Literal-IP URLs inside a page are refused only because they fall outside scope. Chromium is used only for approved allowlisted hosts.
+10. **Rate limits for Scrapy and Chromium.** Scrapy crawls use Scrapy's own per-domain delay and concurrency of 1, after the parent process applies the shared DB token bucket, circuit breaker and robots crawl-delay to the start URLs. Chromium sub-requests are limited to the approved host but are not individually rate-limited.
+11. **Interim role policy.** RBAC uses the global roles (as diligence does) until Phase 1 Stage 1.6 introduces workspace-scoped membership roles. The `ci_*` tables carry `workspace_id` and composite foreign keys, so they are ready for RLS.
+12. **Unavailable sources.** X, TikTok, LinkedIn, third-party Instagram and Facebook, and the marketplaces (Amazon, Flipkart, Nykaa, Myntra) are not available on free, terms-compliant terms. They remain gaps.

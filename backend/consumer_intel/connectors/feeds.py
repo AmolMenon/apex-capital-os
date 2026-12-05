@@ -68,6 +68,7 @@ def parse_feed(data: bytes) -> list[dict]:
 class FeedConnector(Connector):
     """config: {"feed_url": "...", "max_entries": 500}"""
     source_id = "rss_feed"
+    ceiling = {"posts": "partial", "comments": "no", "replies": "no", "history": "partial"}   # link + summary entries only
 
     def collect(self, ctx: CollectContext) -> Iterator[RawItem]:
         entries = parse_feed(ctx.fetcher.get(ctx.config["feed_url"]).content)
