@@ -93,6 +93,9 @@ app.include_router(v2_documents_router, prefix="/api/v2", tags=["v2 Documents"])
 from routes.v2_diligence import router as v2_diligence_router  # noqa: E402
 
 app.include_router(v2_diligence_router, prefix="/api/v2", tags=["v2 Diligence"])
+from routes.v2_consumer_intel import router as v2_consumer_intel_router  # noqa: E402
+
+app.include_router(v2_consumer_intel_router, prefix="/api/v2", tags=["v2 Consumer Intelligence"])
 
 @app.get(f"{api_prefix}/health/liveness", tags=["System"])
 def liveness_check():

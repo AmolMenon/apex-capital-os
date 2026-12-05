@@ -1,0 +1,568 @@
+"""v2 consumer-intelligence ingestion API: portfolio-company configuration (terms,
+subscriptions), the source catalog and coverage gaps, website allowlist review, manual
+imports and alert-email uploads, collected items, coverage, the monthly ingestion report
+and the processing hand-off for downstream intelligence.
+
+Tenancy: every object belongs to one workspace; non-members get 404. Interim role
+policy (consumer_intel/access.py) until Phase 1 Stage 1.6 replaces global roles.
+No endpoint starts live collection: scheduled runs need an `active` subscription, and
+activation is refused while CI_LIVE_COLLECTION is disabled.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+import uuid
+from datetime import datetime
+from typing import Literal, Optional
+from urllib.parse import urlsplit
+
+from fastapi import APIRouter, Depends, File, Form, Query, UploadFile
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy.orm import Session
+
+from agent_runtime.common import utcnow
+from auth.dependencies import get_current_active_user
+from consumer_intel import access, catalog
+from consumer_intel.connectors.email_alerts import EmailRejected, parse_alert_email
+from consumer_intel.connectors.imports import PRESETS, ImportRejected, read_import
+from consumer_intel.health import coverage
+from consumer_intel.pipeline import IngestionRefused, finish_batch, ingest, normalize, require_secure_author_key, start_batch
+from consumer_intel.reporting import monthly_report
+from consumer_intel.runner import SECRET_REF, SUBSCRIPTION_SCOPED
+from consumer_intel.web.extract import ExtractionInvalid, validate_extraction
+from core.config import settings
+from core.problems import Problem
+from db.database import get_db
+from db.models import CIAllowlistEntry, CIBatch, CICompany, CIItem, CISubscription, CITerm
+
+router = APIRouter(prefix="/consumer-intel")
+MAX_UPLOAD = 20 * 1024 * 1024
+MAX_EMAILS = 50
+TERM_KINDS = ("brand", "alias", "product", "competitor", "keyword", "misspelling", "campaign", "hashtag", "exclude")
+IMPORT_SOURCES = ("manual_import", "social_searcher", "f5bot", "google_alerts", "talkwalker_alerts")
+EMAIL_SOURCES = ("google_alerts", "talkwalker_alerts", "f5bot", "social_searcher")
+DOMAIN_RX = re.compile(r"^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}(:\d{1,5})?$|"
+                       r"^(127\.0\.0\.1|localhost)(:\d{1,5})?$")
+
+
+def _iso(dt):
+    return dt.isoformat() + "Z" if dt else None
+
+
+# ------------------------------------------------------------------ schemas
+class CompanyCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    workspace_id: int
+    name: str = Field(min_length=1, max_length=200)
+    slug: str = Field(pattern=r"^[a-z0-9][a-z0-9-]{0,79}$")
+
+
+class TermCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    kind: Literal[TERM_KINDS]  # type: ignore[valid-type]
+    value: str = Field(min_length=1, max_length=200)
+
+
+class TermsBulk(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    terms: list[TermCreate] = Field(min_length=1, max_length=500)
+
+
+class SubscriptionCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    source_id: str
+    label: str = Field(min_length=1, max_length=200)
+    mode: Literal["automated", "manual"] = "automated"
+    config: dict = Field(default_factory=dict)
+    secret_ref: Optional[str] = Field(default=None, max_length=100)
+    legal_basis: Optional[str] = Field(default=None, max_length=4000)
+    interval_minutes: Optional[int] = Field(default=None, ge=15, le=10080)
+
+
+class Approval(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    confirmations: list[str] = Field(default_factory=list)
+    legal_basis: Optional[str] = Field(default=None, max_length=4000)
+
+
+class AllowlistCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    workspace_id: int
+    domain: str = Field(max_length=255)
+    terms_url: Optional[str] = Field(default=None, max_length=500)
+    extraction: dict
+    render_js: bool = False
+    crawl_delay_s: float = Field(default=5.0, ge=1.0, le=600.0)
+    max_pages: int = Field(default=20, ge=1, le=500)
+
+
+class AllowlistApproval(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    terms_url: str = Field(min_length=8, max_length=500)
+    terms_reviewed_at: datetime
+    terms_reviewer: str = Field(min_length=2, max_length=200)
+    robots_reviewed_at: datetime
+    review_notes: str = Field(min_length=10, max_length=4000)
+
+
+class ProcessingResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    item_id: int
+    status: Literal["processed", "failed", "skipped"]
+
+
+class ProcessingResults(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    workspace_id: int
+    results: list[ProcessingResult] = Field(min_length=1, max_length=1000)
+
+
+# ------------------------------------------------------------------ views
+def _company_view(c: CICompany) -> dict:
+    return {"id": c.public_id, "workspace_id": c.workspace_id, "name": c.name, "slug": c.slug, "status": c.status,
+            "created_at": _iso(c.created_at)}
+
+
+def _sub_view(s: CISubscription) -> dict:
+    return {"id": s.public_id, "source_id": s.source_id, "label": s.label, "mode": s.mode, "status": s.status,
+            "config": s.config, "secret_configured": bool(s.secret_ref), "legal_basis": s.legal_basis,
+            "approved_at": _iso(s.approved_at), "interval_minutes": s.interval_minutes,
+            "next_run_at": _iso(s.next_run_at), "last_run_at": _iso(s.last_run_at)}
+
+
+def _allow_view(a: CIAllowlistEntry) -> dict:
+    return {"id": a.public_id, "workspace_id": a.workspace_id, "domain": a.domain, "status": a.status,
+            "terms_url": a.terms_url, "terms_reviewed_at": _iso(a.terms_reviewed_at),
+            "terms_reviewer": a.terms_reviewer, "robots_reviewed_at": _iso(a.robots_reviewed_at),
+            "review_notes": a.review_notes, "extraction": a.extraction, "render_js": a.render_js,
+            "crawl_delay_s": a.crawl_delay_s, "max_pages": a.max_pages, "approved_at": _iso(a.approved_at)}
+
+
+def _item_view(i: CIItem) -> dict:
+    return {"id": i.id, "source_id": i.source_id, "platform": i.platform, "discovered_via": i.discovered_via,
+            "item_type": i.item_type, "external_id": i.external_id, "url": i.url, "title": i.title, "text": i.text,
+            "author_key": i.author_key, "published_at": _iso(i.published_at), "collected_at": _iso(i.collected_at),
+            "parent_external_id": i.parent_external_id, "thread_external_id": i.thread_external_id,
+            "matched_terms": i.matched_terms, "relevance": i.relevance, "engagement": i.engagement,
+            "duplicate_of_id": i.duplicate_of_id, "processing_status": i.processing_status}
+
+
+def _batch_view(b: CIBatch) -> dict:
+    return {"id": b.public_id, "source_id": b.source_id, "method": b.method, "status": b.status,
+            "discovered": b.discovered, "collected": b.collected, "duplicates": b.duplicates,
+            "unmatched": b.unmatched, "rejected": b.rejected, "failed": b.failed, "error_codes": b.error_codes,
+            "source_sha256": b.source_sha256, "started_at": _iso(b.started_at), "finished_at": _iso(b.finished_at)}
+
+
+# ------------------------------------------------------------------ catalog
+@router.get("/sources")
+def sources(user=Depends(get_current_active_user)):
+    access.require_role(user, "read")
+    m = catalog.manifest()
+    m["live_collection"] = settings.CI_LIVE_COLLECTION == "enabled" and bool(settings.CI_LIVE_COLLECTION_APPROVED_AT)
+    m["import_presets"] = {k: ("unverified" if k == "social_searcher" else "generic") for k in PRESETS}
+    return m
+
+
+# ------------------------------------------------------------------ companies and terms
+@router.post("/companies", status_code=201)
+def create_company(body: CompanyCreate, db: Session = Depends(get_db), user=Depends(get_current_active_user)):
+    access.require_workspace(db, user, body.workspace_id, "configure")
+    if db.query(CICompany).filter_by(workspace_id=body.workspace_id, slug=body.slug).first():
+        raise Problem(409, "DUPLICATE", "A company with this slug already exists in the workspace")
+    now = utcnow()
+    c = CICompany(public_id=str(uuid.uuid4()), workspace_id=body.workspace_id, name=body.name, slug=body.slug,
+                  status="active", created_by=user.id, created_at=now, updated_at=now)
+    db.add(c)
+    db.flush()
+    access.audit(db, user, c.workspace_id, c.id, "company_created", slug=c.slug)
+    db.commit()
+    return _company_view(c)
+
+
+@router.get("/companies")
+def list_companies(db: Session = Depends(get_db), user=Depends(get_current_active_user)):
+    access.require_role(user, "read")
+    ws = access.member_workspaces(db, user)
+    rows = db.query(CICompany).filter(CICompany.workspace_id.in_(ws)).order_by(CICompany.name).all() if ws else []
+    return {"items": [_company_view(c) for c in rows]}
+
+
+@router.get("/companies/{company_id}")
+def get_company(company_id: str, db: Session = Depends(get_db), user=Depends(get_current_active_user)):
+    c = access.company(db, user, company_id, "read")
+    terms = db.query(CITerm).filter_by(company_id=c.id).order_by(CITerm.kind, CITerm.value).all()
+    subs = db.query(CISubscription).filter_by(company_id=c.id).order_by(CISubscription.id).all()
+    out = _company_view(c)
+    out["terms"] = [{"id": t.id, "kind": t.kind, "value": t.value, "active": t.active} for t in terms]
+    out["subscriptions"] = [_sub_view(s) for s in subs]
+    return out
+
+
+@router.post("/companies/{company_id}/terms", status_code=201)
+def add_terms(company_id: str, body: TermsBulk, db: Session = Depends(get_db), user=Depends(get_current_active_user)):
+    c = access.company(db, user, company_id, "configure")
+    added = reactivated = 0
+    for t in body.terms:
+        norm = normalize(t.value)
+        if not norm:
+            raise Problem(422, "INVALID_TERM", "Term is empty after normalisation")
+        existing = db.query(CITerm).filter_by(company_id=c.id, kind=t.kind, normalized=norm).first()
+        if existing:
+            if not existing.active:
+                existing.active, reactivated = True, reactivated + 1
+            continue
+        db.add(CITerm(workspace_id=c.workspace_id, company_id=c.id, kind=t.kind, value=t.value.strip(),
+                      normalized=norm, active=True, created_at=utcnow()))
+        added += 1
+    access.audit(db, user, c.workspace_id, c.id, "terms_added", added=added, reactivated=reactivated)
+    db.commit()
+    return {"added": added, "reactivated": reactivated}
+
+
+@router.post("/companies/{company_id}/terms/{term_id}/deactivate")
+def deactivate_term(company_id: str, term_id: int, db: Session = Depends(get_db),
+                    user=Depends(get_current_active_user)):
+    c = access.company(db, user, company_id, "configure")
+    t = db.query(CITerm).filter_by(id=term_id, company_id=c.id).first()
+    if t is None:
+        raise access.NOT_FOUND
+    t.active = False
+    access.audit(db, user, c.workspace_id, c.id, "term_deactivated", term=t.id, kind=t.kind)
+    db.commit()
+    return {"id": t.id, "active": False}
+
+
+# ------------------------------------------------------------------ subscriptions
+def _validate_subscription(db, c: CICompany, body: SubscriptionCreate) -> None:
+    try:
+        src = catalog.source(body.source_id)
+    except KeyError:
+        raise Problem(422, "UNKNOWN_SOURCE", "Unknown source")
+    from consumer_intel.connectors.registry import CONNECTORS
+
+    if body.mode == "automated" and (not src.automated or body.source_id not in CONNECTORS):
+        raise Problem(422, "MANUAL_ONLY_SOURCE", "This source has no automated connector; use manual mode",
+                      manual_fallback=src.manual_fallback)
+    if body.secret_ref and not SECRET_REF.match(body.secret_ref):
+        raise Problem(422, "INVALID_SECRET_REF", "secret_ref must name an environment variable CI_SECRET_<NAME>")
+    if len(json.dumps(body.config)) > 20000:
+        raise Problem(422, "CONFIG_TOO_LARGE", "Subscription config is too large")
+    for k in body.config:
+        if k.lower() in ("token", "secret", "password", "api_key", "key", "client_secret", "authorization"):
+            raise Problem(422, "SECRET_IN_CONFIG", "Secrets must be referenced by secret_ref, never stored in config")
+    if body.source_id == "allowlisted_web":
+        a = db.query(CIAllowlistEntry).filter_by(public_id=str(body.config.get("allowlist_id")),
+                                                 workspace_id=c.workspace_id).first()
+        if a is None:
+            raise Problem(422, "UNKNOWN_ALLOWLIST_ENTRY", "config.allowlist_id must name an allowlist entry")
+
+
+@router.post("/companies/{company_id}/subscriptions", status_code=201)
+def create_subscription(company_id: str, body: SubscriptionCreate, db: Session = Depends(get_db),
+                        user=Depends(get_current_active_user)):
+    c = access.company(db, user, company_id, "configure")
+    _validate_subscription(db, c, body)
+    now = utcnow()
+    s = CISubscription(public_id=str(uuid.uuid4()), workspace_id=c.workspace_id, company_id=c.id,
+                       source_id=body.source_id, label=body.label, mode=body.mode, config=body.config,
+                       secret_ref=body.secret_ref, status="inactive", legal_basis=body.legal_basis,
+                       interval_minutes=body.interval_minutes, created_by=user.id, created_at=now, updated_at=now)
+    db.add(s)
+    db.flush()
+    access.audit(db, user, c.workspace_id, c.id, "subscription_created", subscription=s.public_id,
+                 source=s.source_id, mode=s.mode)
+    db.commit()
+    return _sub_view(s)
+
+
+def _transition(db, user, sub_id: str, action: str, frm: tuple, to: str, role: str, **detail):
+    s, c = access.subscription(db, user, sub_id, role)
+    if s.status not in frm:
+        raise Problem(409, "INVALID_STATE", f"Subscription is {s.status}", status_from=s.status)
+    s.status, s.updated_at = to, utcnow()
+    access.audit(db, user, c.workspace_id, c.id, action, subscription=s.public_id, **detail)
+    return s, c
+
+
+@router.post("/subscriptions/{sub_id}/request-activation")
+def request_activation(sub_id: str, db: Session = Depends(get_db), user=Depends(get_current_active_user)):
+    s, _ = _transition(db, user, sub_id, "activation_requested", ("inactive", "paused"), "pending_approval",
+                       "configure")
+    db.commit()
+    return _sub_view(s)
+
+
+@router.post("/subscriptions/{sub_id}/approve")
+def approve_subscription(sub_id: str, body: Approval, db: Session = Depends(get_db),
+                         user=Depends(get_current_active_user)):
+    s, c = access.subscription(db, user, sub_id, "approve")
+    if s.status != "pending_approval":
+        raise Problem(409, "INVALID_STATE", f"Subscription is {s.status}")
+    if access.last_actor(db, c.workspace_id, s.public_id, "activation_requested") == f"user:{user.id}":
+        raise Problem(403, "SELF_APPROVAL", "The requester cannot approve their own activation request")
+    missing = sorted(set(catalog.source(s.source_id).requires) - set(body.confirmations))
+    if missing:
+        raise Problem(422, "PREREQUISITES_UNCONFIRMED", "All activation prerequisites must be confirmed",
+                      missing=missing)
+    legal = (body.legal_basis or s.legal_basis or "").strip()
+    if len(legal) < 20:
+        raise Problem(422, "LEGAL_BASIS_REQUIRED", "A recorded legal basis (at least 20 characters) is required")
+    s.legal_basis, s.status, s.approved_by, s.approved_at, s.updated_at = legal, "approved", user.id, utcnow(), utcnow()
+    access.audit(db, user, c.workspace_id, c.id, "subscription_approved", subscription=s.public_id,
+                 confirmations=sorted(body.confirmations))
+    db.commit()
+    return _sub_view(s)
+
+
+@router.post("/subscriptions/{sub_id}/activate")
+def activate_subscription(sub_id: str, db: Session = Depends(get_db), user=Depends(get_current_active_user)):
+    if settings.CI_LIVE_COLLECTION != "enabled" or not settings.CI_LIVE_COLLECTION_APPROVED_AT:
+        s, c = access.subscription(db, user, sub_id, "approve")
+        access.audit(db, user, c.workspace_id, c.id, "activation_refused", subscription=s.public_id,
+                     reason="live_collection_disabled")
+        db.commit()
+        raise Problem(409, "LIVE_COLLECTION_DISABLED", "Live collection has not been approved for this deployment")
+    s, _ = access.subscription(db, user, sub_id, "approve")
+    if s.mode != "automated":
+        raise Problem(409, "MANUAL_SUBSCRIPTION", "Manual subscriptions are not scheduled")
+    s, c = _transition(db, user, sub_id, "subscription_activated", ("approved", "paused"), "active", "approve")
+    s.next_run_at = utcnow()
+    db.commit()
+    return _sub_view(s)
+
+
+@router.post("/subscriptions/{sub_id}/pause")
+def pause_subscription(sub_id: str, db: Session = Depends(get_db), user=Depends(get_current_active_user)):
+    s, _ = _transition(db, user, sub_id, "subscription_paused", ("active", "approved", "pending_approval"), "paused",
+                       "configure")
+    s.next_run_at = None
+    db.commit()
+    return _sub_view(s)
+
+
+@router.post("/subscriptions/{sub_id}/block")
+def block_subscription(sub_id: str, db: Session = Depends(get_db), user=Depends(get_current_active_user)):
+    s, _ = _transition(db, user, sub_id, "subscription_blocked",
+                       ("inactive", "pending_approval", "approved", "active", "paused"), "blocked", "approve")
+    s.next_run_at = None
+    db.commit()
+    return _sub_view(s)
+
+
+# ------------------------------------------------------------------ allowlist
+@router.post("/allowlist", status_code=201)
+def create_allowlist(body: AllowlistCreate, db: Session = Depends(get_db), user=Depends(get_current_active_user)):
+    access.require_workspace(db, user, body.workspace_id, "configure")
+    domain = body.domain.strip().lower()
+    if not DOMAIN_RX.match(domain):
+        raise Problem(422, "INVALID_DOMAIN", "domain must be a bare host name (optionally host:port)")
+    try:
+        validate_extraction(body.extraction)
+    except (ExtractionInvalid, re.error) as exc:
+        raise Problem(422, "INVALID_EXTRACTION", "Invalid extraction config", str(exc))
+    if any(urlsplit(u).netloc.lower() != domain for u in body.extraction["start_urls"]):
+        raise Problem(422, "START_URL_OUTSIDE_DOMAIN", "Every start URL must be on the allowlisted domain")
+    if db.query(CIAllowlistEntry).filter_by(workspace_id=body.workspace_id, domain=domain).first():
+        raise Problem(409, "DUPLICATE", "This domain already has an allowlist entry")
+    now = utcnow()
+    a = CIAllowlistEntry(public_id=str(uuid.uuid4()), workspace_id=body.workspace_id, domain=domain,
+                         status="pending", terms_url=body.terms_url, extraction=body.extraction,
+                         render_js=body.render_js, crawl_delay_s=body.crawl_delay_s, max_pages=body.max_pages,
+                         created_by=user.id, created_at=now, updated_at=now)
+    db.add(a)
+    access.audit(db, user, a.workspace_id, None, "allowlist_requested", entry=a.public_id, domain=domain)
+    db.commit()
+    return _allow_view(a)
+
+
+@router.get("/allowlist")
+def list_allowlist(workspace_id: int, db: Session = Depends(get_db), user=Depends(get_current_active_user)):
+    access.require_workspace(db, user, workspace_id, "read")
+    rows = db.query(CIAllowlistEntry).filter_by(workspace_id=workspace_id).order_by(CIAllowlistEntry.domain).all()
+    return {"items": [_allow_view(a) for a in rows]}
+
+
+@router.post("/allowlist/{entry_id}/approve")
+def approve_allowlist(entry_id: str, body: AllowlistApproval, db: Session = Depends(get_db),
+                      user=Depends(get_current_active_user)):
+    a = access.allowlist_entry(db, user, entry_id, "approve")
+    if a.status != "pending":
+        raise Problem(409, "INVALID_STATE", f"Entry is {a.status}")
+    if a.created_by == user.id:
+        raise Problem(403, "SELF_APPROVAL", "The requester cannot approve their own allowlist entry")
+    if not body.terms_url.startswith(("https://", "http://")):
+        raise Problem(422, "INVALID_TERMS_URL", "terms_url must be an http(s) URL")
+    now = utcnow()
+    if body.terms_reviewed_at.replace(tzinfo=None) > now or body.robots_reviewed_at.replace(tzinfo=None) > now:
+        raise Problem(422, "REVIEW_IN_FUTURE", "Review dates cannot be in the future")
+    a.terms_url, a.terms_reviewer, a.review_notes = body.terms_url, body.terms_reviewer, body.review_notes
+    a.terms_reviewed_at = body.terms_reviewed_at.replace(tzinfo=None)
+    a.robots_reviewed_at = body.robots_reviewed_at.replace(tzinfo=None)
+    a.status, a.approved_by, a.approved_at, a.updated_at = "approved", user.id, now, now
+    access.audit(db, user, a.workspace_id, None, "allowlist_approved", entry=a.public_id, domain=a.domain)
+    db.commit()
+    return _allow_view(a)
+
+
+@router.post("/allowlist/{entry_id}/revoke")
+def revoke_allowlist(entry_id: str, db: Session = Depends(get_db), user=Depends(get_current_active_user)):
+    a = access.allowlist_entry(db, user, entry_id, "approve")
+    a.status, a.updated_at = "revoked", utcnow()
+    access.audit(db, user, a.workspace_id, None, "allowlist_revoked", entry=a.public_id, domain=a.domain)
+    db.commit()
+    return _allow_view(a)
+
+
+# ------------------------------------------------------------------ manual ingestion
+async def _read_limited(upload: UploadFile, limit: int = MAX_UPLOAD) -> bytes:
+    data = await upload.read(limit + 1)
+    if len(data) > limit:
+        raise Problem(413, "TOO_LARGE", "Upload is too large")
+    return data
+
+
+@router.post("/companies/{company_id}/imports", status_code=201)
+async def import_file(company_id: str, file: UploadFile = File(...), source_id: str = Form("manual_import"),
+                      format: Literal["csv", "json"] = Form(...), preset: str = Form("generic"),
+                      mapping: Optional[str] = Form(None), default_platform: Optional[str] = Form(None),
+                      db: Session = Depends(get_db), user=Depends(get_current_active_user)):
+    c = access.company(db, user, company_id, "configure")
+    try:
+        require_secure_author_key()
+    except IngestionRefused as exc:
+        raise Problem(503, "INGESTION_NOT_CONFIGURED", "Consumer-intelligence ingestion is not configured", exc.code)
+    if source_id not in IMPORT_SOURCES:
+        raise Problem(422, "UNKNOWN_SOURCE", "Imports are accepted for: " + ", ".join(IMPORT_SOURCES))
+    if preset not in PRESETS:
+        raise Problem(422, "UNKNOWN_PRESET", "Unknown import preset")
+    try:
+        explicit = json.loads(mapping) if mapping else None
+        if explicit is not None and not isinstance(explicit, dict):
+            raise ValueError
+    except ValueError:
+        raise Problem(422, "INVALID_MAPPING", "mapping must be a JSON object of field -> column")
+    data = await _read_limited(file)
+    try:
+        items, info = read_import(data, format, preset=preset, mapping=explicit,
+                                  default_platform=(default_platform or "")[:40] or None)
+    except ImportRejected as exc:
+        raise Problem(422, "IMPORT_REJECTED", "Import rejected", exc.code)
+    except (ValueError, UnicodeDecodeError):
+        raise Problem(422, "IMPORT_UNPARSEABLE", "The file could not be parsed as " + format)
+    sha = hashlib.sha256(data).hexdigest()
+    batch = start_batch(db, c, source_id, "import", created_by=user.id, source_sha256=sha)
+    result = ingest(db, c, batch, items, discovered_via=f"import:{source_id}",
+                    require_match=source_id not in SUBSCRIPTION_SCOPED)
+    for code, n in info["problems"].items():
+        result.errors[code] = result.errors.get(code, 0) + n
+        if code == "row_without_content":
+            batch.rejected += n
+    finish_batch(db, result)
+    access.audit(db, user, c.workspace_id, c.id, "import", batch=batch.public_id, source=source_id, sha256=sha,
+                 rows=info["rows"], collected=batch.collected)
+    db.commit()
+    out = _batch_view(batch)
+    out["mapped_columns"] = info["mapped_columns"]
+    out["preset_verified"] = preset != "social_searcher"
+    return out
+
+
+@router.post("/companies/{company_id}/emails", status_code=201)
+async def upload_emails(company_id: str, files: list[UploadFile] = File(...), source_id: Optional[str] = Form(None),
+                        db: Session = Depends(get_db), user=Depends(get_current_active_user)):
+    c = access.company(db, user, company_id, "configure")
+    try:
+        require_secure_author_key()
+    except IngestionRefused as exc:
+        raise Problem(503, "INGESTION_NOT_CONFIGURED", "Consumer-intelligence ingestion is not configured", exc.code)
+    if source_id is not None and source_id not in EMAIL_SOURCES:
+        raise Problem(422, "UNKNOWN_SOURCE", "Email ingestion supports: " + ", ".join(EMAIL_SOURCES))
+    if len(files) > MAX_EMAILS:
+        raise Problem(413, "TOO_MANY_FILES", f"At most {MAX_EMAILS} emails per upload")
+    parsed: dict[str, list] = {}
+    rejected: dict[str, int] = {}
+    hasher = hashlib.sha256()
+    for f in files:
+        data = await _read_limited(f, 2 * 1024 * 1024 + 1)
+        hasher.update(data)
+        try:
+            src, items = parse_alert_email(data, expected_source=source_id)
+        except EmailRejected as exc:
+            rejected[exc.code] = rejected.get(exc.code, 0) + 1
+            continue
+        parsed.setdefault(src, []).extend(items)
+    batches = []
+    for src, items in parsed.items():
+        batch = start_batch(db, c, src, "email", created_by=user.id, source_sha256=hasher.hexdigest())
+        result = ingest(db, c, batch, items, discovered_via=f"email:{src}", require_match=src not in SUBSCRIPTION_SCOPED)
+        finish_batch(db, result)
+        batches.append(_batch_view(batch))
+    access.audit(db, user, c.workspace_id, c.id, "email_upload", files=len(files), rejected=rejected,
+                 batches=[b["id"] for b in batches])
+    db.commit()
+    return {"batches": batches, "rejected": rejected}
+
+
+# ------------------------------------------------------------------ reading
+@router.get("/companies/{company_id}/items")
+def list_items(company_id: str, platform: Optional[str] = None, item_type: Optional[str] = None,
+               processing_status: Optional[str] = None, include_duplicates: bool = False,
+               limit: int = Query(100, ge=1, le=500), after_id: int = Query(0, ge=0),
+               db: Session = Depends(get_db), user=Depends(get_current_active_user)):
+    c = access.company(db, user, company_id, "read")
+    q = db.query(CIItem).filter(CIItem.company_id == c.id, CIItem.id > after_id)
+    if platform:
+        q = q.filter(CIItem.platform == platform)
+    if item_type:
+        q = q.filter(CIItem.item_type == item_type)
+    if processing_status:
+        q = q.filter(CIItem.processing_status == processing_status)
+    if not include_duplicates:
+        q = q.filter(CIItem.duplicate_of_id.is_(None))
+    rows = q.order_by(CIItem.id).limit(limit).all()
+    return {"items": [_item_view(i) for i in rows], "next_after_id": rows[-1].id if len(rows) == limit else None}
+
+
+@router.get("/companies/{company_id}/batches")
+def list_batches(company_id: str, db: Session = Depends(get_db), user=Depends(get_current_active_user)):
+    c = access.company(db, user, company_id, "read")
+    rows = db.query(CIBatch).filter_by(company_id=c.id).order_by(CIBatch.id.desc()).limit(200).all()
+    return {"items": [_batch_view(b) for b in rows]}
+
+
+@router.get("/companies/{company_id}/coverage")
+def company_coverage(company_id: str, db: Session = Depends(get_db), user=Depends(get_current_active_user)):
+    return coverage(db, access.company(db, user, company_id, "read"))
+
+
+@router.get("/companies/{company_id}/reports/monthly")
+def company_monthly(company_id: str, month: str = Query(pattern=r"^\d{4}-(0[1-9]|1[0-2])$"),
+                    db: Session = Depends(get_db), user=Depends(get_current_active_user)):
+    return monthly_report(db, access.company(db, user, company_id, "read"), month)
+
+
+# ------------------------------------------------------------------ processing hand-off
+@router.get("/processing/pending")
+def pending_items(workspace_id: int, limit: int = Query(200, ge=1, le=1000), db: Session = Depends(get_db),
+                  user=Depends(get_current_active_user)):
+    access.require_workspace(db, user, workspace_id, "configure")
+    rows = (db.query(CIItem).filter(CIItem.workspace_id == workspace_id, CIItem.processing_status == "pending",
+                                    CIItem.duplicate_of_id.is_(None)).order_by(CIItem.id).limit(limit).all())
+    return {"items": [_item_view(i) for i in rows]}
+
+
+@router.post("/processing/results")
+def processing_results(body: ProcessingResults, db: Session = Depends(get_db), user=Depends(get_current_active_user)):
+    access.require_workspace(db, user, body.workspace_id, "configure")
+    ids = {r.item_id: r.status for r in body.results}
+    rows = db.query(CIItem).filter(CIItem.workspace_id == body.workspace_id, CIItem.id.in_(ids)).all()
+    if len(rows) != len(ids):
+        raise access.NOT_FOUND
+    for i in rows:
+        i.processing_status = ids[i.id]
+    access.audit(db, user, body.workspace_id, None, "processing_results", count=len(rows))
+    db.commit()
+    return {"updated": len(rows)}

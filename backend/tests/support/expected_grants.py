@@ -30,6 +30,12 @@ TABLE_PRIVILEGES = {
     "diligence_stage_results": frozenset({"SELECT", "INSERT"}),
     # Phase 4B: append-only audit trail of diligence runs.
     "diligence_run_events": frozenset({"SELECT", "INSERT"}),
+    # Consumer intelligence: collected evidence and configuration are never deleted by the
+    # app; health observations and the audit trail are append-only.
+    **{t: frozenset({"SELECT", "INSERT", "UPDATE"}) for t in (
+        "ci_companies", "ci_terms", "ci_subscriptions", "ci_allowlist", "ci_batches", "ci_items", "ci_rate_state")},
+    "ci_source_health": frozenset({"SELECT", "INSERT"}),
+    "ci_events": frozenset({"SELECT", "INSERT"}),
 }
 
 # Privileges that must never be held on any table by the runtime role.

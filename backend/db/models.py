@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, BigInteger, String, Float, Text, ForeignKey, DateTime, Date, Boolean, Enum, Table, UniqueConstraint, Index, CheckConstraint
+from sqlalchemy import Column, Integer, BigInteger, String, Float, Text, ForeignKey, DateTime, Date, Boolean, Enum, Table, UniqueConstraint, Index, CheckConstraint, ForeignKeyConstraint
 from sqlalchemy.orm import relationship
 from datetime import datetime
 import enum
@@ -897,4 +897,220 @@ class DiligenceRunEvent(Base):
     actor = Column(String(80), nullable=False)          # user:<id> | job:<public id>
     action = Column(String(40), nullable=False)
     detail = Column(JSONB, nullable=True)               # ids, codes and counts only; never content
+    created_at = Column(DateTime, nullable=False)
+
+
+# --------------------------------------------------------------------------- Consumer intelligence: ingestion
+# Every tenant table carries workspace_id with composite (workspace_id, id) keys so
+# children cannot point at another tenant's parent (Phase 1 plan §B pattern; RLS-ready).
+_CI_STATUS_SUB = "status IN ('inactive', 'pending_approval', 'approved', 'active', 'paused', 'blocked')"
+
+
+class CICompany(Base):
+    """A portfolio company tracked by consumer intelligence (one per workspace + slug)."""
+    __tablename__ = "ci_companies"
+    __table_args__ = (UniqueConstraint("workspace_id", "slug", name="uq_ci_companies_ws_slug"),
+                      UniqueConstraint("workspace_id", "id", name="uq_ci_companies_ws_id"))
+    id = Column(Integer, primary_key=True)
+    public_id = Column(String(36), nullable=False, unique=True, index=True)
+    workspace_id = Column(Integer, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    name = Column(String(200), nullable=False)
+    slug = Column(String(80), nullable=False)
+    status = Column(String(20), nullable=False, default="active")
+    created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime, nullable=False)
+    updated_at = Column(DateTime, nullable=False)
+
+
+class CITerm(Base):
+    """Brand names, aliases, products, competitors, keywords, misspellings, campaigns, hashtags."""
+    __tablename__ = "ci_terms"
+    __table_args__ = (
+        UniqueConstraint("company_id", "kind", "normalized", name="uq_ci_terms_company_kind_norm"),
+        CheckConstraint("kind IN ('brand', 'alias', 'product', 'competitor', 'keyword', 'misspelling', "
+                        "'campaign', 'hashtag', 'exclude')", name="ck_ci_terms_kind"),
+        ForeignKeyConstraint(["workspace_id", "company_id"], ["ci_companies.workspace_id", "ci_companies.id"],
+                             ondelete="CASCADE", name="fk_ci_terms_company"),
+    )
+    id = Column(Integer, primary_key=True)
+    workspace_id = Column(Integer, nullable=False, index=True)
+    company_id = Column(Integer, nullable=False, index=True)
+    kind = Column(String(20), nullable=False)
+    value = Column(String(200), nullable=False)
+    normalized = Column(String(200), nullable=False)
+    active = Column(Boolean, nullable=False, default=True)
+    created_at = Column(DateTime, nullable=False)
+
+
+class CISubscription(Base):
+    """A company's subscription to one catalog source. Non-secret config only; secrets are
+    referenced by name (secret_ref) and resolved from the environment at run time."""
+    __tablename__ = "ci_subscriptions"
+    __table_args__ = (
+        UniqueConstraint("workspace_id", "id", name="uq_ci_subscriptions_ws_id"),
+        CheckConstraint(_CI_STATUS_SUB, name="ck_ci_subscriptions_status"),
+        CheckConstraint("mode IN ('automated', 'manual')", name="ck_ci_subscriptions_mode"),
+        ForeignKeyConstraint(["workspace_id", "company_id"], ["ci_companies.workspace_id", "ci_companies.id"],
+                             ondelete="CASCADE", name="fk_ci_subscriptions_company"),
+    )
+    id = Column(Integer, primary_key=True)
+    public_id = Column(String(36), nullable=False, unique=True, index=True)
+    workspace_id = Column(Integer, nullable=False, index=True)
+    company_id = Column(Integer, nullable=False, index=True)
+    source_id = Column(String(60), nullable=False)
+    label = Column(String(200), nullable=False)
+    mode = Column(String(20), nullable=False)
+    config = Column(JSONB, nullable=False)
+    secret_ref = Column(String(100), nullable=True)
+    status = Column(String(20), nullable=False)
+    legal_basis = Column(Text, nullable=True)
+    approved_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    approved_at = Column(DateTime, nullable=True)
+    interval_minutes = Column(Integer, nullable=True)
+    next_run_at = Column(DateTime, nullable=True)
+    last_run_at = Column(DateTime, nullable=True)
+    created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime, nullable=False)
+    updated_at = Column(DateTime, nullable=False)
+
+
+class CIAllowlistEntry(Base):
+    """A website approved for crawling after terms and robots.txt review (per workspace)."""
+    __tablename__ = "ci_allowlist"
+    __table_args__ = (
+        UniqueConstraint("workspace_id", "domain", name="uq_ci_allowlist_ws_domain"),
+        CheckConstraint("status IN ('pending', 'approved', 'revoked')", name="ck_ci_allowlist_status"),
+    )
+    id = Column(Integer, primary_key=True)
+    public_id = Column(String(36), nullable=False, unique=True, index=True)
+    workspace_id = Column(Integer, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    domain = Column(String(255), nullable=False)
+    status = Column(String(20), nullable=False)
+    terms_url = Column(String(500), nullable=True)
+    terms_reviewed_at = Column(DateTime, nullable=True)
+    terms_reviewer = Column(String(200), nullable=True)
+    robots_reviewed_at = Column(DateTime, nullable=True)
+    review_notes = Column(Text, nullable=True)
+    extraction = Column(JSONB, nullable=False)      # start URLs, selectors, follow pattern, limits
+    render_js = Column(Boolean, nullable=False, default=False)
+    crawl_delay_s = Column(Float, nullable=False, default=5.0)
+    max_pages = Column(Integer, nullable=False, default=20)
+    approved_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    approved_at = Column(DateTime, nullable=True)
+    created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime, nullable=False)
+    updated_at = Column(DateTime, nullable=False)
+
+
+class CIBatch(Base):
+    """One ingestion run: API/RSS/crawl collection, email upload or manual import."""
+    __tablename__ = "ci_batches"
+    __table_args__ = (
+        UniqueConstraint("workspace_id", "id", name="uq_ci_batches_ws_id"),
+        CheckConstraint("status IN ('running', 'succeeded', 'partial', 'failed', 'blocked')",
+                        name="ck_ci_batches_status"),
+        ForeignKeyConstraint(["workspace_id", "company_id"], ["ci_companies.workspace_id", "ci_companies.id"],
+                             ondelete="CASCADE", name="fk_ci_batches_company"),
+    )
+    id = Column(Integer, primary_key=True)
+    public_id = Column(String(36), nullable=False, unique=True, index=True)
+    workspace_id = Column(Integer, nullable=False, index=True)
+    company_id = Column(Integer, nullable=False, index=True)
+    subscription_id = Column(Integer, ForeignKey("ci_subscriptions.id", ondelete="SET NULL"), nullable=True)
+    source_id = Column(String(60), nullable=False)
+    method = Column(String(20), nullable=False)     # api | rss | email | import | crawl | render
+    status = Column(String(20), nullable=False)
+    discovered = Column(Integer, nullable=False, default=0)
+    collected = Column(Integer, nullable=False, default=0)
+    duplicates = Column(Integer, nullable=False, default=0)
+    unmatched = Column(Integer, nullable=False, default=0)
+    rejected = Column(Integer, nullable=False, default=0)
+    failed = Column(Integer, nullable=False, default=0)
+    error_codes = Column(JSONB, nullable=True)
+    source_sha256 = Column(String(64), nullable=True)
+    created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    started_at = Column(DateTime, nullable=False)
+    finished_at = Column(DateTime, nullable=True)
+
+
+class CIItem(Base):
+    """One collected public item (post, comment, reply, review, mention or alert hit) with
+    its source provenance. Never deleted by the application; duplicates are linked."""
+    __tablename__ = "ci_items"
+    __table_args__ = (
+        UniqueConstraint("company_id", "source_id", "external_id", name="uq_ci_items_company_source_ext"),
+        UniqueConstraint("workspace_id", "id", name="uq_ci_items_ws_id"),
+        CheckConstraint("processing_status IN ('pending', 'processed', 'failed', 'skipped')",
+                        name="ck_ci_items_processing"),
+        ForeignKeyConstraint(["workspace_id", "company_id"], ["ci_companies.workspace_id", "ci_companies.id"],
+                             ondelete="CASCADE", name="fk_ci_items_company"),
+        ForeignKeyConstraint(["workspace_id", "batch_id"], ["ci_batches.workspace_id", "ci_batches.id"],
+                             ondelete="CASCADE", name="fk_ci_items_batch"),
+        Index("ix_ci_items_company_published", "company_id", "published_at"),
+        Index("ix_ci_items_company_hash", "company_id", "content_sha256"),
+    )
+    id = Column(Integer, primary_key=True)
+    workspace_id = Column(Integer, nullable=False)
+    company_id = Column(Integer, nullable=False)
+    batch_id = Column(Integer, nullable=False, index=True)
+    source_id = Column(String(60), nullable=False)
+    platform = Column(String(40), nullable=False)
+    discovered_via = Column(String(60), nullable=False)
+    item_type = Column(String(20), nullable=False)   # post | comment | reply | review | mention | alert_hit
+    external_id = Column(String(300), nullable=False)
+    url = Column(String(2000), nullable=True)
+    title = Column(String(500), nullable=True)
+    text = Column(Text, nullable=True)
+    author_key = Column(String(64), nullable=True)   # HMAC pseudonym; raw handles are never stored
+    published_at = Column(DateTime, nullable=True)
+    collected_at = Column(DateTime, nullable=False)
+    parent_external_id = Column(String(300), nullable=True)
+    thread_external_id = Column(String(300), nullable=True)
+    content_sha256 = Column(String(64), nullable=False)
+    matched_terms = Column(JSONB, nullable=False)
+    relevance = Column(String(20), nullable=False)   # matched | subscription | thread_context
+    engagement = Column(JSONB, nullable=True)        # reach only (likes, replies); never corroboration
+    duplicate_of_id = Column(Integer, ForeignKey("ci_items.id", ondelete="SET NULL"), nullable=True)
+    processing_status = Column(String(20), nullable=False, default="pending")
+    deleted_at_source = Column(DateTime, nullable=True)
+
+
+class CISourceHealth(Base):
+    """Append-only health observations per subscription (runs, contract checks, canaries)."""
+    __tablename__ = "ci_source_health"
+    __table_args__ = (
+        CheckConstraint("status IN ('healthy', 'degraded', 'broken', 'blocked_policy', 'blocked_access', "
+                        "'inactive', 'unknown')", name="ck_ci_source_health_status"),
+        ForeignKeyConstraint(["workspace_id", "subscription_id"],
+                             ["ci_subscriptions.workspace_id", "ci_subscriptions.id"],
+                             ondelete="CASCADE", name="fk_ci_source_health_subscription"),
+    )
+    id = Column(Integer, primary_key=True)
+    workspace_id = Column(Integer, nullable=False, index=True)
+    subscription_id = Column(Integer, nullable=False, index=True)
+    check_kind = Column(String(20), nullable=False)  # run | contract | canary
+    status = Column(String(20), nullable=False)
+    detail = Column(JSONB, nullable=True)
+    checked_at = Column(DateTime, nullable=False)
+
+
+class CIRateState(Base):
+    """Per-host politeness state shared by all tenants: token bucket and circuit breaker."""
+    __tablename__ = "ci_rate_state"
+    host = Column(String(255), primary_key=True)
+    tokens = Column(Float, nullable=False)
+    updated_at = Column(DateTime, nullable=False)
+    consecutive_failures = Column(Integer, nullable=False, default=0)
+    open_until = Column(DateTime, nullable=True)
+
+
+class CIEvent(Base):
+    """Append-only audit trail of consumer-intelligence configuration and approvals."""
+    __tablename__ = "ci_events"
+    id = Column(Integer, primary_key=True)
+    workspace_id = Column(Integer, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    company_id = Column(Integer, nullable=True)
+    actor = Column(String(80), nullable=False)
+    action = Column(String(60), nullable=False)
+    detail = Column(JSONB, nullable=True)            # ids, codes, counts; never content or secrets
     created_at = Column(DateTime, nullable=False)
