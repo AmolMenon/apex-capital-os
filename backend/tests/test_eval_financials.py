@@ -155,11 +155,14 @@ def test_formatted_inputs(quote, value, ok):
     assert N.value_in_quote(value, quote) is ok
 
 
-@pytest.mark.parametrize("quote, value", [("1 200 000", 1200000), ("1.200.000", 1200000), ("3,6 Mio", 3600000)])
-def test_unsupported_formats_fail_closed(quote, value):
-    """Known limitation: space/European thousands and 'Mio' are not parsed. The
-    figure is dropped (an information gap), never misread as a different value."""
-    assert not N.value_in_quote(value, quote)
+@pytest.mark.parametrize("quote, value, misread", [("1 200 000", 1200000, 1200), ("1.200.000", 1200000, 1.2),
+                                                   ("3,6 Mio", 3600000, 3.6), ("₹1.2 Cr", 12000000, 1200000),
+                                                   ("1,20,000", 120000, 120)])
+def test_space_european_and_indian_formats(quote, value, misread):
+    """Phase 4B limitation #12, fixed in the pilot sprint: these formats now parse to the
+    right value, and are never misread as a different one."""
+    assert N.value_in_quote(value, quote)
+    assert not N.value_in_quote(misread, quote)
 
 
 @pytest.mark.parametrize("value, quote, fraction", [(0.8, "repeat rate 0.8%", "0.008"), (31, "31% repeat", "0.31"),
