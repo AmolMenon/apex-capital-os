@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import re
 from typing import Any, Iterable, Optional
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
 from consumer_intel.connectors.base import parse_time
 from consumer_intel.connectors.feeds import platform_for
@@ -36,6 +36,11 @@ CONFIRMATIONS = ("pricing_verified", "no_proxy", "no_login_or_cookies", "no_fing
 MAPPABLE = ("external_id", "url", "title", "text", "author", "published_at", "item_type", "parent_external_id",
             "thread_external_id")
 _RANK = {"no": 0, "partial": 1, "yes": 2}
+# Apify pricing model names (UNVERIFIED API contract) -> Apex pricing_model.
+APIFY_PRICING = {"FREE": "free", "PRICE_PER_DATASET_ITEM": "pay_per_result", "PAY_PER_EVENT": "pay_per_event",
+                 "FLAT_PRICE_PER_MONTH": "rental"}
+_URL_HOST_RX = re.compile(r"(?:[a-z][a-z0-9+.\-|\[\]()]*:)?//([^/\s?#\\\"']+)", re.I)
+_WILDCARD = set("*[]()|{}+?^$\\")
 
 
 class ApifyPolicyError(PolicyBlocked):
@@ -79,9 +84,33 @@ def urls_in(obj: Any) -> list[str]:
     return out
 
 
+def _strings(obj: Any):
+    if isinstance(obj, str):
+        yield obj
+    elif isinstance(obj, dict):
+        for k, v in obj.items():
+            yield str(k)
+            yield from _strings(v)
+    elif isinstance(obj, list):
+        for v in obj:
+            yield from _strings(v)
+
+
+def _gap_mentioned(text: str) -> Optional[str]:
+    """A coverage-gap domain anywhere in the text, including defanged forms (x[.]com)."""
+    t = text.lower()
+    for a, b in (("[.]", "."), ("(.)", "."), ("\\.", "."), ("[dot]", ".")):
+        t = t.replace(a, b)
+    for d in GAP_HOST_SUFFIXES:
+        if re.search(r"(?<![a-z0-9-])" + re.escape(d) + r"(?![a-z0-9-])", t):
+            return d
+    return None
+
+
 def check_input(run_input: dict, allowed_hosts: Iterable[str]) -> None:
-    """Reject proxy/login/fingerprint settings, credentials, and any URL outside the
-    Actor's approved hosts (or on a coverage-gap platform)."""
+    """Reject proxy/login/fingerprint settings, credentials, any mention of a coverage-gap
+    platform (also URL-encoded, inside redirect parameters, globs or pseudo-URLs), wildcard
+    host patterns, and any URL whose host is not one of the Actor's approved hosts."""
     if not isinstance(run_input, dict):
         raise ApifyPolicyError("invalid_input", "Actor input must be an object")
     for path, key, _ in _walk(run_input):
@@ -91,12 +120,42 @@ def check_input(run_input: dict, allowed_hosts: Iterable[str]) -> None:
     if find_secrets(run_input):
         raise ApifyPolicyError("secret_in_input")
     allowed = {h.lower() for h in allowed_hosts}
+    for raw in _strings(run_input):
+        decoded = raw
+        for _ in range(3):                          # nested percent-encoding
+            decoded = unquote(decoded)
+        gap = _gap_mentioned(decoded)
+        if gap:
+            raise ApifyPolicyError("coverage_gap_platform", gap)
+        for host in _URL_HOST_RX.findall(decoded):
+            h = host.lower().rsplit("@", 1)[-1]
+            if set(h) & _WILDCARD:
+                raise ApifyPolicyError("wildcard_url_pattern", h)
+            hostname = (urlsplit("//" + h).hostname or "").lower()
+            if hostname not in allowed:
+                raise ApifyPolicyError("input_url_not_permitted", hostname)
     for u in urls_in(run_input):
         host = (urlsplit(u if "//" in u else "//" + u).hostname or "").lower()
         if is_gap_host(host):
             raise ApifyPolicyError("coverage_gap_platform", host)
         if host not in allowed:
             raise ApifyPolicyError("input_url_not_permitted", host)
+
+
+def verify_pricing(apify_model: Optional[str], declared: str) -> None:
+    """Fail closed unless Apify's own pricing for the Actor matches the reviewed declaration.
+    Rentals are refused whatever was declared."""
+    if apify_model is None:
+        if declared != "free":
+            raise ApifyPolicyError("apify_pricing_unverifiable")
+        return
+    mapped = APIFY_PRICING.get(apify_model)
+    if mapped == "rental":
+        raise ApifyPolicyError("apify_rental_refused")
+    if mapped is None:
+        raise ApifyPolicyError("apify_pricing_unknown", apify_model)
+    if mapped != declared:
+        raise ApifyPolicyError("apify_pricing_mismatch", f"{apify_model} vs {declared}")
 
 
 def validate_actor(entry: dict, approved_domains: Iterable[str], budget_usd: float) -> None:
@@ -143,8 +202,8 @@ def validate_actor(entry: dict, approved_domains: Iterable[str], budget_usd: flo
     if set(entry.get("overridable_input_keys") or []) - set(template):
         raise ApifyPolicyError("override_key_not_in_template")
     m = entry.get("mapping") or {}
-    if set((m.get("fields") or {})) - set(MAPPABLE) or not (m.get("fields") or {}).get("text"):
-        raise ApifyPolicyError("invalid_mapping", f"fields must be within {MAPPABLE} and include text")
+    if set((m.get("fields") or {})) - set(MAPPABLE) or not all((m.get("fields") or {}).get(k) for k in ("text", "url")):
+        raise ApifyPolicyError("invalid_mapping", f"fields must be within {MAPPABLE} and include text and url")
     if m.get("item_type", "post") not in ITEM_TYPES:
         raise ApifyPolicyError("invalid_mapping", "item_type")
 
@@ -178,11 +237,13 @@ def map_item(entry: dict, item: dict) -> Optional[RawItem]:
     f = m.get("fields") or {}
     s = lambda k: (str(v).strip() or None) if (v := _get(item, f.get(k))) not in (None, "") else None  # noqa: E731
     url = s("url")
-    if url:
-        host = (urlsplit(url).hostname or "").lower()
-        if is_gap_host(host) or host not in {h.lower() for h in entry["allowed_input_hosts"]} | {
-                h for p in entry["platforms"] for h in PLATFORM_HOSTS.get(p, set())}:
-            return None
+    if not url:
+        return None                                  # provenance-less records are never ingested
+    host = (urlsplit(url).hostname or "").lower()
+    if urlsplit(url).scheme not in ("http", "https") or is_gap_host(host) or host not in {
+            h.lower() for h in entry["allowed_input_hosts"]} | {
+            h for p in entry["platforms"] for h in PLATFORM_HOSTS.get(p, set())}:
+        return None
     kind = (s("item_type") or m.get("item_type") or "post").lower()
     if kind not in ITEM_TYPES:
         kind = m.get("item_type") or "post"

@@ -1129,6 +1129,7 @@ class CIApifyActor(Base):
         CheckConstraint("collection_method IN ('official_api', 'public_html', 'rss')",
                         name="ck_ci_apify_actors_method"),
         CheckConstraint("max_charge_usd_per_run > 0", name="ck_ci_apify_actors_charge_cap"),
+        CheckConstraint("status <> 'approved' OR (approved_at IS NOT NULL AND terms_reviewed_at IS NOT NULL AND implementation_reviewed_at IS NOT NULL AND reviewer IS NOT NULL)", name="ck_ci_apify_actors_approval_complete"),
     )
     id = Column(Integer, primary_key=True)
     public_id = Column(String(36), nullable=False, unique=True, index=True)
@@ -1176,16 +1177,21 @@ class CIApifyRun(Base):
                              ["ci_apify_actors.workspace_id", "ci_apify_actors.id"],
                              ondelete="CASCADE", name="fk_ci_apify_runs_actor"),
         Index("ix_ci_apify_runs_started", "started_at"),
+        CheckConstraint("mode IN ('run', 'dataset', 'adjustment')", name="ck_ci_apify_runs_mode"),
+        CheckConstraint("mode = 'adjustment' OR (subscription_id IS NOT NULL AND actor_entry_id IS NOT NULL)",
+                        name="ck_ci_apify_runs_links"),
+        CheckConstraint("charge_cap_usd >= 0 AND (usage_usd IS NULL OR usage_usd >= 0)",
+                        name="ck_ci_apify_runs_amounts"),
     )
     id = Column(Integer, primary_key=True)
     workspace_id = Column(Integer, nullable=False, index=True)
-    subscription_id = Column(Integer, nullable=False, index=True)
-    actor_entry_id = Column(Integer, nullable=False)
+    subscription_id = Column(Integer, nullable=True, index=True)     # null only for reconciliation adjustments
+    actor_entry_id = Column(Integer, nullable=True)
     apify_run_id = Column(String(100), nullable=True)        # null while the start request is in flight
     dataset_id = Column(String(100), nullable=True)
     actor_id = Column(String(200), nullable=False)
     build = Column(String(60), nullable=False)
-    mode = Column(String(20), nullable=False)                # run | dataset
+    mode = Column(String(20), nullable=False)                # run | dataset | adjustment (reconciliation)
     status = Column(String(30), nullable=False)              # reserved | READY | RUNNING | SUCCEEDED | FAILED | ...
     charge_cap_usd = Column(Float, nullable=False)           # reserved against the budget until usage is known
     usage_usd = Column(Float, nullable=True)                 # as reported by Apify
@@ -1193,3 +1199,5 @@ class CIApifyRun(Base):
     started_at = Column(DateTime, nullable=False)
     finished_at = Column(DateTime, nullable=True)
     ingested_at = Column(DateTime, nullable=True)
+    reviewed_at = Column(DateTime, nullable=True)            # operator acknowledged a billing overrun
+    review_note = Column(Text, nullable=True)

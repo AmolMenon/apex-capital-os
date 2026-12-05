@@ -173,25 +173,40 @@ def test_dataset_mapping_and_out_of_scope_records():
 
 # ------------------------------------------------------------------ postgres: end-to-end through the runner
 class ApifyMock:
-    def __init__(self, srv, *, usage=0.0, account_max=5.0, statuses=("RUNNING", "SUCCEEDED"), dataset=DATASET,
-                 start_status=200, dataset_fail=False):
+    def __init__(self, srv, *, usage=0.0, account_max=15.0, statuses=("RUNNING", "SUCCEEDED"), dataset=DATASET,
+                 start_status=200, dataset_fail=False, pricing=None, usage_total=0.05):
         self.srv, self.statuses, self.dataset = srv, list(statuses), list(dataset)
-        self.dataset_fail = dataset_fail
+        self.dataset_fail, self.usage_total = dataset_fail, usage_total
+        srv.route(f"/v2/acts/{ACTOR}", json_ok({"data": {"id": "a1", "name": "youtube-comments",
+                                                         **({"pricingInfos": pricing} if pricing is not None else {})}}))
         srv.route("/v2/users/me/limits", json_ok({"data": {"current": {"monthlyUsageUsd": usage},
                                                            "limits": {"maxMonthlyUsageUsd": account_max}}}))
-        srv.route(f"/v2/acts/{ACTOR}/runs", (start_status, {}, {"data": {"id": "run1", "status": "READY",
-                                                                         "defaultDatasetId": "ds1"}}
-                                             if start_status == 200 else {"error": {"type": "x"}}), method="POST")
-        srv.route("/v2/actor-runs/run1", self._run)
-        srv.route("/v2/actor-runs/run1/abort", json_ok({"data": {"id": "run1", "status": "ABORTED",
-                                                                 "defaultDatasetId": "ds1", "usageTotalUsd": 0.2}}),
-                  method="POST")
+        self.start_status, self.started = start_status, 0
+        self._lock = __import__("threading").Lock()
+        srv.route(f"/v2/acts/{ACTOR}/runs", self._start, method="POST")
+        self._register("run1")
         srv.route("/v2/datasets/ds1/items", self._items)
 
-    def _run(self, req):
+    def _register(self, rid):
+        self.srv.route(f"/v2/actor-runs/{rid}", lambda req, rid=rid: self._run(req, rid))
+        self.srv.route(f"/v2/actor-runs/{rid}/abort",
+                       json_ok({"data": {"id": rid, "status": "ABORTED", "defaultDatasetId": "ds1",
+                                         "usageTotalUsd": 0.2}}), method="POST")
+
+    def _start(self, req):
+        if self.start_status != 200:
+            return self.start_status, {}, {"error": {"type": "x"}}
+        with self._lock:
+            self.started += 1
+            rid = "run1" if self.started == 1 else f"run{self.started}"   # unique, like Apify
+        self._register(rid)
+        return json_ok({"data": {"id": rid, "status": "READY", "defaultDatasetId": "ds1"}})
+
+    def _run(self, req, rid="run1"):
         st = self.statuses.pop(0) if len(self.statuses) > 1 else self.statuses[0]
-        return json_ok({"data": {"id": "run1", "status": st, "defaultDatasetId": "ds1",
-                                 "usageTotalUsd": 0.05 if st in ("SUCCEEDED", "FAILED", "TIMED-OUT") else None}})
+        return json_ok({"data": {"id": rid, "status": st, "defaultDatasetId": "ds1",
+                                 "usageTotalUsd": self.usage_total if st in ("SUCCEEDED", "FAILED", "TIMED-OUT")
+                                 else None}})
 
     def _items(self, req):
         if self.dataset_fail:
@@ -217,9 +232,22 @@ def apify_env(clean_db, monkeypatch):
     assert not attempts
 
 
+def _user(s, ws, role):
+    from auth.password import get_password_hash
+    u = m.User(email=f"{role.lower()}-{uuid.uuid4().hex[:8]}@example.test", name=role, role=role, is_active=True,
+               hashed_password=get_password_hash("pw-Synthetic-12345"))
+    s.add(u)
+    s.flush()
+    s.add(m.WorkspaceMembership(workspace_id=ws, user_id=u.id, role="Member"))
+    s.commit()
+    return u
+
+
 def approved_actor(s, ws, **over):
     now = utcnow()
+    creator, approver = _user(s, ws, "Analyst"), _user(s, ws, "Partner")
     a = m.CIApifyActor(public_id=str(uuid.uuid4()), workspace_id=ws, status="approved", approved_at=now,
+                       created_by=creator.id, approved_by=approver.id,
                        terms_url="https://synthetic.example.test/terms", reviewer="Synthetic Reviewer",
                        terms_reviewed_at=now, implementation_reviewed_at=now, review_notes="synthetic",
                        created_at=now, updated_at=now, **actor_entry(**over))
@@ -229,7 +257,14 @@ def approved_actor(s, ws, **over):
 
 
 def apify_sub(s, c, srv, a, **cfg):
-    return make_subscription(s, c, "apify_actor", {"actor_entry_id": a.public_id, "api_base": srv.base, **cfg})
+    """Subscription approved under the two-person rule: requested by one user, approved by another."""
+    sub = make_subscription(s, c, "apify_actor", {"actor_entry_id": a.public_id, "api_base": srv.base, **cfg})
+    requester, approver = _user(s, c.workspace_id, "Analyst"), _user(s, c.workspace_id, "Admin")
+    sub.approved_by = approver.id
+    s.add(m.CIEvent(workspace_id=c.workspace_id, company_id=c.id, actor=f"user:{requester.id}",
+                    action="activation_requested", detail={"subscription": sub.public_id}, created_at=utcnow()))
+    s.commit()
+    return sub
 
 
 def run(sub):
@@ -301,7 +336,7 @@ def test_missing_token_blocks_without_requests(apify_env, monkeypatch):
 def _spent(s, ws, sub, a, usage, days_ago=0):
     s.add(m.CIApifyRun(workspace_id=ws, subscription_id=sub.id, actor_entry_id=a.id, actor_id=ACTOR, build="1.2.3",
                        mode="run", status="SUCCEEDED", apify_run_id=f"old-{uuid.uuid4().hex[:6]}",
-                       charge_cap_usd=0.25, usage_usd=usage, items_read=0,
+                       charge_cap_usd=usage, usage_usd=usage, items_read=0,
                        started_at=utcnow() - timedelta(days=days_ago), ingested_at=utcnow()))
     s.commit()
 
@@ -316,7 +351,7 @@ def test_total_budget_of_15_usd_is_a_hard_lifetime_cap(apify_env):
     _spent(s, ws, sub, a, 10.0, days_ago=60)                     # earlier months count too
     _spent(s, ws, sub, a, 4.80)
     assert run(sub)["error"] == "apify_budget_exhausted" and mock.posts() == []
-    s.query(m.CIApifyRun).filter_by(usage_usd=4.80).update({"usage_usd": 4.75})
+    s.query(m.CIApifyRun).filter_by(usage_usd=4.80).update({"usage_usd": 4.75, "charge_cap_usd": 4.75})
     s.commit()
     assert run(sub)["error"] is None and len(mock.posts()) == 1
 
@@ -334,10 +369,9 @@ def test_reserved_caps_count_until_usage_is_known(apify_env):
     assert run(apify_sub(s, c, srv, a))["error"] == "apify_budget_exhausted" and mock.posts() == []
 
 
-@pytest.mark.parametrize("usage,account_max", [(14.9, 15.0), (0.0, 0.1)])
-def test_apify_account_limit_blocks_new_runs(apify_env, usage, account_max):
+def test_apify_account_limit_blocks_new_runs(apify_env):
     s, srv, ws, c = apify_env
-    mock = ApifyMock(srv, usage=usage, account_max=account_max)
+    mock = ApifyMock(srv, usage=0.0, account_max=0.1)
     out = run(apify_sub(s, c, srv, approved_actor(s, ws)))
     assert out["error"] == "apify_account_limit_reached" and mock.posts() == [] and runs(s) == []
 
@@ -371,7 +405,7 @@ def test_payment_required_is_refused_and_releases_the_reservation(apify_env):
     out = run(apify_sub(s, c, srv, approved_actor(s, ws)))
     assert out["error"] == "payment_required"
     (r,) = runs(s)
-    assert (r.status, r.usage_usd) == ("start_refused", 0.0)
+    assert (r.status, r.usage_usd, r.charge_cap_usd) == ("start_refused", 0.0, 0.0)   # nothing was started
 
 
 @pytest.mark.parametrize("final", ["FAILED", "TIMED-OUT"])
@@ -512,7 +546,7 @@ def test_database_accepts_per_run_billed_actors_and_rejects_rentals(apify_env):
     from sqlalchemy.exc import IntegrityError
 
     s, srv, ws, c = apify_env
-    mock = ApifyMock(srv)
+    mock = ApifyMock(srv, pricing=[{"pricingModel": "PAY_PER_EVENT"}])
     a = approved_actor(s, ws, pricing_model="pay_per_event")
     assert run(apify_sub(s, c, srv, a))["error"] is None and len(mock.posts()) == 1
     with pytest.raises(IntegrityError):

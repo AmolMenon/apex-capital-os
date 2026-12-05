@@ -26,7 +26,7 @@ from agent_runtime.common import utcnow
 from auth.dependencies import get_current_active_user
 from consumer_intel import access, catalog
 from consumer_intel.apify import credentials as apify_credentials
-from consumer_intel.apify.ledger import total_budget, total_spend
+from consumer_intel.apify.ledger import total_budget, total_spend, unreviewed_overruns
 from consumer_intel.apify.policy import CONFIRMATIONS as APIFY_CONFIRMATIONS
 from consumer_intel.apify.policy import ApifyPolicyError, build_input, validate_actor
 from consumer_intel.connectors.email_alerts import EmailRejected, parse_alert_email
@@ -441,6 +441,7 @@ def _apify_status_view(db=None) -> dict:
         spent = total_spend(db)
         out["spent_or_reserved_usd"] = round(spent, 4)
         out["remaining_usd"] = round(max(0.0, total_budget() - spent), 4)
+        out["unreviewed_overruns"] = unreviewed_overruns(db)
     return out
 
 
@@ -535,6 +536,57 @@ def revoke_apify_actor(entry_id: str, db: Session = Depends(get_db), user=Depend
     return _actor_view(a)
 
 
+class ApifyAcknowledge(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    note: str = Field(min_length=20, max_length=2000)
+
+
+class ApifyAdjustment(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    workspace_id: int
+    amount_usd: float = Field(gt=0, le=1000)
+    reason: str = Field(min_length=20, max_length=2000)
+
+
+@router.post("/apify/runs/{run_id}/acknowledge")
+def acknowledge_apify_overrun(run_id: int, body: ApifyAcknowledge, db: Session = Depends(get_db),
+                              user=Depends(get_current_active_user)):
+    """An approver acknowledges a run billed above its cap. The overrun still counts in
+    full against the USD budget; acknowledging only lifts the discrepancy block."""
+    r = db.query(CIApifyRun).filter_by(id=run_id).first()
+    if r is None:
+        raise access.NOT_FOUND
+    access.require_workspace(db, user, r.workspace_id, "approve")
+    if r.reviewed_at is not None:
+        raise Problem(409, "INVALID_STATE", "Already acknowledged")
+    if find_secrets({"note": body.note}):
+        raise Problem(422, "SECRET_IN_CONFIG", "Credential-like text is not accepted")
+    r.reviewed_at, r.review_note = utcnow(), body.note
+    access.audit(db, user, r.workspace_id, None, "apify_overrun_acknowledged", run=r.id, usage_usd=r.usage_usd,
+                 cap_usd=r.charge_cap_usd)
+    db.commit()
+    return {"id": r.id, "reviewed_at": _iso(r.reviewed_at)}
+
+
+@router.post("/apify/adjustments", status_code=201)
+def record_apify_adjustment(body: ApifyAdjustment, db: Session = Depends(get_db),
+                            user=Depends(get_current_active_user)):
+    """Record spend Apex did not track (e.g. a Console run or delayed billing) so the
+    ledger matches Apify. Adjustments only ever ADD to accounted spend."""
+    access.require_workspace(db, user, body.workspace_id, "approve")
+    if find_secrets({"reason": body.reason}):
+        raise Problem(422, "SECRET_IN_CONFIG", "Credential-like text is not accepted")
+    now = utcnow()
+    r = CIApifyRun(workspace_id=body.workspace_id, actor_id="(reconciliation)", build="-", mode="adjustment",
+                   status="RECORDED", charge_cap_usd=0.0, usage_usd=body.amount_usd, items_read=0, started_at=now,
+                   finished_at=now, ingested_at=now, reviewed_at=now, review_note=body.reason)
+    db.add(r)
+    db.flush()
+    access.audit(db, user, body.workspace_id, None, "apify_adjustment_recorded", run=r.id, amount_usd=body.amount_usd)
+    db.commit()
+    return {"id": r.id, "amount_usd": body.amount_usd}
+
+
 @router.get("/apify/runs")
 def list_apify_runs(workspace_id: int, db: Session = Depends(get_db), user=Depends(get_current_active_user)):
     access.require_workspace(db, user, workspace_id, "read")
@@ -542,7 +594,8 @@ def list_apify_runs(workspace_id: int, db: Session = Depends(get_db), user=Depen
     return {"items": [{"id": r.id, "apify_run_id": r.apify_run_id, "dataset_id": r.dataset_id, "actor_id": r.actor_id,
                        "build": r.build, "mode": r.mode, "status": r.status, "charge_cap_usd": r.charge_cap_usd,
                        "usage_usd": r.usage_usd, "items_read": r.items_read, "started_at": _iso(r.started_at),
-                       "finished_at": _iso(r.finished_at), "ingested_at": _iso(r.ingested_at)} for r in rows]}
+                       "finished_at": _iso(r.finished_at), "ingested_at": _iso(r.ingested_at),
+                       "reviewed_at": _iso(r.reviewed_at)} for r in rows]}
 
 
 # ------------------------------------------------------------------ allowlist

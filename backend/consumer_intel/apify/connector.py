@@ -13,7 +13,7 @@ from __future__ import annotations
 from typing import Iterator
 
 from consumer_intel.apify.client import RUNNING, TERMINAL, ApifyClient, ApifyContractError
-from consumer_intel.apify.policy import build_input, map_item
+from consumer_intel.apify.policy import build_input, map_item, verify_pricing
 from consumer_intel.connectors.base import CollectContext, Connector
 from consumer_intel.fetcher import AccessFailed, PolicyBlocked
 from consumer_intel.pipeline import RawItem
@@ -31,15 +31,20 @@ class ApifyActorConnector(Connector):
         actor, ledger = a["actor"], a["ledger"]
         client = ApifyClient(ctx.fetcher, ctx.secret, base=self.base(ctx))
         row = ledger.open_run()
-        if row and row["status"] in ("reserved", "start_unknown"):
+        if row and row["status"] == "reserved":
+            # another worker holds this reservation (or crashed holding it): never start again;
+            # the cap stays counted, so a stale reservation fails closed until reviewed
+            raise PolicyBlocked("apify_run_in_progress")
+        if row and row["status"] == "start_unknown":
             # a previous start may have reached Apify: never start again without operator review
-            ledger.update(row["id"], status="start_unknown")
             raise PolicyBlocked("apify_start_outcome_unknown")
         if row is None:
             if ctx.config.get("dataset_id"):
                 row = ledger.record_dataset(str(ctx.config["dataset_id"]))
             else:
                 run_input = build_input(actor, ctx.config.get("input"))
+                ledger.precheck()
+                verify_pricing(client.actor_pricing(actor["actor_id"]), actor["pricing_model"])
                 row = ledger.reserve(client.limits)
                 try:
                     info = client.start_run(actor["actor_id"], actor["build"], run_input,
@@ -48,7 +53,8 @@ class ApifyActorConnector(Connector):
                                             max_charge_usd=actor["max_charge_usd_per_run"])
                 except AccessFailed as exc:
                     if exc.status is not None and 400 <= exc.status < 500:     # definitively refused
-                        ledger.update(row["id"], status="start_refused", usage_usd=0.0, ingested=True)
+                        ledger.update(row["id"], status="start_refused", usage_usd=0.0, charge_cap_usd=0.0,
+                                      ingested=True)
                     else:
                         ledger.update(row["id"], status="start_unknown")
                     raise

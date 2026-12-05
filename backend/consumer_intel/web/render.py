@@ -38,7 +38,9 @@ def render_pages(fetcher: PoliteFetcher, extraction: dict, *, max_pages: int, br
         if pins:
             rules = [f"MAP {h} {ip if ':' not in ip else '[' + ip + ']'}" for h, ip in pins.items()]
             args.append("--host-resolver-rules=" + ", ".join(rules + ["MAP * ~NOTFOUND"]))
-        launch = dict(headless=True, args=args)
+        from consumer_intel.secrets_guard import scrubbed_environ
+
+        launch = dict(headless=True, args=args, env=scrubbed_environ())     # no credentials in the browser
         if settings.CI_BROWSER_EXECUTABLE:
             launch["executable_path"] = settings.CI_BROWSER_EXECUTABLE
         browser = (browser_factory or pw.chromium.launch)(**launch)

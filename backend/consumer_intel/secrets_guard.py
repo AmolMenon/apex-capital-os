@@ -102,5 +102,22 @@ def redact_text(text: str | None) -> str | None:
     return text
 
 
+def scrubbed_environ(environ=None) -> dict:
+    """A copy of the environment for child processes (Scrapy, Chromium) without any
+    credential: API tokens/keys, CI_SECRET_*, APIFY_TOKEN, database URLs, proxies."""
+    import os
+
+    env = dict(os.environ if environ is None else environ)
+    out = {}
+    for k, v in env.items():
+        ku = k.upper()
+        if (sensitive_name(k) or ku.startswith("CI_SECRET_") or ku.endswith("_KEY") or "HMAC" in ku
+                or "DATABASE_URL" in ku
+                or ku.endswith("_PROXY") or ku in ("ALL_PROXY", "NO_PROXY")):
+            continue
+        out[k] = v
+    return out
+
+
 def redact_all(values: Iterable[str]) -> list[str]:
     return [redact_text(v) for v in values]

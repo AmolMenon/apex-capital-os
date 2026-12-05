@@ -4,7 +4,6 @@ in ctx.config["allowlist"]; nothing else can be crawled."""
 from __future__ import annotations
 
 import json
-import os
 import subprocess
 import sys
 import tempfile
@@ -15,7 +14,7 @@ from urllib.parse import urlsplit
 from consumer_intel.connectors.base import CollectContext, Connector, parse_time
 from consumer_intel.fetcher import PolicyBlocked
 from consumer_intel.pipeline import RawItem
-from consumer_intel.secrets_guard import redact_text
+from consumer_intel.secrets_guard import redact_text, scrubbed_environ
 from consumer_intel.web.extract import validate_extraction
 from core.config import settings
 
@@ -24,7 +23,8 @@ PROXY_ENV = {"http_proxy", "https_proxy", "all_proxy", "no_proxy", "ftp_proxy"}
 
 
 def _child_env() -> dict:
-    env = {k: v for k, v in os.environ.items() if k.lower() not in PROXY_ENV}
+    """No credentials reach the crawler process: it needs none."""
+    env = {k: v for k, v in scrubbed_environ().items() if k.lower() not in PROXY_ENV}
     env["PYTHONPATH"] = str(BACKEND_DIR)
     return env
 

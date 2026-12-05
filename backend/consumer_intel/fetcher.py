@@ -334,8 +334,14 @@ class PoliteFetcher:
     def _acquire(self, host: str) -> None:
         db = self.db_factory()
         try:
-            state = db.query(CIRateState).filter_by(host=host).with_for_update().first()
             now = self.clock()
+            # Create the host row idempotently: concurrent workers must not race on the insert.
+            from sqlalchemy.dialects.postgresql import insert as pg_insert
+
+            if db.bind.dialect.name == "postgresql":
+                db.execute(pg_insert(CIRateState).values(host=host, tokens=1.0, updated_at=now, consecutive_failures=0)
+                           .on_conflict_do_nothing(index_elements=["host"]))
+            state = db.query(CIRateState).filter_by(host=host).with_for_update().first()
             if state is None:
                 state = CIRateState(host=host, tokens=1.0, updated_at=now, consecutive_failures=0)
                 db.add(state)

@@ -77,6 +77,14 @@ def approved_domains(db, workspace_id: int) -> set[str]:
                                                                                 status="approved")}
 
 
+def _last_event_actor(db, sub: CISubscription, action: str):
+    for e in (db.query(CIEvent).filter_by(workspace_id=sub.workspace_id, action=action)
+              .order_by(CIEvent.id.desc()).limit(500)):
+        if (e.detail or {}).get("subscription") == sub.public_id:
+            return e.actor
+    return None
+
+
 def build_scope(db, sub: CISubscription) -> tuple[Scope, dict]:
     src = catalog.source(sub.source_id)
     config = dict(sub.config or {})
@@ -110,6 +118,12 @@ def build_scope(db, sub: CISubscription) -> tuple[Scope, dict]:
                                              workspace_id=sub.workspace_id).first()
         if a is None or a.status != "approved":
             raise PolicyBlocked("apify_actor_not_approved")
+        # two-person rule, re-checked at run time (not only when the approval was recorded)
+        if a.approved_by is None or a.approved_at is None or a.approved_by == a.created_by:
+            raise PolicyBlocked("apify_actor_two_person_approval_missing")
+        requester = _last_event_actor(db, sub, "activation_requested")
+        if sub.approved_by is None or requester is None or requester == f"user:{sub.approved_by}":
+            raise PolicyBlocked("subscription_two_person_approval_missing")
         actor = {c.name: getattr(a, c.name) for c in CIApifyActor.__table__.columns}
         try:                       # re-validated at run time: allowlist or policy may have changed
             validate_actor(actor, allowed_domains, total_budget())

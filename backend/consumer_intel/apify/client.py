@@ -71,6 +71,22 @@ class ApifyClient:
         cap = lim.get("maxMonthlyUsageUsd")
         return float(usage), (float(cap) if isinstance(cap, (int, float)) else None)
 
+    def actor_pricing(self, actor_id: str) -> Optional[str]:
+        """Apify's current pricing model for the Actor (latest pricingInfos entry), or None
+        when the Actor publishes no pricing information."""
+        d = _data(self._get(f"/v2/acts/{quote(actor_id, safe='~')}"))
+        infos = d.get("pricingInfos")
+        if infos is None:
+            return None
+        if not isinstance(infos, list) or not all(isinstance(i, dict) for i in infos):
+            raise ApifyContractError("pricingInfos must be a list of objects")
+        if not infos:
+            return None
+        latest = infos[-1].get("pricingModel")
+        if not isinstance(latest, str):
+            raise ApifyContractError("pricingInfos entry without pricingModel")
+        return latest
+
     def start_run(self, actor_id: str, build: str, run_input: dict, *, timeout_s: int, memory_mb: int,
                   max_items: int, max_charge_usd: float) -> RunInfo:
         params = {"build": build, "timeout": int(timeout_s), "memory": int(memory_mb), "maxItems": int(max_items),
