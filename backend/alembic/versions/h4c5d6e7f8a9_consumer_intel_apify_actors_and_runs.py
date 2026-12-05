@@ -1,7 +1,7 @@
 """Consumer intelligence: Apify approved-Actor registry and run ledger (Phase 4C)
 
-Additive: two new tables. ci_apify_actors holds Actors approved per workspace (free
-pricing only, enforced by CHECK; pinned build); ci_apify_runs records every run for
+Additive: two new tables. ci_apify_actors holds Actors approved per workspace (free,
+pay-per-result or pay-per-event only, enforced by CHECK; no rentals; pinned build); ci_apify_runs records every run for
 provenance, budget accounting and resume. Composite (workspace_id, id) foreign keys.
 The runtime role cannot delete either table's rows (history and spend evidence).
 
@@ -64,7 +64,7 @@ def upgrade() -> None:
     sa.Column('created_at', sa.DateTime(), nullable=False),
     sa.Column('updated_at', sa.DateTime(), nullable=False),
     sa.CheckConstraint("collection_method IN ('official_api', 'public_html', 'rss')", name='ck_ci_apify_actors_method'),
-    sa.CheckConstraint("pricing_model = 'free'", name='ck_ci_apify_actors_free_only'),
+    sa.CheckConstraint("pricing_model IN ('free', 'pay_per_result', 'pay_per_event')", name='ck_ci_apify_actors_pricing'),
     sa.CheckConstraint("status IN ('pending', 'approved', 'revoked')", name='ck_ci_apify_actors_status'),
     sa.CheckConstraint('max_charge_usd_per_run > 0', name='ck_ci_apify_actors_charge_cap'),
     sa.ForeignKeyConstraint(['approved_by'], ['users.id'], ondelete='SET NULL'),

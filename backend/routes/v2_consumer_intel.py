@@ -26,7 +26,7 @@ from agent_runtime.common import utcnow
 from auth.dependencies import get_current_active_user
 from consumer_intel import access, catalog
 from consumer_intel.apify import credentials as apify_credentials
-from consumer_intel.apify.ledger import month_spend, monthly_budget
+from consumer_intel.apify.ledger import total_budget, total_spend
 from consumer_intel.apify.policy import CONFIRMATIONS as APIFY_CONFIRMATIONS
 from consumer_intel.apify.policy import ApifyPolicyError, build_input, validate_actor
 from consumer_intel.connectors.email_alerts import EmailRejected, parse_alert_email
@@ -399,7 +399,7 @@ class ApifyActorCreate(BaseModel):
     overridable_input_keys: list[str] = Field(default_factory=list, max_length=50)
     mapping: dict
     capabilities: dict
-    pricing_model: Literal["free"]
+    pricing_model: Literal["free", "pay_per_result", "pay_per_event"]
     max_charge_usd_per_run: float = Field(gt=0, le=100)
     timeout_s: int = Field(default=600, ge=60, le=3600)
     memory_mb: int = Field(default=1024, ge=128, le=4096)
@@ -433,12 +433,14 @@ def _actor_view(a: CIApifyActor) -> dict:
 
 
 def _apify_status_view(db=None) -> dict:
-    out = {"token": apify_credentials.status(), "monthly_budget_usd": monthly_budget(),
-           "budget_verified_at": settings.APIFY_BUDGET_VERIFIED_AT,
-           "runs_blocked": monthly_budget() <= 0 or not apify_credentials.status()["configured"],
+    out = {"token": apify_credentials.status(), "total_budget_usd": total_budget(),
+           "budget_approved_at": settings.APIFY_BUDGET_APPROVED_AT,
+           "runs_blocked": total_budget() <= 0 or not apify_credentials.status()["configured"],
            "api_contract": "unverified"}
     if db is not None:
-        out["month_spend_or_reserved_usd"] = round(month_spend(db, utcnow()), 4)
+        spent = total_spend(db)
+        out["spent_or_reserved_usd"] = round(spent, 4)
+        out["remaining_usd"] = round(max(0.0, total_budget() - spent), 4)
     return out
 
 
@@ -455,7 +457,7 @@ def _validate_actor_or_422(db, workspace_id: int, entry: dict) -> None:
                                                 "purpose", "title")}):
         raise Problem(422, "SECRET_IN_CONFIG", "Credential-like values are not accepted in Actor entries")
     try:
-        validate_actor(entry, approved_domains(db, workspace_id), monthly_budget())
+        validate_actor(entry, approved_domains(db, workspace_id), total_budget())
     except ApifyPolicyError as exc:
         raise Problem(422, "APIFY_ACTOR_REFUSED", "Actor refused by policy", exc.code)
 

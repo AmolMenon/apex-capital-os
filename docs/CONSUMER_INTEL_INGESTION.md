@@ -100,7 +100,7 @@ Nothing is `live_verified`.
 | social_searcher | manual import + email | partial UV | no UV | no UV | no UV | **manual only** (free API unverified) |
 | rss_feed | RSS | partial S (link and summary entries) | no | no | partial D | yes (feed host allowlisted) |
 | allowlisted_web | Scrapy / Playwright | yes S | partial S (one level, only where public HTML shows them and the config names them) | **no** (nested replies are not extracted) | bounded by max_pages | yes (allowlist approved) |
-| apify_actor | Apify API (approved free Actors only) | partial S | partial S | partial S | partial UV | **inactive**: needs an approved Actor, a verified free budget and the token on the collection worker (see `CONSUMER_INTEL_APIFY.md`) |
+| apify_actor | Apify API (approved Actors; free or per-run billed; USD 15 total cap) | partial S | partial S | partial S | partial UV | **inactive**: needs an approved Actor, the USD 15 budget configured with its approval date, and the token on the collection worker (see `CONSUMER_INTEL_APIFY.md`) |
 | manual_import | CSV/JSON | yes S | yes S | yes S (when parent ids are present) | whatever the export holds | manual |
 
 **Two tests stop declarations drifting above implementation:**

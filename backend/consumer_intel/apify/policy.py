@@ -3,8 +3,9 @@
 Policy (approved): Apify may collect ONLY from sources already permitted by the Consumer
 Intelligence policy (YouTube public comments, approved allowlisted websites/forums,
 RSS-compatible sources). It is never used for the declared coverage gaps (third-party
-Instagram/Facebook, X, TikTok, LinkedIn, marketplaces, ...). Only free Actors, pinned
-builds, no proxies, no logins/cookies, no fingerprinting or stealth.
+Instagram/Facebook, X, TikTok, LinkedIn, marketplaces, ...). Free, pay-per-result or
+pay-per-event Actors (no rentals), pinned builds, a per-run charge cap within the total
+budget, no proxies, no logins/cookies, no fingerprinting or stealth.
 """
 from __future__ import annotations
 
@@ -29,7 +30,8 @@ GAP_HOST_SUFFIXES = ("instagram.com", "facebook.com", "fb.com", "x.com", "twitte
 FORBIDDEN_INPUT_FRAGMENTS = ("proxy", "cookie", "session", "login", "password", "credential", "fingerprint",
                              "stealth", "useragent", "captcha", "residential", "headers", "authorization",
                              "bypass", "evasion", "antiblock", "antibot")
-CONFIRMATIONS = ("free_pricing_verified", "no_proxy", "no_login_or_cookies", "no_fingerprinting_or_stealth",
+PRICING_MODELS = ("free", "pay_per_result", "pay_per_event")
+CONFIRMATIONS = ("pricing_verified", "no_proxy", "no_login_or_cookies", "no_fingerprinting_or_stealth",
                  "terms_permit_collection", "implementation_reviewed")
 MAPPABLE = ("external_id", "url", "title", "text", "author", "published_at", "item_type", "parent_external_id",
             "thread_external_id")
@@ -103,8 +105,8 @@ def validate_actor(entry: dict, approved_domains: Iterable[str], budget_usd: flo
         raise ApifyPolicyError("invalid_actor_id", "use username~actor-name")
     if not BUILD_RX.match(entry.get("build") or ""):
         raise ApifyPolicyError("build_not_pinned", "pin a numeric build version, not 'latest'")
-    if entry.get("pricing_model") != "free":
-        raise ApifyPolicyError("paid_actor_refused")
+    if entry.get("pricing_model") not in PRICING_MODELS:
+        raise ApifyPolicyError("pricing_model_refused", "rentals and unknown pricing cannot be capped per run")
     if entry.get("collection_method") not in ("official_api", "public_html", "rss"):
         raise ApifyPolicyError("invalid_collection_method")
     platforms = set(entry.get("platforms") or [])

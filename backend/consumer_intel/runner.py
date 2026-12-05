@@ -102,7 +102,7 @@ def build_scope(db, sub: CISubscription) -> tuple[Scope, dict]:
         else:
             raise PolicyBlocked("config_host_not_allowed")
     if sub.source_id == "apify_actor":
-        from consumer_intel.apify.ledger import monthly_budget
+        from consumer_intel.apify.ledger import total_budget
         from consumer_intel.apify.policy import validate_actor
         from db.models import CIApifyActor
 
@@ -112,7 +112,7 @@ def build_scope(db, sub: CISubscription) -> tuple[Scope, dict]:
             raise PolicyBlocked("apify_actor_not_approved")
         actor = {c.name: getattr(a, c.name) for c in CIApifyActor.__table__.columns}
         try:                       # re-validated at run time: allowlist or policy may have changed
-            validate_actor(actor, allowed_domains, monthly_budget())
+            validate_actor(actor, allowed_domains, total_budget())
         except Exception as exc:   # noqa: BLE001
             raise PolicyBlocked("apify_actor_no_longer_valid:" + getattr(exc, "code", "invalid"))
         config["_apify"] = {"actor": actor}

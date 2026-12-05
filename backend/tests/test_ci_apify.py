@@ -76,16 +76,18 @@ def test_token_status_and_wrapper_never_reveal_the_value(monkeypatch):
 
 @pytest.mark.unit
 def test_token_is_not_a_setting_and_budget_defaults_to_zero():
-    from consumer_intel.apify.ledger import monthly_budget
+    from consumer_intel.apify.ledger import total_budget
     from core.config import Settings
 
     assert not any("APIFY_TOKEN" == k for k in Settings.model_fields)
     s = Settings(_env_file=None)
-    assert s.APIFY_MONTHLY_BUDGET_USD == 0.0 and monthly_budget() == 0.0
-    with pytest.raises(ValueError, match="APIFY_BUDGET_VERIFIED_AT"):
-        Settings(_env_file=None, APIFY_MONTHLY_BUDGET_USD=5.0)
+    assert s.APIFY_TOTAL_BUDGET_USD == 0.0 and total_budget() == 0.0
+    with pytest.raises(ValueError, match="APIFY_BUDGET_APPROVED_AT"):
+        Settings(_env_file=None, APIFY_TOTAL_BUDGET_USD=15.0)
     with pytest.raises(ValueError):
-        Settings(_env_file=None, APIFY_MONTHLY_BUDGET_USD=-1.0)
+        Settings(_env_file=None, APIFY_TOTAL_BUDGET_USD=-1.0)
+    assert Settings(_env_file=None, APIFY_TOTAL_BUDGET_USD=15.0,
+                    APIFY_BUDGET_APPROVED_AT="2026-12-05").APIFY_TOTAL_BUDGET_USD == 15.0
 
 
 @pytest.mark.unit
@@ -97,7 +99,8 @@ def test_apify_token_pattern_is_detected_and_redacted():
 
 @pytest.mark.unit
 @pytest.mark.parametrize("over,code", [
-    ({"pricing_model": "pay_per_result"}, "paid_actor_refused"),
+    ({"pricing_model": "rental"}, "pricing_model_refused"),
+    ({"pricing_model": "flat_monthly"}, "pricing_model_refused"),
     ({"build": "latest"}, "build_not_pinned"),
     ({"actor_id": "no-tilde"}, "invalid_actor_id"),
     ({"platforms": ["instagram"]}, "platform_not_permitted"),
@@ -122,6 +125,12 @@ def test_actor_entries_violating_policy_are_refused(over, code):
     with pytest.raises(ApifyPolicyError) as e:
         validate_actor(actor_entry(**over), approved_domains=[], budget_usd=1.0)
     assert e.value.code == code
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("pricing", ["free", "pay_per_result", "pay_per_event"])
+def test_free_and_per_run_billed_actors_are_accepted(pricing):
+    validate_actor(actor_entry(pricing_model=pricing), approved_domains=[], budget_usd=15.0)
 
 
 @pytest.mark.unit
@@ -197,8 +206,8 @@ class ApifyMock:
 @pytest.fixture
 def apify_env(clean_db, monkeypatch):
     monkeypatch.setenv("APIFY_TOKEN", TOKEN)
-    monkeypatch.setattr(settings, "APIFY_MONTHLY_BUDGET_USD", 1.0)
-    monkeypatch.setattr(settings, "APIFY_BUDGET_VERIFIED_AT", "2026-12-05 (synthetic test)")
+    monkeypatch.setattr(settings, "APIFY_TOTAL_BUDGET_USD", 15.0)
+    monkeypatch.setattr(settings, "APIFY_BUDGET_APPROVED_AT", "2026-12-05 (synthetic test)")
     with socket_guard() as attempts, MockServer() as srv:
         s = TestingSessionLocal()
         ws = make_workspace(s)
@@ -268,15 +277,15 @@ def test_full_run_ingests_through_the_common_pipeline(apify_env, caplog):
 def test_default_zero_budget_blocks_before_any_request(apify_env, monkeypatch):
     s, srv, ws, c = apify_env
     ApifyMock(srv)
-    monkeypatch.setattr(settings, "APIFY_MONTHLY_BUDGET_USD", 0.0)
+    monkeypatch.setattr(settings, "APIFY_TOTAL_BUDGET_USD", 0.0)
     out = run(apify_sub(s, c, srv, approved_actor(s, ws)))
     assert out["error"] == "apify_budget_not_configured" and srv.log == [] and runs(s) == []
 
 
-def test_unverified_budget_counts_as_zero(apify_env, monkeypatch):
+def test_unapproved_budget_counts_as_zero(apify_env, monkeypatch):
     s, srv, ws, c = apify_env
     ApifyMock(srv)
-    monkeypatch.setattr(settings, "APIFY_BUDGET_VERIFIED_AT", None)
+    monkeypatch.setattr(settings, "APIFY_BUDGET_APPROVED_AT", None)
     assert run(apify_sub(s, c, srv, approved_actor(s, ws)))["error"] == "apify_budget_not_configured"
     assert srv.log == []
 
@@ -289,36 +298,48 @@ def test_missing_token_blocks_without_requests(apify_env, monkeypatch):
     assert srv.log == []
 
 
-def test_local_ledger_exhaustion_blocks_new_runs(apify_env):
-    s, srv, ws, c = apify_env
-    mock = ApifyMock(srv)
-    a = approved_actor(s, ws)
-    sub = apify_sub(s, c, srv, a)
+def _spent(s, ws, sub, a, usage, days_ago=0):
     s.add(m.CIApifyRun(workspace_id=ws, subscription_id=sub.id, actor_entry_id=a.id, actor_id=ACTOR, build="1.2.3",
-                       mode="run", status="SUCCEEDED", apify_run_id="old", charge_cap_usd=0.25, usage_usd=0.9,
-                       items_read=0, started_at=utcnow(), ingested_at=utcnow()))
+                       mode="run", status="SUCCEEDED", apify_run_id=f"old-{uuid.uuid4().hex[:6]}",
+                       charge_cap_usd=0.25, usage_usd=usage, items_read=0,
+                       started_at=utcnow() - timedelta(days=days_ago), ingested_at=utcnow()))
     s.commit()
-    assert run(sub)["error"] == "apify_budget_exhausted" and mock.posts() == []
 
 
-def test_previous_month_spend_does_not_count(apify_env):
+def test_total_budget_of_15_usd_is_a_hard_lifetime_cap(apify_env):
+    """USD 15 in total: spend from any month and any workspace counts; a run starts only if
+    its per-run cap still fits (here 14.75 spent + 0.25 cap = 15.00 fits; 14.80 + 0.25 does not)."""
     s, srv, ws, c = apify_env
     mock = ApifyMock(srv)
     a = approved_actor(s, ws)
     sub = apify_sub(s, c, srv, a)
-    s.add(m.CIApifyRun(workspace_id=ws, subscription_id=sub.id, actor_entry_id=a.id, actor_id=ACTOR, build="1.2.3",
-                       mode="run", status="SUCCEEDED", apify_run_id="old", charge_cap_usd=0.25, usage_usd=0.9,
-                       items_read=0, started_at=utcnow() - timedelta(days=40), ingested_at=utcnow()))
+    _spent(s, ws, sub, a, 10.0, days_ago=60)                     # earlier months count too
+    _spent(s, ws, sub, a, 4.80)
+    assert run(sub)["error"] == "apify_budget_exhausted" and mock.posts() == []
+    s.query(m.CIApifyRun).filter_by(usage_usd=4.80).update({"usage_usd": 4.75})
     s.commit()
     assert run(sub)["error"] is None and len(mock.posts()) == 1
 
 
-@pytest.mark.parametrize("usage,account_max", [(0.9, 5.0), (0.0, 0.1)])
-def test_remote_usage_or_account_limit_blocks_new_runs(apify_env, usage, account_max):
+def test_reserved_caps_count_until_usage_is_known(apify_env):
+    s, srv, ws, c = apify_env
+    mock = ApifyMock(srv)
+    a = approved_actor(s, ws, max_charge_usd_per_run=5.0)
+    other = apify_sub(s, c, srv, a)
+    for _ in range(3):                                            # three in-flight runs reserve 3 x 5.00
+        s.add(m.CIApifyRun(workspace_id=ws, subscription_id=other.id, actor_entry_id=a.id, actor_id=ACTOR,
+                           build="1.2.3", mode="run", status="RUNNING", apify_run_id=uuid.uuid4().hex,
+                           charge_cap_usd=5.0, usage_usd=None, items_read=0, started_at=utcnow()))
+    s.commit()
+    assert run(apify_sub(s, c, srv, a))["error"] == "apify_budget_exhausted" and mock.posts() == []
+
+
+@pytest.mark.parametrize("usage,account_max", [(14.9, 15.0), (0.0, 0.1)])
+def test_apify_account_limit_blocks_new_runs(apify_env, usage, account_max):
     s, srv, ws, c = apify_env
     mock = ApifyMock(srv, usage=usage, account_max=account_max)
     out = run(apify_sub(s, c, srv, approved_actor(s, ws)))
-    assert out["error"] == "apify_budget_exhausted" and mock.posts() == [] and runs(s) == []
+    assert out["error"] == "apify_account_limit_reached" and mock.posts() == [] and runs(s) == []
 
 
 def test_interrupted_ingestion_resumes_without_a_second_start(apify_env):
@@ -435,7 +456,7 @@ team = _api.team            # fixture reuse (pytest discovers it by name in this
 REVIEW = {"terms_url": "https://synthetic.example.test/actor-terms", "source_code_url": "https://synthetic.example.test/src",
           "terms_reviewed_at": "2026-11-01T10:00:00", "implementation_reviewed_at": "2026-11-01T11:00:00",
           "reviewer": "Synthetic Reviewer", "review_notes": "Uses the official YouTube Data API; free; no proxy.",
-          "confirmations": ["free_pricing_verified", "no_proxy", "no_login_or_cookies",
+          "confirmations": ["pricing_verified", "no_proxy", "no_login_or_cookies",
                             "no_fingerprinting_or_stealth", "terms_permit_collection", "implementation_reviewed"]}
 
 
@@ -443,7 +464,7 @@ def test_actor_registry_api_review_and_status(client, team, monkeypatch):
     H, (ws, ws2) = team
     monkeypatch.delenv("APIFY_TOKEN", raising=False)
     st = client.get("/api/v2/consumer-intel/apify/status", headers=H["Viewer"]).json()
-    assert st["token"] == {"configured": False} and st["monthly_budget_usd"] == 0.0 and st["runs_blocked"] is True
+    assert st["token"] == {"configured": False} and st["total_budget_usd"] == 0.0 and st["runs_blocked"] is True
     monkeypatch.setenv("APIFY_TOKEN", TOKEN)
     st = client.get("/api/v2/consumer-intel/apify/status", headers=H["Viewer"])
     assert st.json()["token"] == {"configured": True} and TOKEN not in st.text
@@ -453,8 +474,8 @@ def test_actor_registry_api_review_and_status(client, team, monkeypatch):
     body = {"workspace_id": ws, **actor_entry()}
     assert client.post(url, headers=H["Viewer"], json=body).status_code == 403
     assert client.post(url, headers=H["Outsider"], json=body).status_code == 404
-    r = client.post(url, headers=H["Analyst"], json={**body, "pricing_model": "pay_per_result"})
-    assert r.status_code == 422                                           # paid Actors rejected at the schema
+    r = client.post(url, headers=H["Analyst"], json={**body, "pricing_model": "rental"})
+    assert r.status_code == 422                                           # rentals rejected at the schema
     r = client.post(url, headers=H["Analyst"], json={**body, "allowed_input_hosts": ["www.instagram.com"]})
     assert r.json()["detail"] == "coverage_gap_platform"
     r = client.post(url, headers=H["Analyst"], json={**body, "input_template": {"apiToken": TOKEN}})
@@ -465,7 +486,7 @@ def test_actor_registry_api_review_and_status(client, team, monkeypatch):
     assert client.post(approve, headers=H["Analyst"], json=REVIEW).status_code == 403          # role
     assert client.post(approve, headers=H["Outsider"], json=REVIEW).status_code == 404         # tenant
     r = client.post(approve, headers=H["Partner"], json={**REVIEW, "confirmations": ["no_proxy"]})
-    assert r.status_code == 422 and "free_pricing_verified" in r.json()["missing"]
+    assert r.status_code == 422 and "pricing_verified" in r.json()["missing"]
     ok = client.post(approve, headers=H["Partner"], json=REVIEW).json()
     assert ok["status"] == "approved" and ok["reviewer"] == "Synthetic Reviewer"
     assert [a["id"] for a in client.get(f"{url}?workspace_id={ws}", headers=H["Viewer"]).json()["items"]] == [entry["id"]]
@@ -485,3 +506,15 @@ def test_actor_registry_api_review_and_status(client, team, monkeypatch):
     assert r.status_code == 201 and r.json()["status"] == "inactive"
     assert client.post(f"{url}/{entry['id']}/revoke", headers=H["Admin"]).json()["status"] == "revoked"
     assert client.get(f"/api/v2/consumer-intel/apify/runs?workspace_id={ws}", headers=H["Viewer"]).json()["items"] == []
+
+
+def test_database_accepts_per_run_billed_actors_and_rejects_rentals(apify_env):
+    from sqlalchemy.exc import IntegrityError
+
+    s, srv, ws, c = apify_env
+    mock = ApifyMock(srv)
+    a = approved_actor(s, ws, pricing_model="pay_per_event")
+    assert run(apify_sub(s, c, srv, a))["error"] is None and len(mock.posts()) == 1
+    with pytest.raises(IntegrityError):
+        approved_actor(s, ws, build="9.9.9", pricing_model="rental")
+    s.rollback()

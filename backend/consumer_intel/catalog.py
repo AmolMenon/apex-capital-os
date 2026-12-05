@@ -197,9 +197,10 @@ SOURCES: dict[str, SourceDef] = {s.id: s for s in [
          "history": C("partial", UV, "Actor-dependent; bounded by max_items")},
         ("apify_actor_approved", "apify_budget_verified", "legal_basis_review"), ("api.apify.com",),
         ("Never used for declared coverage gaps (third-party Instagram/Facebook, X, TikTok, LinkedIn, marketplaces).",
-         "Free Actors only; hard monthly budget (default 0 = blocked) limited to the verified free allowance.",
+         "Free, pay-per-result or pay-per-event Actors (no rentals); hard total budget USD 15 (default 0 = "
+         "blocked until configured), enforced per run before start.",
          "No Apify Proxy, logins, cookies, fingerprinting or stealth; pinned builds.",
-         "Apify API contract and the account's free allowance are UNVERIFIED (apify.com unreachable at build).")),
+         "Apify API contract is UNVERIFIED (apify.com unreachable at build).")),
     SourceDef(
         "manual_import", "Manual import (CSV/JSON export or authorised data export)", ("any",), "manual_import",
         False, ("import",),

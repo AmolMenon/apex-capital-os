@@ -1,12 +1,16 @@
 """Apify spend control and run ledger.
 
-Hard monthly budget (settings.APIFY_MONTHLY_BUDGET_USD) defaults to 0, which blocks every
-run; it may be raised only to the verified free allowance (APIFY_BUDGET_VERIFIED_AT).
-Before a run starts, BOTH must hold, under a database-wide lock so two workers cannot
-reserve the same headroom:
+Hard TOTAL budget (settings.APIFY_TOTAL_BUDGET_USD; approved amount USD 15, lifetime,
+shared by all workspaces) defaults to 0, which blocks every run; raising it requires a
+recorded approval (APIFY_BUDGET_APPROVED_AT). Before a run starts, under a database-wide
+lock so two workers cannot reserve the same headroom:
 
-  local:  sum this month of (reported usage, else reserved cap) + this run's cap <= budget
-  remote: Apify's own monthly usage + this run's cap <= min(budget, account max)
+  local:  all-time sum of (reported usage, else reserved cap) + this run's cap <= budget
+  remote: Apify's own monthly usage + this run's cap <= the account's max monthly usage
+          (when Apify reports one)
+
+Runs started outside Apex (e.g. by hand in the Apify Console) are not in the local
+ledger; the remote check is the only guard for those.
 
 The cap is reserved in ci_apify_runs before the start request is sent. If the start
 outcome is unknown (network error), the reservation stays and the subscription is
@@ -14,7 +18,6 @@ blocked until an operator reviews it: the run may exist and must not be started 
 """
 from __future__ import annotations
 
-from datetime import datetime
 from typing import Callable, Optional
 
 from sqlalchemy import func, text
@@ -29,21 +32,17 @@ BUDGET_LOCK_KEY = 0x41504659   # 'APFY': serialises budget reservations across w
 OPEN_STATES = ("reserved", "start_unknown", "READY", "RUNNING", "TIMING-OUT", "ABORTING")
 
 
-def monthly_budget() -> float:
-    if not settings.APIFY_BUDGET_VERIFIED_AT:
+def total_budget() -> float:
+    if not settings.APIFY_BUDGET_APPROVED_AT:
         return 0.0
-    return max(0.0, float(settings.APIFY_MONTHLY_BUDGET_USD))
+    return max(0.0, float(settings.APIFY_TOTAL_BUDGET_USD))
 
 
-def month_start(now: datetime) -> datetime:
-    return datetime(now.year, now.month, 1)
-
-
-def month_spend(db, now: datetime) -> float:
-    """Reported usage, or the reserved cap where usage is unknown, for runs this month
-    (all workspaces: the budget belongs to the single Apify account)."""
+def total_spend(db) -> float:
+    """Reported usage, or the reserved cap where usage is unknown, of every run Apex ever
+    started (all workspaces: the budget belongs to the single Apify account)."""
     v = db.query(func.coalesce(func.sum(func.coalesce(CIApifyRun.usage_usd, CIApifyRun.charge_cap_usd)), 0.0)) \
-        .filter(CIApifyRun.started_at >= month_start(now), CIApifyRun.mode == "run").scalar()
+        .filter(CIApifyRun.mode == "run").scalar()
     return float(v or 0.0)
 
 
@@ -68,7 +67,7 @@ class ApifyLedger:
 
     def reserve(self, remote_limits: Callable[[], tuple[float, Optional[float]]]) -> dict:
         cap = float(self.actor["max_charge_usd_per_run"])
-        budget = monthly_budget()
+        budget = total_budget()
         if budget <= 0:
             raise PolicyBlocked("apify_budget_not_configured")
         if cap > budget:
@@ -77,12 +76,11 @@ class ApifyLedger:
         try:
             db.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": BUDGET_LOCK_KEY})
             now = self.clock()
-            if month_spend(db, now) + cap > budget + 1e-9:
+            if total_spend(db) + cap > budget + 1e-9:
                 raise PolicyBlocked("apify_budget_exhausted")
             usage, account_max = remote_limits()
-            effective = min(budget, account_max) if account_max is not None else budget
-            if usage + cap > effective + 1e-9:
-                raise PolicyBlocked("apify_budget_exhausted")
+            if account_max is not None and usage + cap > account_max + 1e-9:
+                raise PolicyBlocked("apify_account_limit_reached")
             r = CIApifyRun(workspace_id=self.ws, subscription_id=self.sub, actor_entry_id=self.actor["id"],
                            actor_id=self.actor["actor_id"], build=self.actor["build"], mode="run", status="reserved",
                            charge_cap_usd=cap, items_read=0, started_at=now)

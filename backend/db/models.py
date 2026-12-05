@@ -1118,13 +1118,14 @@ class CIEvent(Base):
 
 class CIApifyActor(Base):
     """An Apify Actor approved for one workspace after review (terms, implementation,
-    pricing, no proxies/logins/fingerprinting). Only free Actors; pinned build."""
+    pricing, no proxies/logins/fingerprinting). Free or per-run-billed Actors only (no
+    rentals: their fees are charged outside runs and cannot be capped); pinned build."""
     __tablename__ = "ci_apify_actors"
     __table_args__ = (
         UniqueConstraint("workspace_id", "actor_id", "build", name="uq_ci_apify_actors_ws_actor_build"),
         UniqueConstraint("workspace_id", "id", name="uq_ci_apify_actors_ws_id"),
         CheckConstraint("status IN ('pending', 'approved', 'revoked')", name="ck_ci_apify_actors_status"),
-        CheckConstraint("pricing_model = 'free'", name="ck_ci_apify_actors_free_only"),
+        CheckConstraint("pricing_model IN ('free', 'pay_per_result', 'pay_per_event')", name="ck_ci_apify_actors_pricing"),
         CheckConstraint("collection_method IN ('official_api', 'public_html', 'rss')",
                         name="ck_ci_apify_actors_method"),
         CheckConstraint("max_charge_usd_per_run > 0", name="ck_ci_apify_actors_charge_cap"),
