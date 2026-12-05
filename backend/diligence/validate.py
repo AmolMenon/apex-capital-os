@@ -50,8 +50,9 @@ class Validator:
         return self._segments[segment_id]
 
     def source_class(self, seg: dict) -> str:
-        fmt = seg["filename"].rsplit(".", 1)[-1].lower() if "." in seg["filename"] else None
-        return "presentation" if self._playbook.is_presentation(seg["filename"], fmt) else "data_room"
+        from diligence.playbook import classify_source
+
+        return classify_source(self._playbook, seg["filename"], seg.get("provenance"))
 
     def ref(self, r: DraftRef) -> Optional[QuoteRef]:
         self.report.refs_checked += 1
@@ -95,6 +96,8 @@ class Validator:
                 basis, issues = "unverified", ["evidence_not_verified"]
             elif all(self.ref_class(q) == "presentation" for q in refs):
                 basis, issues = "management_claim", ["presentation_only"]
+            elif all(self.ref_class(q) == "public_consumer" for q in refs):
+                issues = ["public_consumer_source"]   # what consumers said, not a company fact
         elif basis == "management_claim" and not refs:
             basis, issues = "unverified", ["evidence_not_verified"]
         elif basis == "inference" and not refs and not derived:

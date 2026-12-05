@@ -773,12 +773,19 @@ def _tsvector_sqlite(type_, compiler, **kw):
 
 class DocDocument(Base):
     __tablename__ = "doc_documents"
-    __table_args__ = (UniqueConstraint("decision_id", "filename", name="uq_doc_documents_decision_filename"),)
+    __table_args__ = (
+        UniqueConstraint("decision_id", "filename", name="uq_doc_documents_decision_filename"),
+        CheckConstraint("provenance IS NULL OR provenance IN ('record', 'third_party', 'company_narrative', "
+                        "'presentation', 'public_consumer')", name="ck_doc_documents_provenance"),
+    )
     id = Column(Integer, primary_key=True)
     public_id = Column(String(36), nullable=False, unique=True, index=True)
     workspace_id = Column(Integer, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
     decision_id = Column(Integer, ForeignKey("decisions.id", ondelete="CASCADE"), nullable=False, index=True)
     filename = Column(String(255), nullable=False)
+    # Provenance tagged at upload (record | third_party | company_narrative | presentation) or
+    # public_consumer for Apex-generated consumer evidence packs. NULL: legacy filename heuristic.
+    provenance = Column(String(30), nullable=True)
     created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     created_at = Column(DateTime, nullable=False)
     updated_at = Column(DateTime, nullable=False)
@@ -917,6 +924,8 @@ class CICompany(Base):
     name = Column(String(200), nullable=False)
     slug = Column(String(80), nullable=False)
     status = Column(String(20), nullable=False, default="active")
+    decision_id = Column(Integer, ForeignKey("decisions.id", ondelete="SET NULL", name="fk_ci_companies_decision"),
+                         nullable=True, index=True)          # the deal this company's evidence feeds
     created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     created_at = Column(DateTime, nullable=False)
     updated_at = Column(DateTime, nullable=False)
@@ -1201,3 +1210,40 @@ class CIApifyRun(Base):
     ingested_at = Column(DateTime, nullable=True)
     reviewed_at = Column(DateTime, nullable=True)            # operator acknowledged a billing overrun
     review_note = Column(Text, nullable=True)
+
+
+class CIItemAnalysis(Base):
+    """Rule-based analysis of one collected item (append-only; one row per analyzer version)."""
+    __tablename__ = "ci_item_analysis"
+    __table_args__ = (
+        UniqueConstraint("item_id", "analyzer_version", name="uq_ci_item_analysis_item_version"),
+        ForeignKeyConstraint(["workspace_id", "item_id"], ["ci_items.workspace_id", "ci_items.id"],
+                             ondelete="CASCADE", name="fk_ci_item_analysis_item"),
+        CheckConstraint("sentiment IN ('positive', 'negative', 'mixed', 'neutral')",
+                        name="ck_ci_item_analysis_sentiment"),
+    )
+    id = Column(Integer, primary_key=True)
+    workspace_id = Column(Integer, nullable=False, index=True)
+    company_id = Column(Integer, nullable=False, index=True)
+    item_id = Column(Integer, nullable=False, index=True)
+    analyzer_version = Column(String(30), nullable=False)
+    sentiment = Column(String(10), nullable=False)
+    score = Column(Float, nullable=False)
+    cues = Column(JSONB, nullable=False)
+    aspects = Column(JSONB, nullable=False)
+    signals = Column(JSONB, nullable=False)
+    products = Column(JSONB, nullable=False)
+    analyzed_at = Column(DateTime, nullable=False)
+
+
+class DiligenceConsumerSnapshot(Base):
+    """Consumer-intelligence findings frozen when a diligence run starts (insert-only), so
+    the run's analysis and memo are reproducible whatever is collected later."""
+    __tablename__ = "diligence_consumer_snapshots"
+    id = Column(Integer, primary_key=True)
+    run_id = Column(Integer, ForeignKey("diligence_runs.id", ondelete="CASCADE"), nullable=False, unique=True)
+    workspace_id = Column(Integer, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    ci_company_id = Column(Integer, ForeignKey("ci_companies.id", ondelete="SET NULL"), nullable=True)
+    evidence_document_id = Column(String(36), nullable=True)   # the generated consumer evidence pack
+    snapshot = Column(JSONB, nullable=False)
+    created_at = Column(DateTime, nullable=False)

@@ -37,6 +37,9 @@ TABLE_PRIVILEGES = {
         "ci_apify_actors", "ci_apify_runs")},
     "ci_source_health": frozenset({"SELECT", "INSERT"}),
     "ci_events": frozenset({"SELECT", "INSERT"}),
+    # Pilot: rule-based consumer analysis and per-run consumer snapshots are append-only.
+    "ci_item_analysis": frozenset({"SELECT", "INSERT"}),
+    "diligence_consumer_snapshots": frozenset({"SELECT", "INSERT"}),
 }
 
 # Privileges that must never be held on any table by the runtime role.

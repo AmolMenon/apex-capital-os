@@ -83,6 +83,19 @@ class Playbook(BaseModel):
             k in name for k in self.presentation_sources.filename_keywords)
 
 
+def classify_source(playbook: "Playbook", filename: str, provenance: Optional[str]) -> str:
+    """data_room | presentation | public_consumer. Provenance tagged at upload wins over the
+    filename heuristic; company narrative counts as presentation (not independent)."""
+    if provenance == "public_consumer":
+        return "public_consumer"
+    if provenance in ("presentation", "company_narrative"):
+        return "presentation"
+    if provenance in ("record", "third_party"):
+        return "data_room"
+    fmt = filename.rsplit(".", 1)[-1].lower() if "." in filename else None
+    return "presentation" if playbook.is_presentation(filename, fmt) else "data_room"
+
+
 class PlaybookError(ValueError):
     pass
 

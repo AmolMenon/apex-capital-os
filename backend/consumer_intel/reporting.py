@@ -15,10 +15,17 @@ from consumer_intel.health import coverage
 from db.models import CIBatch, CIItem
 
 DOWNSTREAM_STATUS = {
-    "computed": False,
-    "statement": "Sentiment, conversation and company-level intelligence are NOT computed: no such system exists "
-                 "in Apex yet. New items are queued (processing_status='pending') for the planned layers.",
+    "computed": "rule_based_v1",
+    "statement": "Sentiment, complaints, intent, switching, competitor and campaign signals are computed by a "
+                 "rule-based lexicon (consumer_intel/analysis.py). Model-based conversation intelligence is not "
+                 "built; see 'not_yet_built' in the insights.",
 }
+
+
+def _insights(db, company, start, end) -> dict:
+    from consumer_intel.analysis import insights
+
+    return insights(db, company, since=start, until=end)
 
 
 def month_bounds(month: str) -> tuple[datetime, datetime]:
@@ -56,5 +63,6 @@ def monthly_report(db, company, month: str) -> dict:
         "engagement_note": "Engagement counts (likes, replies) measure reach, not corroboration; repeated or viral "
                            "copies of one post are linked as duplicates and counted once.",
         "downstream_intelligence": DOWNSTREAM_STATUS,
+        "insights": _insights(db, company, start, end),
         "coverage": coverage(db, company),
     }

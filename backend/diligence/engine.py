@@ -12,9 +12,9 @@ from typing import Callable
 
 from diligence import figure_checks
 from diligence import financials as FX
-from diligence.playbook import Playbook, StageConfig
+from diligence.playbook import classify_source, Playbook, StageConfig
 from diligence.schemas import (
-    RECOMMENDATION_ORDER, CompetitionDraft, Competitor, Contradiction, Figure, FiguresDraft, Finding, FoundersDraft,
+    RECOMMENDATION_ORDER, CompetitionDraft, DraftRef, Competitor, Contradiction, Figure, FiguresDraft, Finding, FoundersDraft,
     Gap, IntakeDraft, MarketDraft, MarketSize, Memo, MemoDraft, Metric, Objection, ObjectionResponse, Person,
     ProfileField, RedTeamDraft, Risk, RiskDraft, StageDraft, StageOutput, Statement, ValidationReport,
 )
@@ -109,7 +109,7 @@ class StageEngine:
         ctx = self.state.digest(include_objections=cfg.id == "memo")
         ev = "\n\n".join(
             f"[S{e['segment_id']}] file={_safe(e['filename'])} | {_safe(e['anchor_label'])} | "
-            f"class={'presentation' if self.playbook.is_presentation(e['filename'], _ext(e['filename'])) else 'data_room'}"
+            f"class={classify_source(self.playbook, e['filename'], e.get('provenance'))}"
             f"\n{_safe(e['text'][:PACK_SEGMENT_CHARS])}" for e in pack)
         return f"<validated_context>\n{_safe(ctx)}\n</validated_context>\n\n<evidence>\n{ev or '(none)'}\n</evidence>"
 
@@ -226,6 +226,9 @@ class _Builder:
             q = self.v.ref(f.evidence)
             if q is None:
                 self.v.drop("figure_unverified")
+                continue
+            if self.v.ref_class(q) == "public_consumer":
+                self.v.drop("figure_from_public_consumer_source")   # consumer comments never feed financials
                 continue
             if not N.value_in_quote(f.value, q.quote):
                 self.v.drop("figure_value_not_in_quote")
@@ -366,6 +369,7 @@ class _Builder:
                               likelihood=r.likelihood, description=s, linked_ids=links, mitigants=mitigants,
                               origin="analysis"))
         risks += self._rule_risks()
+        risks += self._consumer_risks()
         covered = {i for r in risks for i in r.linked_ids}
         for c in [*self.state.all("contradictions"), *out.contradictions]:
             if c.id not in covered:
@@ -382,6 +386,23 @@ class _Builder:
                                   description=Statement(text=f"The data room does not provide: {g.item}.",
                                                         basis="unavailable")))
         return risks
+
+    def _consumer_risks(self) -> list[Risk]:
+        """Risks from the consumer-intelligence snapshot frozen at run start. Each must cite
+        comments in the Apex consumer evidence pack; every quote is re-verified here."""
+        snap = getattr(self.state, "consumer", None) or {}
+        out = []
+        for r in snap.get("risks") or []:
+            refs = [q for q in (self.v.ref(DraftRef(segment_id=int(x["segment_id"]), quote=x["quote"][:600]))
+                                for x in r.get("quotes") or []) if q is not None]
+            if not refs or r.get("category") not in self.pb.risk_categories:
+                self.v.drop("consumer_risk_without_verified_quote")
+                continue
+            out.append(Risk(id=self.nid("R"), title=r["title"][:200], category=r["category"], severity=r["severity"],
+                            likelihood=r.get("likelihood", "medium"), origin="deterministic", rule=r["code"],
+                            description=Statement(text=r["text"], basis="inference", evidence=refs,
+                                                  issues=["public_consumer_source"])))
+        return out
 
     def _rule_risks(self) -> list[Risk]:
         """Playbook threshold rules on the latest computed metrics / reported figures.

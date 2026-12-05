@@ -81,6 +81,7 @@ class Evidence:
     embedding_model: Optional[str]
     integrity_verified: bool = True
     latest_version: bool = True     # False: the document has a newer ready version (superseded text)
+    provenance: Optional[str] = None   # tagged at upload; public_consumer = Apex consumer evidence pack
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -154,6 +155,7 @@ def _rows(db, workspace_id, decision_id, ids):
     return db.execute(text("""
         SELECT s.id, s.kind, s.anchor, s.anchor_label, s.text, s.text_sha256, v.public_id AS version_id,
                v.version_no, v.content_sha256, v.embedding_model, d.public_id AS document_id, d.filename,
+               d.provenance,
                encode(sha256(convert_to(s.text, 'UTF8')), 'hex') = s.text_sha256 AS intact,
                NOT EXISTS (SELECT 1 FROM doc_versions n WHERE n.document_id = v.document_id AND n.status = 'ready'
                            AND n.version_no > v.version_no) AS latest
@@ -167,4 +169,4 @@ def _evidence(r, score, k_rank, s_rank) -> Evidence:
                     filename=r.filename, content_sha256=r.content_sha256, text_sha256=r.text_sha256,
                     anchor=r.anchor, anchor_label=r.anchor_label, kind=r.kind, text=r.text, score=score,
                     keyword_rank=k_rank, semantic_rank=s_rank, embedding_model=r.embedding_model,
-                    integrity_verified=bool(r.intact), latest_version=bool(r.latest))
+                    integrity_verified=bool(r.intact), latest_version=bool(r.latest), provenance=r.provenance)

@@ -135,7 +135,10 @@ def start_run(decision_id: int, body: RunCreate, db: Session = Depends(get_db), 
         BudgetService(db).ensure_available(workspace_id)
     except BudgetExhausted as exc:
         raise _problem(exc)
-    return _view(db, store.create_run(db, user, decision_id, workspace_id, body.playbook))
+    from consumer_intel.diligence_bridge import snapshot_for_decision
+
+    snap = snapshot_for_decision(db, workspace_id, decision_id)
+    return _view(db, store.create_run(db, user, decision_id, workspace_id, body.playbook, consumer_snapshot=snap))
 
 
 @router.get("/decisions/{decision_id}/diligence-runs", response_model=list[RunView])

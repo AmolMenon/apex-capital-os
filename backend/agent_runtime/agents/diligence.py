@@ -77,6 +77,7 @@ class DiligenceWorkflowAgent(Agent):
         run = ctx.tool("diligence_run", run_id=inp.run_id)
         playbook = load_playbook(run["playbook_id"])
         state = RunState([StageOutput.model_validate(o) for o in run["stages"].values()])
+        state.consumer = run.get("consumer")
         ctx.tool("diligence_update_run", run_id=inp.run_id, status="running")
         for seq, stage in enumerate(STAGE_ORDER, start=1):
             if stage in state.outputs:

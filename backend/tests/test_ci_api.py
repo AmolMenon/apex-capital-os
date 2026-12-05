@@ -238,7 +238,7 @@ def test_manual_import_email_upload_coverage_report_and_handoff(client, team):
     from agent_runtime.common import utcnow
     month = utcnow().strftime("%Y-%m")
     rep = client.get(f"/api/v2/consumer-intel/companies/{a}/reports/monthly?month={month}", headers=H["Viewer"]).json()
-    assert rep["downstream_intelligence"]["computed"] is False
+    assert rep["downstream_intelligence"]["computed"] == "rule_based_v1"   # labelled method, not a model
     assert rep["ingestion"]["unique_items"] == 3 and rep["ingestion"]["by_source"]["manual_import"] == 2
     assert "sentiment" not in json.dumps(rep["ingestion"]).lower()
 

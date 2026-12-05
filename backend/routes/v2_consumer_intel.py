@@ -138,7 +138,7 @@ class ProcessingResults(BaseModel):
 # ------------------------------------------------------------------ views
 def _company_view(c: CICompany) -> dict:
     return {"id": c.public_id, "workspace_id": c.workspace_id, "name": c.name, "slug": c.slug, "status": c.status,
-            "created_at": _iso(c.created_at)}
+            "decision_id": c.decision_id, "created_at": _iso(c.created_at)}
 
 
 def _sub_view(s: CISubscription) -> dict:
@@ -795,6 +795,69 @@ def company_coverage(company_id: str, db: Session = Depends(get_db), user=Depend
 def company_monthly(company_id: str, month: str = Query(pattern=r"^\d{4}-(0[1-9]|1[0-2])$"),
                     db: Session = Depends(get_db), user=Depends(get_current_active_user)):
     return monthly_report(db, access.company(db, user, company_id, "read"), month)
+
+
+# ------------------------------------------------------------------ analysis and diligence bridge
+class DealLink(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    decision_id: Optional[int] = None      # null unlinks
+
+
+@router.post("/companies/{company_id}/analyse")
+def analyse_company(company_id: str, db: Session = Depends(get_db), user=Depends(get_current_active_user)):
+    from consumer_intel.analysis import analyse_pending
+
+    c = access.company(db, user, company_id, "configure")
+    out = analyse_pending(db, c)
+    access.audit(db, user, c.workspace_id, c.id, "analysis_run", **out)
+    db.commit()
+    return out
+
+
+@router.get("/companies/{company_id}/insights")
+def company_insights(company_id: str, db: Session = Depends(get_db), user=Depends(get_current_active_user)):
+    from consumer_intel.analysis import insights
+
+    c = access.company(db, user, company_id, "read")
+    out = insights(db, c)
+    out["coverage"] = coverage(db, c)
+    return out
+
+
+@router.post("/companies/{company_id}/link-deal")
+def link_deal(company_id: str, body: DealLink, db: Session = Depends(get_db), user=Depends(get_current_active_user)):
+    from db.models import Decision
+
+    c = access.company(db, user, company_id, "configure")
+    if body.decision_id is not None:
+        d = db.get(Decision, body.decision_id)
+        if d is None or d.workspace_id != c.workspace_id:      # same tenant only; 404 like any foreign object
+            raise access.NOT_FOUND
+        other = db.query(CICompany).filter(CICompany.decision_id == body.decision_id, CICompany.id != c.id).first()
+        if other is not None:
+            raise Problem(409, "DEAL_ALREADY_LINKED", "Another consumer-intelligence company feeds this deal")
+    c.decision_id, c.updated_at = body.decision_id, utcnow()
+    access.audit(db, user, c.workspace_id, c.id, "deal_linked", decision_id=body.decision_id)
+    db.commit()
+    return {"company": c.public_id, "decision_id": c.decision_id}
+
+
+@router.post("/companies/{company_id}/evidence-pack", status_code=201)
+def evidence_pack(company_id: str, db: Session = Depends(get_db), user=Depends(get_current_active_user)):
+    from consumer_intel.diligence_bridge import PackError, publish_evidence_pack
+
+    c = access.company(db, user, company_id, "configure")
+    try:
+        require_secure_author_key()
+        out = publish_evidence_pack(db, user, c)
+    except PackError as exc:
+        raise Problem(409, exc.code.upper(), "Evidence pack not published", exc.code)
+    except IngestionRefused as exc:
+        raise Problem(503, "INGESTION_NOT_CONFIGURED", "Consumer-intelligence ingestion is not configured", exc.code)
+    access.audit(db, user, c.workspace_id, c.id, "evidence_pack_published", document=out["document_id"],
+                 version=out["version_id"], items=out["items_included"])
+    db.commit()
+    return out
 
 
 # ------------------------------------------------------------------ processing hand-off
