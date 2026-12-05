@@ -31,6 +31,7 @@ _VALUE_PATTERNS = [
     re.compile(r"\bxox[abprs]-[A-Za-z0-9-]{10,}"),                                   # Slack token
     re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b"),                                    # AWS access key id
     re.compile(r"\bsk-[A-Za-z0-9_-]{20,}"),                                          # common API secret keys
+    re.compile(r"\bapify_api_[A-Za-z0-9]{10,}"),                                     # Apify API token
     re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
 ]
 _URL_RX = re.compile(r"https?://[^\s\"'<>]+", re.I)

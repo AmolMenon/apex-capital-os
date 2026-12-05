@@ -189,6 +189,18 @@ SOURCES: dict[str, SourceDef] = {s.id: s for s in [
         ("allowlist_approval_terms_and_robots_reviewed",), (),
         ("robots.txt obeyed; crawl-delay honoured; no cookies, logins, proxies or evasion.",)),
     SourceDef(
+        "apify_actor", "Apify Actor (approved free Actors only; permitted sources only)",
+        ("youtube", "web", "forums", "rss"), "apify", True, ("apify",),
+        {"posts": C("partial", S, "per approved Actor; each Actor entry declares its own capabilities (max partial)"),
+         "comments": C("partial", S, "only if the approved Actor collects them from a permitted source"),
+         "replies": C("partial", S, "only if the approved Actor's dataset carries parent ids"),
+         "history": C("partial", UV, "Actor-dependent; bounded by max_items")},
+        ("apify_actor_approved", "apify_budget_verified", "legal_basis_review"), ("api.apify.com",),
+        ("Never used for declared coverage gaps (third-party Instagram/Facebook, X, TikTok, LinkedIn, marketplaces).",
+         "Free Actors only; hard monthly budget (default 0 = blocked) limited to the verified free allowance.",
+         "No Apify Proxy, logins, cookies, fingerprinting or stealth; pinned builds.",
+         "Apify API contract and the account's free allowance are UNVERIFIED (apify.com unreachable at build).")),
+    SourceDef(
         "manual_import", "Manual import (CSV/JSON export or authorised data export)", ("any",), "manual_import",
         False, ("import",),
         {"posts": C("yes", S), "comments": C("yes", S, "if present in the export"),

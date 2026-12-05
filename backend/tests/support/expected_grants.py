@@ -33,7 +33,8 @@ TABLE_PRIVILEGES = {
     # Consumer intelligence: collected evidence and configuration are never deleted by the
     # app; health observations and the audit trail are append-only.
     **{t: frozenset({"SELECT", "INSERT", "UPDATE"}) for t in (
-        "ci_companies", "ci_terms", "ci_subscriptions", "ci_allowlist", "ci_batches", "ci_items", "ci_rate_state")},
+        "ci_companies", "ci_terms", "ci_subscriptions", "ci_allowlist", "ci_batches", "ci_items", "ci_rate_state",
+        "ci_apify_actors", "ci_apify_runs")},
     "ci_source_health": frozenset({"SELECT", "INSERT"}),
     "ci_events": frozenset({"SELECT", "INSERT"}),
 }

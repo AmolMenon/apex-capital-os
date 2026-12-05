@@ -1114,3 +1114,81 @@ class CIEvent(Base):
     action = Column(String(60), nullable=False)
     detail = Column(JSONB, nullable=True)            # ids, codes, counts; never content or secrets
     created_at = Column(DateTime, nullable=False)
+
+
+class CIApifyActor(Base):
+    """An Apify Actor approved for one workspace after review (terms, implementation,
+    pricing, no proxies/logins/fingerprinting). Only free Actors; pinned build."""
+    __tablename__ = "ci_apify_actors"
+    __table_args__ = (
+        UniqueConstraint("workspace_id", "actor_id", "build", name="uq_ci_apify_actors_ws_actor_build"),
+        UniqueConstraint("workspace_id", "id", name="uq_ci_apify_actors_ws_id"),
+        CheckConstraint("status IN ('pending', 'approved', 'revoked')", name="ck_ci_apify_actors_status"),
+        CheckConstraint("pricing_model = 'free'", name="ck_ci_apify_actors_free_only"),
+        CheckConstraint("collection_method IN ('official_api', 'public_html', 'rss')",
+                        name="ck_ci_apify_actors_method"),
+        CheckConstraint("max_charge_usd_per_run > 0", name="ck_ci_apify_actors_charge_cap"),
+    )
+    id = Column(Integer, primary_key=True)
+    public_id = Column(String(36), nullable=False, unique=True, index=True)
+    workspace_id = Column(Integer, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    actor_id = Column(String(200), nullable=False)          # username~actor-name
+    build = Column(String(60), nullable=False)               # pinned build/version, never "latest"
+    title = Column(String(200), nullable=False)
+    purpose = Column(Text, nullable=False)
+    collection_method = Column(String(20), nullable=False)
+    platforms = Column(JSONB, nullable=False)
+    allowed_input_hosts = Column(JSONB, nullable=False)     # every URL in the Actor input must be on these
+    input_template = Column(JSONB, nullable=False)
+    overridable_input_keys = Column(JSONB, nullable=False)
+    mapping = Column(JSONB, nullable=False)                  # dataset field -> RawItem field
+    capabilities = Column(JSONB, nullable=False)             # declared per approved Actor, capped at 'partial'
+    pricing_model = Column(String(20), nullable=False)
+    max_charge_usd_per_run = Column(Float, nullable=False)
+    timeout_s = Column(Integer, nullable=False)
+    memory_mb = Column(Integer, nullable=False)
+    max_items = Column(Integer, nullable=False)
+    status = Column(String(20), nullable=False)
+    terms_url = Column(String(500), nullable=True)
+    source_code_url = Column(String(500), nullable=True)
+    terms_reviewed_at = Column(DateTime, nullable=True)
+    implementation_reviewed_at = Column(DateTime, nullable=True)
+    reviewer = Column(String(200), nullable=True)
+    review_notes = Column(Text, nullable=True)
+    approved_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    approved_at = Column(DateTime, nullable=True)
+    created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime, nullable=False)
+    updated_at = Column(DateTime, nullable=False)
+
+
+class CIApifyRun(Base):
+    """Ledger of every Apify Actor run Apex starts or ingests: provenance, spend
+    accounting against the hard monthly budget, and resume without a second start."""
+    __tablename__ = "ci_apify_runs"
+    __table_args__ = (
+        UniqueConstraint("apify_run_id", name="uq_ci_apify_runs_run_id"),
+        ForeignKeyConstraint(["workspace_id", "subscription_id"],
+                             ["ci_subscriptions.workspace_id", "ci_subscriptions.id"],
+                             ondelete="CASCADE", name="fk_ci_apify_runs_subscription"),
+        ForeignKeyConstraint(["workspace_id", "actor_entry_id"],
+                             ["ci_apify_actors.workspace_id", "ci_apify_actors.id"],
+                             ondelete="CASCADE", name="fk_ci_apify_runs_actor"),
+        Index("ix_ci_apify_runs_started", "started_at"),
+    )
+    id = Column(Integer, primary_key=True)
+    workspace_id = Column(Integer, nullable=False, index=True)
+    subscription_id = Column(Integer, nullable=False, index=True)
+    actor_entry_id = Column(Integer, nullable=False)
+    apify_run_id = Column(String(100), nullable=True)        # null while the start request is in flight
+    dataset_id = Column(String(100), nullable=True)
+    actor_id = Column(String(200), nullable=False)
+    build = Column(String(60), nullable=False)
+    mode = Column(String(20), nullable=False)                # run | dataset
+    status = Column(String(30), nullable=False)              # reserved | READY | RUNNING | SUCCEEDED | FAILED | ...
+    charge_cap_usd = Column(Float, nullable=False)           # reserved against the budget until usage is known
+    usage_usd = Column(Float, nullable=True)                 # as reported by Apify
+    items_read = Column(Integer, nullable=False, default=0)  # dataset offset already ingested
+    started_at = Column(DateTime, nullable=False)
+    finished_at = Column(DateTime, nullable=True)
+    ingested_at = Column(DateTime, nullable=True)

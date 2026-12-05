@@ -25,6 +25,10 @@ from sqlalchemy.orm import Session
 from agent_runtime.common import utcnow
 from auth.dependencies import get_current_active_user
 from consumer_intel import access, catalog
+from consumer_intel.apify import credentials as apify_credentials
+from consumer_intel.apify.ledger import month_spend, monthly_budget
+from consumer_intel.apify.policy import CONFIRMATIONS as APIFY_CONFIRMATIONS
+from consumer_intel.apify.policy import ApifyPolicyError, build_input, validate_actor
 from consumer_intel.connectors.email_alerts import EmailRejected, parse_alert_email
 from consumer_intel.connectors.imports import PRESETS, ImportRejected, read_import
 from consumer_intel.fetcher import dev_environment, is_loopback
@@ -37,7 +41,7 @@ from consumer_intel.web.extract import ExtractionInvalid, validate_extraction
 from core.config import settings
 from core.problems import Problem
 from db.database import get_db
-from db.models import CIAllowlistEntry, CIBatch, CICompany, CIItem, CISubscription, CITerm
+from db.models import CIAllowlistEntry, CIApifyActor, CIApifyRun, CIBatch, CICompany, CIItem, CISubscription, CITerm
 
 router = APIRouter(prefix="/consumer-intel")
 MAX_UPLOAD = 20 * 1024 * 1024
@@ -175,6 +179,7 @@ def sources(user=Depends(get_current_active_user)):
     m = catalog.manifest()
     m["live_collection"] = settings.CI_LIVE_COLLECTION == "enabled" and bool(settings.CI_LIVE_COLLECTION_APPROVED_AT)
     m["import_presets"] = {k: ("unverified" if k == "social_searcher" else "generic") for k in PRESETS}
+    m["apify"] = _apify_status_view()
     return m
 
 
@@ -268,6 +273,18 @@ def _validate_subscription(db, c: CICompany, body: SubscriptionCreate) -> None:
                       fields=leaked)
     if find_secrets({"label": body.label, "legal_basis": body.legal_basis or ""}):
         raise Problem(422, "SECRET_IN_CONFIG", "Credential-like text is not accepted here")
+    if body.source_id == "apify_actor":
+        if body.secret_ref:
+            raise Problem(422, "INVALID_SECRET_REF", "The Apify token is deployment-level; secret_ref must be empty")
+        a = db.query(CIApifyActor).filter_by(public_id=str(body.config.get("actor_entry_id")),
+                                             workspace_id=c.workspace_id).first()
+        if a is None:
+            raise Problem(422, "UNKNOWN_APIFY_ACTOR", "config.actor_entry_id must name an Actor registry entry")
+        if not body.config.get("dataset_id"):
+            try:
+                build_input(_actor_dict(a), body.config.get("input"))
+            except ApifyPolicyError as exc:
+                raise Problem(422, "APIFY_INPUT_REFUSED", "Actor input refused by policy", exc.code)
     if body.source_id == "allowlisted_web":
         a = db.query(CIAllowlistEntry).filter_by(public_id=str(body.config.get("allowlist_id")),
                                                  workspace_id=c.workspace_id).first()
@@ -365,6 +382,165 @@ def block_subscription(sub_id: str, db: Session = Depends(get_db), user=Depends(
     s.next_run_at = None
     db.commit()
     return _sub_view(s)
+
+
+# ------------------------------------------------------------------ Apify (inactive until approved and budgeted)
+class ApifyActorCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    workspace_id: int
+    actor_id: str = Field(max_length=200)
+    build: str = Field(max_length=60)
+    title: str = Field(min_length=1, max_length=200)
+    purpose: str = Field(min_length=10, max_length=4000)
+    collection_method: Literal["official_api", "public_html", "rss"]
+    platforms: list[str] = Field(min_length=1, max_length=10)
+    allowed_input_hosts: list[str] = Field(min_length=1, max_length=50)
+    input_template: dict = Field(default_factory=dict)
+    overridable_input_keys: list[str] = Field(default_factory=list, max_length=50)
+    mapping: dict
+    capabilities: dict
+    pricing_model: Literal["free"]
+    max_charge_usd_per_run: float = Field(gt=0, le=100)
+    timeout_s: int = Field(default=600, ge=60, le=3600)
+    memory_mb: int = Field(default=1024, ge=128, le=4096)
+    max_items: int = Field(default=1000, ge=1, le=20000)
+    terms_url: Optional[str] = Field(default=None, max_length=500)
+    source_code_url: Optional[str] = Field(default=None, max_length=500)
+
+
+class ApifyActorApproval(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    terms_url: str = Field(min_length=8, max_length=500)
+    source_code_url: Optional[str] = Field(default=None, max_length=500)
+    terms_reviewed_at: datetime
+    implementation_reviewed_at: datetime
+    reviewer: str = Field(min_length=2, max_length=200)
+    review_notes: str = Field(min_length=20, max_length=4000)
+    confirmations: list[str]
+
+
+def _actor_dict(a: CIApifyActor) -> dict:
+    return {c.name: getattr(a, c.name) for c in CIApifyActor.__table__.columns}
+
+
+def _actor_view(a: CIApifyActor) -> dict:
+    d = _actor_dict(a)
+    d.pop("id")
+    d["id"] = d.pop("public_id")
+    for k in ("terms_reviewed_at", "implementation_reviewed_at", "approved_at", "created_at", "updated_at"):
+        d[k] = _iso(d[k])
+    return d
+
+
+def _apify_status_view(db=None) -> dict:
+    out = {"token": apify_credentials.status(), "monthly_budget_usd": monthly_budget(),
+           "budget_verified_at": settings.APIFY_BUDGET_VERIFIED_AT,
+           "runs_blocked": monthly_budget() <= 0 or not apify_credentials.status()["configured"],
+           "api_contract": "unverified"}
+    if db is not None:
+        out["month_spend_or_reserved_usd"] = round(month_spend(db, utcnow()), 4)
+    return out
+
+
+@router.get("/apify/status")
+def apify_status(db: Session = Depends(get_db), user=Depends(get_current_active_user)):
+    access.require_role(user, "read")
+    return _apify_status_view(db)
+
+
+def _validate_actor_or_422(db, workspace_id: int, entry: dict) -> None:
+    from consumer_intel.runner import approved_domains
+
+    if find_secrets({k: entry.get(k) for k in ("input_template", "mapping", "terms_url", "source_code_url",
+                                                "purpose", "title")}):
+        raise Problem(422, "SECRET_IN_CONFIG", "Credential-like values are not accepted in Actor entries")
+    try:
+        validate_actor(entry, approved_domains(db, workspace_id), monthly_budget())
+    except ApifyPolicyError as exc:
+        raise Problem(422, "APIFY_ACTOR_REFUSED", "Actor refused by policy", exc.code)
+
+
+@router.post("/apify/actors", status_code=201)
+def create_apify_actor(body: ApifyActorCreate, db: Session = Depends(get_db), user=Depends(get_current_active_user)):
+    access.require_workspace(db, user, body.workspace_id, "configure")
+    entry = body.model_dump()
+    entry["allowed_input_hosts"] = [h.strip().lower() for h in entry["allowed_input_hosts"]]
+    _validate_actor_or_422(db, body.workspace_id, entry)
+    if db.query(CIApifyActor).filter_by(workspace_id=body.workspace_id, actor_id=body.actor_id,
+                                        build=body.build).first():
+        raise Problem(409, "DUPLICATE", "This Actor build is already registered")
+    now = utcnow()
+    a = CIApifyActor(public_id=str(uuid.uuid4()), status="pending", created_by=user.id, created_at=now,
+                     updated_at=now, **{k: v for k, v in entry.items() if k != "workspace_id"},
+                     workspace_id=body.workspace_id)
+    db.add(a)
+    access.audit(db, user, a.workspace_id, None, "apify_actor_requested", entry=a.public_id, actor=a.actor_id,
+                 build=a.build)
+    db.commit()
+    return _actor_view(a)
+
+
+@router.get("/apify/actors")
+def list_apify_actors(workspace_id: int, db: Session = Depends(get_db), user=Depends(get_current_active_user)):
+    access.require_workspace(db, user, workspace_id, "read")
+    rows = db.query(CIApifyActor).filter_by(workspace_id=workspace_id).order_by(CIApifyActor.id).all()
+    return {"items": [_actor_view(a) for a in rows]}
+
+
+def _actor_entry(db, user, entry_id: str, action: str) -> CIApifyActor:
+    a = db.query(CIApifyActor).filter_by(public_id=entry_id).first()
+    if a is None:
+        raise access.NOT_FOUND
+    access.require_workspace(db, user, a.workspace_id, action)
+    return a
+
+
+@router.post("/apify/actors/{entry_id}/approve")
+def approve_apify_actor(entry_id: str, body: ApifyActorApproval, db: Session = Depends(get_db),
+                        user=Depends(get_current_active_user)):
+    a = _actor_entry(db, user, entry_id, "approve")
+    if a.status != "pending":
+        raise Problem(409, "INVALID_STATE", f"Entry is {a.status}")
+    if a.created_by == user.id:
+        raise Problem(403, "SELF_APPROVAL", "The requester cannot approve their own Actor entry")
+    missing = sorted(set(APIFY_CONFIRMATIONS) - set(body.confirmations))
+    if missing:
+        raise Problem(422, "PREREQUISITES_UNCONFIRMED", "Every Actor review item must be confirmed", missing=missing)
+    now = utcnow()
+    if body.terms_reviewed_at.replace(tzinfo=None) > now or body.implementation_reviewed_at.replace(tzinfo=None) > now:
+        raise Problem(422, "REVIEW_IN_FUTURE", "Review dates cannot be in the future")
+    if find_secrets({"terms_url": body.terms_url, "source_code_url": body.source_code_url or "",
+                     "review_notes": body.review_notes}):
+        raise Problem(422, "SECRET_IN_CONFIG", "Credential-like values are not accepted in review records")
+    _validate_actor_or_422(db, a.workspace_id, _actor_dict(a))     # re-check against current policy
+    a.terms_url, a.source_code_url, a.reviewer, a.review_notes = (body.terms_url, body.source_code_url,
+                                                                  body.reviewer, body.review_notes)
+    a.terms_reviewed_at = body.terms_reviewed_at.replace(tzinfo=None)
+    a.implementation_reviewed_at = body.implementation_reviewed_at.replace(tzinfo=None)
+    a.status, a.approved_by, a.approved_at, a.updated_at = "approved", user.id, now, now
+    access.audit(db, user, a.workspace_id, None, "apify_actor_approved", entry=a.public_id,
+                 confirmations=sorted(body.confirmations))
+    db.commit()
+    return _actor_view(a)
+
+
+@router.post("/apify/actors/{entry_id}/revoke")
+def revoke_apify_actor(entry_id: str, db: Session = Depends(get_db), user=Depends(get_current_active_user)):
+    a = _actor_entry(db, user, entry_id, "approve")
+    a.status, a.updated_at = "revoked", utcnow()
+    access.audit(db, user, a.workspace_id, None, "apify_actor_revoked", entry=a.public_id)
+    db.commit()
+    return _actor_view(a)
+
+
+@router.get("/apify/runs")
+def list_apify_runs(workspace_id: int, db: Session = Depends(get_db), user=Depends(get_current_active_user)):
+    access.require_workspace(db, user, workspace_id, "read")
+    rows = db.query(CIApifyRun).filter_by(workspace_id=workspace_id).order_by(CIApifyRun.id.desc()).limit(200).all()
+    return {"items": [{"id": r.id, "apify_run_id": r.apify_run_id, "dataset_id": r.dataset_id, "actor_id": r.actor_id,
+                       "build": r.build, "mode": r.mode, "status": r.status, "charge_cap_usd": r.charge_cap_usd,
+                       "usage_usd": r.usage_usd, "items_read": r.items_read, "started_at": _iso(r.started_at),
+                       "finished_at": _iso(r.finished_at), "ingested_at": _iso(r.ingested_at)} for r in rows]}
 
 
 # ------------------------------------------------------------------ allowlist

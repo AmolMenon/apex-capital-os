@@ -8,12 +8,13 @@ from consumer_intel.connectors.official import (AppleReviewsConnector, BlueskyCo
                                                 GoogleBusinessProfileOwnedConnector, GooglePlayOwnedConnector,
                                                 HackerNewsConnector, MastodonConnector, MetaGraphOwnedConnector,
                                                 RedditConnector, YouTubeConnector)
+from consumer_intel.apify.connector import ApifyActorConnector
 from consumer_intel.web.crawl import AllowlistedWebConnector
 
 _ALL = (YouTubeConnector, RedditConnector, BlueskyConnector, MastodonConnector, HackerNewsConnector,
         AppleReviewsConnector, MetaGraphOwnedConnector, GoogleBusinessProfileOwnedConnector,
         GooglePlayOwnedConnector, FeedConnector, GoogleAlertsFeedConnector, TalkwalkerAlertsFeedConnector,
-        AllowlistedWebConnector)
+        AllowlistedWebConnector, ApifyActorConnector)
 CONNECTORS: dict[str, type[Connector]] = {c.source_id: c for c in _ALL}
 
 

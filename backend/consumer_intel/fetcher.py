@@ -223,8 +223,18 @@ class PoliteFetcher:
         """Form POST, used only for OAuth client-credential token exchanges."""
         return self._request("POST", url, data=data, headers=headers, basic=basic)
 
+    def post_json(self, url: str, body, *, params: Optional[dict] = None, bearer: Optional[str] = None,
+                  headers: Optional[dict] = None) -> Response:
+        """JSON POST (Apify run start / abort). Same policy as every other request."""
+        import json as _json
+
+        hdrs = {"Content-Type": "application/json", **(headers or {})}
+        # never retried: repeating a run-start could start (and pay for) a second run
+        return self._request("POST", url, params=params, data=_json.dumps(body).encode(), headers=hdrs,
+                             bearer=bearer, retry=False)
+
     def _request(self, method: str, url: str, *, params=None, data=None, headers=None, bearer=None,
-                 basic=None) -> Response:
+                 basic=None, retry: bool = True) -> Response:
         parts = urlsplit(url)
         if parts.scheme not in ("http", "https"):
             raise PolicyBlocked("scheme_not_allowed")
@@ -257,7 +267,9 @@ class PoliteFetcher:
             self._record(host, ok=False)
             if resp.status in (401, 403):
                 raise AccessFailed("access_denied", resp.status)
-            if resp.status in (429, 500, 502, 503, 504) and attempt < self.max_retries:
+            if resp.status == 402:
+                raise AccessFailed("payment_required", 402)
+            if retry and resp.status in (429, 500, 502, 503, 504) and attempt < self.max_retries:
                 attempt += 1
                 self.sleep(self._retry_after(resp, attempt))
                 continue

@@ -20,7 +20,7 @@ import os
 import re
 import time
 from datetime import timedelta
-from typing import Callable, Optional
+from typing import Callable
 from urllib.parse import urlsplit
 
 from agent_runtime.common import utcnow
@@ -51,7 +51,15 @@ class RunRefused(Exception):
         self.code = code
 
 
-def resolve_secret(sub: CISubscription) -> Optional[str]:
+def resolve_secret(sub: CISubscription):
+    if sub.source_id == "apify_actor":
+        if sub.secret_ref:
+            raise PolicyBlocked("invalid_secret_ref")        # the Apify token is deployment-level only
+        if sub.status not in RUNNABLE:
+            raise PolicyBlocked("subscription_not_approved")
+        from consumer_intel.apify.credentials import read_token
+
+        return read_token()                                  # opaque; never logged or stored
     if not sub.secret_ref:
         return None
     if not SECRET_REF.match(sub.secret_ref):
@@ -93,6 +101,22 @@ def build_scope(db, sub: CISubscription) -> tuple[Scope, dict]:
             obey_robots = sub.source_id == "rss_feed"
         else:
             raise PolicyBlocked("config_host_not_allowed")
+    if sub.source_id == "apify_actor":
+        from consumer_intel.apify.ledger import monthly_budget
+        from consumer_intel.apify.policy import validate_actor
+        from db.models import CIApifyActor
+
+        a = db.query(CIApifyActor).filter_by(public_id=str(config.get("actor_entry_id")),
+                                             workspace_id=sub.workspace_id).first()
+        if a is None or a.status != "approved":
+            raise PolicyBlocked("apify_actor_not_approved")
+        actor = {c.name: getattr(a, c.name) for c in CIApifyActor.__table__.columns}
+        try:                       # re-validated at run time: allowlist or policy may have changed
+            validate_actor(actor, allowed_domains, monthly_budget())
+        except Exception as exc:   # noqa: BLE001
+            raise PolicyBlocked("apify_actor_no_longer_valid:" + getattr(exc, "code", "invalid"))
+        config["_apify"] = {"actor": actor}
+        config["_discovered_via"] = f"apify:{a.actor_id}@{a.build}"
     if sub.source_id == "allowlisted_web":
         entry = db.query(CIAllowlistEntry).filter_by(public_id=config.get("allowlist_id"),
                                                      workspace_id=sub.workspace_id).first()
@@ -135,6 +159,12 @@ def run_subscription(db_factory: Callable, subscription_id: int, *, actor: str =
         try:
             scope, config = build_scope(db, sub)
             fetcher = PoliteFetcher(db_factory, scope, sleep=sleep, clock=clock)
+            if sub.source_id == "apify_actor":
+                from consumer_intel.apify.ledger import ApifyLedger
+
+                config["_apify"]["ledger"] = ApifyLedger(db_factory, workspace_id=sub.workspace_id,
+                                                         subscription_id=sub.id, actor=config["_apify"]["actor"],
+                                                         clock=clock)
             ctx = CollectContext(fetcher, config, resolve_secret(sub), max_items=max_items)
             for it in connector_for(sub.source_id).collect(ctx):
                 items.append(it)
@@ -150,7 +180,8 @@ def run_subscription(db_factory: Callable, subscription_id: int, *, actor: str =
             error_code, health_status = "contract_violation", "broken"
             logger.warning("ci contract violation source=%s sub=%s type=%s", sub.source_id, sub.public_id,
                            type(exc).__name__)
-        result = ingest(db, company, batch, items, discovered_via=sub.source_id,
+        result = ingest(db, company, batch, items,
+                        discovered_via=(ctx.config.get("_discovered_via") if ctx else None) or sub.source_id,
                         require_match=sub.source_id not in SUBSCRIPTION_SCOPED, clock=clock)
         gaps = dict(ctx.gaps) if ctx else {}
         if error_code:

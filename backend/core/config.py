@@ -78,6 +78,12 @@ class Settings(BaseSettings):
     CI_BROWSER_EXECUTABLE: Optional[str] = None
     CI_MAX_RESPONSE_BYTES: int = 5 * 1024 * 1024
     CI_REQUEST_TIMEOUT_SECONDS: float = 20.0
+    # Apify (Phase 4C). The token is NEVER a setting: it is read from the APIFY_TOKEN
+    # environment variable of the collection worker at run time only. The hard monthly
+    # budget defaults to 0 (all runs blocked) and may be raised only to the verified free
+    # allowance, with the date of that verification recorded.
+    APIFY_MONTHLY_BUDGET_USD: float = 0.0
+    APIFY_BUDGET_VERIFIED_AT: Optional[str] = None
     INGEST_MAX_ATTEMPTS: int = 5
     # Agent worker process (python -m agent_runtime.worker)
     WORKER_POLL_SECONDS: float = 2.0
@@ -194,6 +200,10 @@ class Settings(BaseSettings):
             raise ValueError("CI_LIVE_COLLECTION must be 'disabled' or 'enabled'")
         if self.CI_LIVE_COLLECTION == "enabled" and not self.CI_LIVE_COLLECTION_APPROVED_AT:
             raise ValueError("CI_LIVE_COLLECTION=enabled requires CI_LIVE_COLLECTION_APPROVED_AT")
+        if self.APIFY_MONTHLY_BUDGET_USD < 0:
+            raise ValueError("APIFY_MONTHLY_BUDGET_USD cannot be negative")
+        if self.APIFY_MONTHLY_BUDGET_USD > 0 and not self.APIFY_BUDGET_VERIFIED_AT:
+            raise ValueError("APIFY_MONTHLY_BUDGET_USD > 0 requires APIFY_BUDGET_VERIFIED_AT (verified free allowance)")
         if self.CI_LIVE_COLLECTION == "enabled" and not self.ci_author_key_secure():
             raise ValueError("CI_AUTHOR_HMAC_KEY must be a unique secret of at least 32 characters")
         return self
