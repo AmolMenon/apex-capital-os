@@ -125,6 +125,8 @@ def test_evidence_only_report_has_every_section_cited_and_honest_gaps(ready):
     assert "SYNTHETIC" in md                                    # consumer data status surfaced
     assert re.search(r"_\((Verified fact|Management claim|Analyst calculation|Analyst interpretation|Third-party claim|"
                      r"Hypothesis|Unavailable information)", md)
+    val = S.current_sections(s, r)["valuation"].markdown      # synthetic deck: $6M round at $24M pre-money
+    assert "= **30,000,000**" in val and "**20.0%**" in val and "MOIC and IRR" in val
     cur = S.current_sections(s, r)
     assert set(cur) == set(ORDER) and all(x.generator == "evidence_only" for x in cur.values())
     for fmt, magic in (("docx", b"PK"), ("pdf", b"%PDF-"), ("markdown", b"# Investment")):

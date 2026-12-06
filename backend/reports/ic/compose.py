@@ -66,6 +66,8 @@ def section_items(section: Section, pack: dict) -> list[tuple[str, list[dict]]]:
     out = []
     for sub in section.subs:
         its = [i for i in pack["items"] if sub.select(i)]
+        if any(i.get("kind") == "metric" for i in its):     # latest period first
+            its.sort(key=lambda i: (i.get("kind") != "metric", -(int(re.sub(r"\D", "", i.get("period") or "") or 0))))
         if sub.title.startswith("Risks"):
             its.sort(key=lambda i: min((SEVERITY[w] for w in SEVERITY if w in (i.get("text") or "").lower()), default=9))
         out.append((sub.title, its[:sub.limit]))
@@ -111,6 +113,8 @@ def evidence_only(key: str, pack: dict, rec: dict) -> dict:
                            "classification": "unavailable", "citations": []})
             missing.append(title)
         lines.append("")
+    if key == "valuation":
+        lines += _valuation_calcs(pack)
     if key == "financial_performance":
         lines += ["_Reported figures come from data-room documents (management claims unless audited); calculated "
                   "metrics are deterministic (formula and inputs in Appendix: calculation traceability). Nothing is "
@@ -122,6 +126,31 @@ def evidence_only(key: str, pack: dict, rec: dict) -> dict:
     return {"blocks": blocks, "markdown": md, "validation": {"generator": "evidence_only", "missing_subsections": missing,
                                                            "citations": sum(len(b.get("citations", [])) for b in blocks),
                                                            "removed_blocks": 0, "issues": []}}
+
+
+def _valuation_calcs(pack: dict) -> list[str]:
+    """Deterministic arithmetic on SOURCED round inputs only. Everything else stays unavailable."""
+    def val(metric):
+        for i in pack["items"]:
+            if i.get("kind") == "figure" and i.get("metric") == metric and i.get("value") is not None:
+                return Decimal(i["value"]), i["id"]
+        return None, None
+    pre, pre_id = val("pre_money_valuation")
+    rnd, rnd_id = val("round_size")
+    out = ["### Calculations from sourced inputs"]
+    if pre is not None and rnd is not None and pre + rnd > 0:
+        post = pre + rnd
+        out += [f"- Post-money valuation = pre-money + round = {pre:,.0f} + {rnd:,.0f} = **{post:,.0f}** [{pre_id}] [{rnd_id}] "
+                "_(Analyst calculation; assumes the whole round is primary capital)_",
+                f"- Ownership sold in the round = round ÷ post-money = {rnd:,.0f} ÷ {post:,.0f} = **{rnd / post * 100:.1f}%** "
+                f"[{pre_id}] [{rnd_id}] _(Analyst calculation; assumes no option-pool top-up or convertibles, whose terms are "
+                "not in the data room)_"]
+    else:
+        out.append("- **Unavailable.** Pre-money valuation and round size are not both sourced. _(Unavailable information)_")
+    out += ["- **Unavailable.** Fund cheque size, dilution path, exit scenarios, MOIC and IRR: no sourced exit assumptions, "
+            "cap table or fund terms; not computed. _(Unavailable information)_",
+            "- **Unavailable.** Comparable-company multiples: no sourced comparables in the evidence. _(Unavailable information)_", ""]
+    return out
 
 
 # --------------------------------------------------------------------------- LLM generator

@@ -139,3 +139,22 @@ export function errorMessage(error: unknown, fallback = "Something went wrong.")
   if (error instanceof Error && error.message) return error.message;
   return fallback;
 }
+
+/** Download an authenticated binary response (PDF/DOCX/Markdown export) as a file. */
+export async function apiDownload(path: string, filename: string, retried = false): Promise<void> {
+  const headers = new Headers();
+  const token = tokenStore.getAccess();
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+  const response = await fetch(`${API_BASE_URL}${path}`, { headers, cache: "no-store" });
+  if (response.status === 401 && !retried && (await refreshTokens())) return apiDownload(path, filename, true);
+  if (!response.ok) throw await toApiError(response);
+  const blob = await response.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}

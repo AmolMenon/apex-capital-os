@@ -1,8 +1,10 @@
 "use client";
 
+import { ConsumerDiscoveryPanel } from "@/components/diligence/ConsumerDiscoveryPanel";
+import { ICReportPanel } from "@/components/diligence/ICReportPanel";
 import { useCallback, useEffect, useState } from "react";
 
-import { errorMessage } from "@/lib/apiClient";
+import { apiRequest, errorMessage } from "@/lib/apiClient";
 import {
   ConsumerBlock,
   DataRoomDocument,
@@ -134,7 +136,17 @@ export function DiligenceWorkspace({ dealId }: { dealId: string }) {
                 <td>{d.filename}</td>
                 <td>{d.provenance === "public_consumer" ? "Apex consumer evidence pack" : d.provenance ?? "inferred from name"}</td>
                 <td>{d.latest?.version_no ?? "-"}</td>
-                <td>{d.latest?.status ?? "-"}{d.latest?.error_code ? ` (${d.latest.error_code})` : ""}</td>
+                <td>{d.latest?.status ?? "-"}{d.latest?.error_code ? ` (${d.latest.error_code})` : ""}
+                  {d.latest?.status === "ready" && d.filename.toLowerCase().endsWith(".xlsx") && (
+                    <button className="ml-2 underline text-xs" onClick={async () => {
+                      try {
+                        const r = await apiRequest<{ summary: { facts: number; unresolved_labels: number } }>(
+                          `/api/v2/decisions/${dealId}/finance/ingest`, { method: "POST", body: { document_id: d.document_id } });
+                        setMessage(`Ingested ${d.filename}: ${r.summary.facts} facts, ${r.summary.unresolved_labels} unresolved labels.`);
+                      } catch (err) { setMessage(errorMessage(err, "Financial ingestion failed.")); }
+                    }}>Ingest financials</button>
+                  )}
+                </td>
               </tr>
             ))}
           </tbody>
@@ -180,7 +192,11 @@ export function DiligenceWorkspace({ dealId }: { dealId: string }) {
         </div>
       )}
 
+      <ConsumerDiscoveryPanel dealId={dealId} />
+
       <ConsumerPanel data={consumer} />
+
+      <ICReportPanel dealId={dealId} />
     </section>
   );
 }

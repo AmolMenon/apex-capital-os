@@ -1,0 +1,319 @@
+{
+ "deal_id": 1,
+ "steps": [
+  {
+   "step": "1 company/deal created",
+   "at": "2026-12-06T13:01:46Z",
+   "deal": 1
+  },
+  {
+   "step": "2 documents uploaded",
+   "at": "2026-12-06T13:01:46Z",
+   "files": [
+    "Brightleaf_pitch_deck.pptx",
+    "Brightleaf_financials_FY2024_FY2025.xlsx",
+    "Brightleaf_founder_bios.docx",
+    "Brightleaf_customer_research_2025.docx"
+   ]
+  },
+  {
+   "step": "3 documents extracted",
+   "at": "2026-12-06T13:01:49Z",
+   "statuses": {
+    "Brightleaf_customer_research_2025.docx": "ready",
+    "Brightleaf_financials_FY2024_FY2025.xlsx": "ready",
+    "Brightleaf_founder_bios.docx": "ready",
+    "Brightleaf_pitch_deck.pptx": "ready"
+   }
+  },
+  {
+   "step": "4 financial workbook ingested",
+   "at": "2026-12-06T13:01:49Z",
+   "summary": {
+    "tables": 2,
+    "facts": 20,
+    "facts_by_status": {
+     "unmapped": 2,
+     "incomplete": 2,
+     "normalised": 16
+    },
+    "unresolved_labels": 1
+   }
+  },
+  {
+   "step": "5a live discovery attempted",
+   "at": "2026-12-06T13:01:49Z",
+   "token_configured": false,
+   "status": "blocked_config",
+   "error": "APIFY_API_TOKEN is not set in the backend environment. No Apify Actor was started."
+  },
+  {
+   "step": "5b consumer discovery (MOCK, synthetic)",
+   "at": "2026-12-06T13:01:50Z",
+   "status": "succeeded",
+   "summary": {
+    "jobs": {
+     "failed": 0,
+     "partial": 0,
+     "skipped": 0,
+     "cancelled": 0,
+     "succeeded": 6,
+     "unavailable": 2,
+     "blocked_budget": 0
+    },
+    "mode": "mock",
+    "analysis": {
+     "analysed": 48,
+     "analyzer_version": "ci-rules-2",
+     "skipped_duplicates": 12
+    },
+    "rejected": 0,
+    "spend_usd": "0.23",
+    "duplicates": 22,
+    "records_accepted": 60,
+    "records_retrieved": 70
+   },
+   "jobs": [
+    [
+     "google_search",
+     "succeeded",
+     10,
+     10
+    ],
+    [
+     "website_crawler",
+     "succeeded",
+     2,
+     2
+    ],
+    [
+     "instagram_posts",
+     "succeeded",
+     3,
+     3
+    ],
+    [
+     "reddit",
+     "succeeded",
+     10,
+     10
+    ],
+    [
+     "reddit",
+     "succeeded",
+     10,
+     0
+    ],
+    [
+     "amazon_reviews",
+     "succeeded",
+     15,
+     15
+    ],
+    [
+     "amazon_reviews",
+     "succeeded",
+     15,
+     15
+    ],
+    [
+     "instagram_comments",
+     "succeeded",
+     12,
+     12
+    ],
+    [
+     "instagram_ads",
+     "unavailable",
+     0,
+     0
+    ],
+    [
+     "youtube_comments",
+     "succeeded",
+     8,
+     8
+    ],
+    [
+     "brand_website_reviews",
+     "unavailable",
+     0,
+     0
+    ]
+   ]
+  },
+  {
+   "step": "6 reviews collected and analysed",
+   "at": "2026-12-06T13:01:50Z",
+   "total": 60,
+   "sample": [
+    [
+     "youtube",
+     null,
+     "apify_mock"
+    ],
+    [
+     "youtube",
+     null,
+     "apify_mock"
+    ],
+    [
+     "youtube",
+     null,
+     "apify_mock"
+    ],
+    [
+     "youtube",
+     null,
+     "apify_mock"
+    ],
+    [
+     "youtube",
+     null,
+     "apify_mock"
+    ]
+   ]
+  },
+  {
+   "step": "7 consumer intelligence report exported",
+   "at": "2026-12-06T13:01:50Z",
+   "files": [
+    "consumer_intelligence_report.pdf/.docx/.md"
+   ]
+  },
+  {
+   "step": "8 ten-stage diligence run (rule-based stand-in)",
+   "at": "2026-12-06T13:01:53Z",
+   "status": "succeeded",
+   "recommendation": "further_diligence"
+  },
+  {
+   "step": "9 IC report generated (evidence-only)",
+   "at": "2026-12-06T13:01:54Z",
+   "status": "complete",
+   "recommendation": "FURTHER DILIGENCE REQUIRED",
+   "counts": {
+    "consumer": 30,
+    "evidence_store": 115,
+    "financial_facts": 16,
+    "information_requests": 7
+   },
+   "sections": [
+    [
+     "executive_summary",
+     "generated",
+     25
+    ],
+    [
+     "company_overview",
+     "generated",
+     12
+    ],
+    [
+     "problem_customer",
+     "generated",
+     12
+    ],
+    [
+     "market",
+     "generated",
+     4
+    ],
+    [
+     "competition",
+     "generated",
+     4
+    ],
+    [
+     "product_brand",
+     "generated",
+     10
+    ],
+    [
+     "consumer_intelligence",
+     "generated",
+     26
+    ],
+    [
+     "financial_performance",
+     "generated",
+     46
+    ],
+    [
+     "unit_economics",
+     "generated",
+     20
+    ],
+    [
+     "growth",
+     "generated",
+     5
+    ],
+    [
+     "management",
+     "generated",
+     4
+    ],
+    [
+     "risks",
+     "generated",
+     25
+    ],
+    [
+     "valuation",
+     "generated",
+     2
+    ],
+    [
+     "thesis",
+     "generated",
+     25
+    ],
+    [
+     "recommendation",
+     "generated",
+     9
+    ],
+    [
+     "appendices",
+     "generated",
+     0
+    ]
+   ]
+  },
+  {
+   "step": "10 evidence inspected for citation E1",
+   "at": "2026-12-06T13:01:54Z",
+   "classification": "management_claim",
+   "source": {
+    "url": null,
+    "quote": "Brightleaf Oat Co.",
+    "title": "Brightleaf_pitch_deck.pptx (version 1)",
+    "location": "slide 1",
+    "source_id": "b6128c37-86d0-431a-b1d1-5d7f73dbc1d0",
+    "provenance": "presentation"
+   }
+  },
+  {
+   "step": "11 one section regenerated (previous version kept)",
+   "at": "2026-12-06T13:01:54Z",
+   "versions": [
+    1,
+    2
+   ]
+  },
+  {
+   "step": "12 LLM report attempted without a configured model",
+   "at": "2026-12-06T13:01:56Z",
+   "status": "failed",
+   "first_error": "LLM unavailable: APEX_LLM_MODE is not 'live' or no provider key is configured. Generate an evidence-only report, or configure the LLM and regenerate this section."
+  },
+  {
+   "step": "13 IC report exported",
+   "at": "2026-12-06T13:01:56Z",
+   "files": [
+    "ic_report_v1.pdf/.docx/.md"
+   ]
+  }
+ ]
+}

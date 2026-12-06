@@ -121,13 +121,13 @@ SECTIONS: tuple[Section, ...] = (
         Sub("Reported figures (data room)", sel(kinds=("figure",)), "No reported financial figures extracted.", 12),
         Sub("Ingested financial statements (cell-referenced)", sel(origin=("financial_fact",)),
             "No financial statements ingested (run financial ingestion on the workbooks).", 12),
-        Sub("Calculated metrics", sel(kinds=("metric",), modules=("financial",)), "No metrics calculated.", 12),
+        Sub("Calculated metrics", sel(kinds=("metric",), modules=("financial",)), "No metrics calculated.", 24),
         Sub("Financial inconsistencies", sel(kinds=("contradiction",), text=(r"revenue|margin|cash|cost|profit|burn",)),
             "No contradictions between financial sources recorded."),
     ), "Analyse revenue, margins, costs, cash and burn; distinguish reported, reconstructed, calculated and assumed."),
     Section("unit_economics", 9, "Unit Economics", (
         Sub("Unit-economics metrics", sel(kinds=("metric",), metrics=UNIT_METRICS),
-            "Unit economics cannot be assessed: inputs missing (see information requests)."),
+            "Unit economics cannot be assessed: inputs missing (see information requests).", 24),
     ), "Use only computed metrics; blended CAC is not paid CAC; in-period gross profit per customer is not LTV."),
     Section("growth", 10, "Growth Opportunities", (
         Sub("Growth evidence", sel(kinds=("finding", "thesis_pillar"), text=(r"growth|expan|channel|new market|launch|distribution",)),
