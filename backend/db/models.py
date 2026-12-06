@@ -1512,3 +1512,215 @@ class EvCoverage(Base):
     candidate_locations = Column(JSONB, nullable=False)
     request = Column(JSONB, nullable=True)               # the information request, if any
     created_at = Column(DateTime, nullable=False)
+
+
+# --------------------------------------------------------------------------- Phase 2 Step 2.1: financial ingestion
+# Append-only (SELECT/INSERT for the runtime role, plus a trigger). A change is a new row (a new fact
+# version, a new mapping or policy version, a new ingestion run); nothing is updated in place.
+from sqlalchemy import Numeric  # noqa: E402
+
+FIN_FACT_STATUS = ("normalised", "incomplete", "unmapped")
+FIN_SEVERITY = ("blocking", "material", "minor", "info")
+
+
+class FinPolicy(Base):
+    """Versioned configuration (Step 2.1: kind = normalisation). status = placeholder (built-in
+    default, never approved policy) or deal_setting (set for this deal by an analyst, with a reason)."""
+    __tablename__ = "fin_policies"
+    __table_args__ = (
+        UniqueConstraint("decision_id", "kind", "version_no", name="uq_fin_policies_version"),
+        CheckConstraint(_in("status", ("placeholder", "deal_setting")), name="ck_fin_policies_status"),
+    )
+    id = Column(Integer, primary_key=True)
+    public_id = Column(String(36), nullable=False, unique=True)
+    workspace_id = Column(Integer, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    decision_id = Column(Integer, ForeignKey("decisions.id", ondelete="CASCADE"), nullable=False, index=True)
+    kind = Column(String(30), nullable=False)
+    version_no = Column(Integer, nullable=False)
+    status = Column(String(20), nullable=False)
+    body = Column(JSONB, nullable=False)
+    sha256 = Column(String(64), nullable=False)
+    actor = Column(String(80), nullable=False)
+    actor_user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    reason = Column(Text, nullable=True)
+    created_at = Column(DateTime, nullable=False)
+
+
+class FinEntity(Base):
+    """A reporting scope of the deal's company (standalone / consolidated / unspecified)."""
+    __tablename__ = "fin_entities"
+    __table_args__ = (
+        UniqueConstraint("decision_id", "consolidation", "name", name="uq_fin_entities_scope"),
+        CheckConstraint(_in("consolidation", ("standalone", "consolidated", "unspecified")),
+                        name="ck_fin_entities_consolidation"),
+    )
+    id = Column(Integer, primary_key=True)
+    public_id = Column(String(36), nullable=False, unique=True)
+    workspace_id = Column(Integer, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    decision_id = Column(Integer, ForeignKey("decisions.id", ondelete="CASCADE"), nullable=False, index=True)
+    name = Column(String(200), nullable=False)
+    consolidation = Column(String(20), nullable=False)
+    created_at = Column(DateTime, nullable=False)
+
+
+class FinLabelMapping(Base):
+    """Analyst mapping of a normalised row label: map to a line item (and channel), ignore, or clear
+    (return to the taxonomy). The latest version per label applies at the next ingestion."""
+    __tablename__ = "fin_label_mappings"
+    __table_args__ = (
+        UniqueConstraint("decision_id", "label_norm", "version_no", name="uq_fin_label_mappings_version"),
+        CheckConstraint(_in("action", ("map", "ignore", "clear")), name="ck_fin_label_mappings_action"),
+    )
+    id = Column(Integer, primary_key=True)
+    public_id = Column(String(36), nullable=False, unique=True)
+    workspace_id = Column(Integer, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    decision_id = Column(Integer, ForeignKey("decisions.id", ondelete="CASCADE"), nullable=False, index=True)
+    label_norm = Column(String(300), nullable=False)
+    version_no = Column(Integer, nullable=False)
+    action = Column(String(10), nullable=False)
+    line_item = Column(String(60), nullable=True)
+    dimension_kind = Column(String(20), nullable=True)
+    dimension_value = Column(String(200), nullable=True)
+    channel_type = Column(String(30), nullable=True)
+    actor_user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    reason = Column(Text, nullable=False)
+    created_at = Column(DateTime, nullable=False)
+
+
+class FinIngestRun(Base):
+    """One distinct ingestion result for a document version (a re-run with an identical result
+    writes nothing). fact_ids lists the fact versions present in that document version."""
+    __tablename__ = "fin_ingest_runs"
+    __table_args__ = (
+        UniqueConstraint("document_version_id", "result_sha256", name="uq_fin_ingest_runs_result"),
+    )
+    id = Column(Integer, primary_key=True)
+    public_id = Column(String(36), nullable=False, unique=True)
+    workspace_id = Column(Integer, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    decision_id = Column(Integer, ForeignKey("decisions.id", ondelete="CASCADE"), nullable=False, index=True)
+    document_id = Column(Integer, ForeignKey("doc_documents.id", ondelete="CASCADE"), nullable=False, index=True)
+    document_version_id = Column(Integer, ForeignKey("doc_versions.id", ondelete="CASCADE"), nullable=False,
+                                 index=True)
+    policy_id = Column(Integer, ForeignKey("fin_policies.id", ondelete="RESTRICT"), nullable=False)
+    mapping_set_sha256 = Column(String(64), nullable=False)
+    engine_version = Column(String(40), nullable=False)
+    taxonomy_version = Column(String(40), nullable=False)
+    result_sha256 = Column(String(64), nullable=False)
+    summary = Column(JSONB, nullable=False)
+    fact_ids = Column(JSONB, nullable=False)
+    actor = Column(String(80), nullable=False)
+    created_at = Column(DateTime, nullable=False)
+
+
+class FinTable(Base):
+    """A table found in a spreadsheet version, with every cell (value, number format, formula)."""
+    __tablename__ = "fin_tables"
+    __table_args__ = (
+        UniqueConstraint("document_version_id", "sheet", "table_index", "content_sha256", name="uq_fin_tables_content"),
+    )
+    id = Column(Integer, primary_key=True)
+    public_id = Column(String(36), nullable=False, unique=True)
+    workspace_id = Column(Integer, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    decision_id = Column(Integer, ForeignKey("decisions.id", ondelete="CASCADE"), nullable=False, index=True)
+    document_version_id = Column(Integer, ForeignKey("doc_versions.id", ondelete="CASCADE"), nullable=False,
+                                 index=True)
+    sheet = Column(String(200), nullable=False)
+    table_index = Column(Integer, nullable=False)
+    ref = Column(String(300), nullable=False)
+    kind = Column(String(20), nullable=False)
+    statement_type = Column(String(30), nullable=False)
+    statement_type_basis = Column(JSONB, nullable=False)
+    header = Column(JSONB, nullable=False)
+    hints = Column(JSONB, nullable=False)
+    cells = Column(JSONB, nullable=False)
+    content_sha256 = Column(String(64), nullable=False)
+    created_at = Column(DateTime, nullable=False)
+
+
+class FinFact(Base):
+    """A reported financial fact version: what the cell stated and how it was normalised.
+    Values are exact (NUMERIC without scale limit). A new version is written only when the fact's
+    normalised content changes (document revision, analyst mapping, policy change)."""
+    __tablename__ = "fin_facts"
+    __table_args__ = (
+        UniqueConstraint("decision_id", "fact_key", "version_no", name="uq_fin_facts_version"),
+        CheckConstraint(_in("status", FIN_FACT_STATUS), name="ck_fin_facts_status"),
+        CheckConstraint("basis = 'reported'", name="ck_fin_facts_basis"),
+        Index("ix_fin_facts_item_period", "decision_id", "line_item", "period_start", "period_end"),
+    )
+    id = Column(Integer, primary_key=True)
+    public_id = Column(String(36), nullable=False, unique=True)
+    workspace_id = Column(Integer, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    decision_id = Column(Integer, ForeignKey("decisions.id", ondelete="CASCADE"), nullable=False, index=True)
+    document_id = Column(Integer, ForeignKey("doc_documents.id", ondelete="CASCADE"), nullable=False, index=True)
+    document_version_id = Column(Integer, ForeignKey("doc_versions.id", ondelete="CASCADE"), nullable=False)
+    table_id = Column(Integer, ForeignKey("fin_tables.id", ondelete="CASCADE"), nullable=False)
+    entity_id = Column(Integer, ForeignKey("fin_entities.id", ondelete="RESTRICT"), nullable=True)
+    policy_id = Column(Integer, ForeignKey("fin_policies.id", ondelete="RESTRICT"), nullable=False)
+    mapping_id = Column(Integer, ForeignKey("fin_label_mappings.id", ondelete="RESTRICT"), nullable=True)
+    fact_key = Column(String(64), nullable=False, index=True)
+    version_no = Column(Integer, nullable=False)
+    prior_fact_id = Column(Integer, ForeignKey("fin_facts.id", ondelete="SET NULL"), nullable=True)
+    content_sha256 = Column(String(64), nullable=False)
+    basis = Column(String(20), nullable=False)
+    status = Column(String(20), nullable=False)
+    line_item = Column(String(60), nullable=True)
+    dimension_kind = Column(String(20), nullable=True)
+    dimension_value = Column(String(200), nullable=True)
+    channel_type = Column(String(30), nullable=True)
+    unit_kind = Column(String(20), nullable=True)
+    nature = Column(String(10), nullable=True)
+    value_stated = Column(Numeric(asdecimal=True), nullable=True)
+    value_normalised = Column(Numeric(asdecimal=True), nullable=True)
+    scale_factor = Column(BigInteger, nullable=True)
+    scale_source = Column(String(20), nullable=True)
+    precision = Column(Numeric(asdecimal=True), nullable=True)
+    precision_source = Column(String(30), nullable=True)
+    currency = Column(String(3), nullable=True)
+    currency_source = Column(String(10), nullable=True)
+    tax_treatment = Column(String(10), nullable=False)
+    sign_convention = Column(String(30), nullable=False)
+    period_type = Column(String(10), nullable=True)
+    period_start = Column(Date, nullable=True)
+    period_end = Column(Date, nullable=True)
+    fiscal_year = Column(Integer, nullable=True)
+    entity_scope = Column(String(20), nullable=False)
+    accounting_basis = Column(String(20), nullable=False)
+    audit_status = Column(String(30), nullable=False)
+    source_tier = Column(String(20), nullable=False)
+    labelled_restated = Column(Boolean, nullable=False)
+    forward_looking = Column(Boolean, nullable=False)
+    sheet = Column(String(200), nullable=False)
+    cell_ref = Column(String(300), nullable=False)
+    row_label = Column(String(500), nullable=False)
+    label_norm = Column(String(300), nullable=False)
+    column_label = Column(String(200), nullable=False)
+    raw_text = Column(String(200), nullable=False)
+    number_format = Column(String(100), nullable=True)
+    formula = Column(String(500), nullable=True)
+    detail = Column(JSONB, nullable=False)       # section, mapping method, missing, issue codes, flags, ...
+    created_at = Column(DateTime, nullable=False)
+
+
+class FinIngestIssue(Base):
+    """An ingestion / normalisation issue found in a document version (deduplicated per version)."""
+    __tablename__ = "fin_ingest_issues"
+    __table_args__ = (
+        UniqueConstraint("document_version_id", "issue_key", name="uq_fin_ingest_issues_key"),
+        CheckConstraint(_in("severity", FIN_SEVERITY), name="ck_fin_ingest_issues_severity"),
+    )
+    id = Column(Integer, primary_key=True)
+    public_id = Column(String(36), nullable=False, unique=True)
+    workspace_id = Column(Integer, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    decision_id = Column(Integer, ForeignKey("decisions.id", ondelete="CASCADE"), nullable=False, index=True)
+    document_version_id = Column(Integer, ForeignKey("doc_versions.id", ondelete="CASCADE"), nullable=False,
+                                 index=True)
+    run_id = Column(Integer, ForeignKey("fin_ingest_runs.id", ondelete="CASCADE"), nullable=False)
+    issue_key = Column(String(64), nullable=False)
+    code = Column(String(40), nullable=False)
+    severity = Column(String(10), nullable=False)
+    sheet = Column(String(200), nullable=True)
+    location = Column(String(300), nullable=True)
+    fact_key = Column(String(64), nullable=True)
+    detail = Column(JSONB, nullable=False)
+    created_at = Column(DateTime, nullable=False)

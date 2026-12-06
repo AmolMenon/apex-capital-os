@@ -1,0 +1,143 @@
+{
+ "Banyan_Brew_Audited_FS_FY25.xlsx": {
+  "engine_version": "finance-v2.1.0",
+  "facts": 20,
+  "facts_by_status": {
+   "normalised": 20
+  },
+  "issues": 0,
+  "issues_by_code": {},
+  "policy_status": "placeholder",
+  "result_sha256": "7c97e01144542ac2253d136b0891f37f047598b67afd30cd2ec6a9b21d459109",
+  "tables": 2,
+  "taxonomy_version": "consumer-1.0.0",
+  "unresolved_labels": 0
+ },
+ "Banyan_Brew_MIS_FY25.xlsx": {
+  "engine_version": "finance-v2.1.0",
+  "facts": 15,
+  "facts_by_status": {
+   "incomplete": 7,
+   "normalised": 5,
+   "unmapped": 3
+  },
+  "issues": 15,
+  "issues_by_code": {
+   "AUDIT_STATUS_NOT_STATED": 4,
+   "BASIS_NOT_STATED": 3,
+   "POSSIBLE_YTD_COLUMN": 1,
+   "SCALE_CONFLICT": 1,
+   "SCOPE_CONFLICT": 1,
+   "SCOPE_NOT_STATED": 1,
+   "TAX_TREATMENT_UNKNOWN": 1,
+   "UNMAPPED_LABEL": 3
+  },
+  "policy_status": "placeholder",
+  "result_sha256": "c62887dbd0463069f5c21ec921400fd2858e6e1f86479275c043cfd3e038a20c",
+  "tables": 4,
+  "taxonomy_version": "consumer-1.0.0",
+  "unresolved_labels": 3
+ },
+ "Indigo_Loom_FY25_Financials.xlsx": {
+  "engine_version": "finance-v2.1.0",
+  "facts": 35,
+  "facts_by_status": {
+   "incomplete": 1,
+   "normalised": 33,
+   "unmapped": 1
+  },
+  "issues": 12,
+  "issues_by_code": {
+   "AMBIGUOUS_PERIOD": 1,
+   "AUDIT_STATUS_NOT_STATED": 2,
+   "BASIS_NOT_STATED": 5,
+   "FORWARD_LOOKING_PERIOD": 1,
+   "NEGATIVE_IMPOSSIBLE": 1,
+   "SCALE_NOT_STATED": 1,
+   "UNMAPPED_LABEL": 1
+  },
+  "policy_status": "placeholder",
+  "result_sha256": "0fa3b56931e08caf2bd71446a86524db683f7999650f6d83d4d12c546e207c05",
+  "tables": 5,
+  "taxonomy_version": "consumer-1.0.0",
+  "unresolved_labels": 1
+ },
+ "Kesar_Glow_Channel_PnL_Q2FY26.xlsx": {
+  "engine_version": "finance-v2.1.0",
+  "facts": 30,
+  "facts_by_status": {
+   "incomplete": 4,
+   "normalised": 13,
+   "unmapped": 13
+  },
+  "issues": 18,
+  "issues_by_code": {
+   "AMBIGUOUS_PERIOD": 1,
+   "AUDIT_STATUS_NOT_STATED": 4,
+   "BASIS_NOT_STATED": 2,
+   "PERIOD_LABEL_MISMATCH": 1,
+   "SCOPE_NOT_STATED": 4,
+   "TAX_TREATMENT_UNKNOWN": 1,
+   "UNMAPPED_LABEL": 5
+  },
+  "policy_status": "placeholder",
+  "result_sha256": "5e091a6683aa18764cb33ec41c439e9c8d2feab4babac63e0528917a65489478",
+  "tables": 4,
+  "taxonomy_version": "consumer-1.0.0",
+  "unresolved_labels": 5
+ },
+ "Orbit_Pet_Cap_Table.xlsx": {
+  "engine_version": "finance-v2.1.0",
+  "facts": 0,
+  "facts_by_status": {},
+  "issues": 1,
+  "issues_by_code": {
+   "TABLE_NOT_PERIODIC": 1
+  },
+  "policy_status": "placeholder",
+  "result_sha256": "a80646d2f41d1a944cb30b5961fbedd80af3c5cde721416deab14ca7bbae1416",
+  "tables": 1,
+  "taxonomy_version": "consumer-1.0.0",
+  "unresolved_labels": 0
+ },
+ "Tamarind_Trail_MIS_FY2026.xlsx": {
+  "engine_version": "finance-v2.1.0",
+  "facts": 160,
+  "facts_by_status": {
+   "incomplete": 1,
+   "normalised": 147,
+   "unmapped": 12
+  },
+  "issues": 17,
+  "issues_by_code": {
+   "AUDIT_STATUS_NOT_STATED": 3,
+   "BASIS_NOT_STATED": 3,
+   "CURRENCY_UNKNOWN": 1,
+   "FORMULA_NOT_CACHED": 1,
+   "HIDDEN_SHEET": 1,
+   "SCALE_NOT_STATED": 1,
+   "SCOPE_NOT_STATED": 3,
+   "TAX_TREATMENT_UNKNOWN": 1,
+   "UNMAPPED_LABEL": 3
+  },
+  "policy_status": "placeholder",
+  "result_sha256": "c1206ad9df81f8bcc33f0bce873e8bd25ea4f13b31180e1d8489fed4ba479022",
+  "tables": 4,
+  "taxonomy_version": "consumer-1.0.0",
+  "unresolved_labels": 2
+ },
+ "Tamarind_Trail_orders_Sep25.csv": {
+  "engine_version": "finance-v2.1.0",
+  "facts": 0,
+  "facts_by_status": {},
+  "issues": 1,
+  "issues_by_code": {
+   "TABLE_NOT_PERIODIC": 1
+  },
+  "policy_status": "placeholder",
+  "result_sha256": "840712a6f329e51fce1ed1f9d4df3886cb8fcf07ca75b19314e6264494c375f9",
+  "tables": 1,
+  "taxonomy_version": "consumer-1.0.0",
+  "unresolved_labels": 0
+ }
+}

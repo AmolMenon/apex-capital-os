@@ -98,6 +98,8 @@ from routes.v2_consumer_intel import router as v2_consumer_intel_router  # noqa:
 app.include_router(v2_consumer_intel_router, prefix="/api/v2", tags=["v2 Consumer Intelligence"])
 from routes.v2_evidence import router as v2_evidence_router  # noqa: E402
 app.include_router(v2_evidence_router, prefix="/api/v2", tags=["v2 Evidence and Coverage"])
+from routes.v2_finance import router as v2_finance_router  # noqa: E402
+app.include_router(v2_finance_router, prefix="/api/v2", tags=["v2 Financial ingestion"])
 
 @app.get(f"{api_prefix}/health/liveness", tags=["System"])
 def liveness_check():

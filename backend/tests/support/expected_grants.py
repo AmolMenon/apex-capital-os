@@ -45,6 +45,11 @@ TABLE_PRIVILEGES = {
     **{t: frozenset({"SELECT", "INSERT"}) for t in (
         "ev_sources", "ev_statements", "ev_statement_versions", "ev_evidence", "ev_links", "ev_run_items",
         "ev_events", "ev_assessments", "ev_coverage")},
+    # Report platform Phase 2 Step 2.1: financial ingestion is append-only (new fact, mapping and
+    # policy versions and new runs; also enforced by trigger).
+    **{t: frozenset({"SELECT", "INSERT"}) for t in (
+        "fin_policies", "fin_entities", "fin_label_mappings", "fin_ingest_runs", "fin_tables", "fin_facts",
+        "fin_ingest_issues")},
 }
 
 # Privileges that must never be held on any table by the runtime role.
