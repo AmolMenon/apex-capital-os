@@ -66,6 +66,24 @@ class Settings(BaseSettings):
     S3_KMS_KEY_ID: Optional[str] = None        # SSE-KMS key; None = SSE-S3 (AES256)
     S3_KEY_PREFIX: str = "apex"
     STORAGE_TIMEOUT_SECONDS: float = 30.0
+
+    # Consumer intelligence collection. "disabled" (default): the collection fetcher may
+    # reach loopback hosts only (synthetic mock servers); every external host is refused.
+    # "enabled" additionally requires CI_LIVE_COLLECTION_APPROVED_AT (a recorded approval)
+    # and still only reaches registered official API hosts and approved allowlisted sites.
+    CI_LIVE_COLLECTION: str = "disabled"
+    CI_LIVE_COLLECTION_APPROVED_AT: Optional[str] = None
+    CI_USER_AGENT: str = "ApexConsumerIntelBot/0.1 (+contact: set CI_USER_AGENT)"
+    CI_AUTHOR_HMAC_KEY: str = "dev-only-ci-author-key-change-me"
+    CI_BROWSER_EXECUTABLE: Optional[str] = None
+    CI_MAX_RESPONSE_BYTES: int = 5 * 1024 * 1024
+    CI_REQUEST_TIMEOUT_SECONDS: float = 20.0
+    # Apify (Phase 4C). The token is NEVER a setting: it is read from the APIFY_TOKEN
+    # environment variable of the collection worker at run time only. The hard TOTAL
+    # (lifetime, all workspaces) spending cap defaults to 0, which blocks every run; it is
+    # raised only with a recorded approval (approved amount: USD 15).
+    APIFY_TOTAL_BUDGET_USD: float = 0.0
+    APIFY_BUDGET_APPROVED_AT: Optional[str] = None
     INGEST_MAX_ATTEMPTS: int = 5
     # Agent worker process (python -m agent_runtime.worker)
     WORKER_POLL_SECONDS: float = 2.0
@@ -175,6 +193,23 @@ class Settings(BaseSettings):
         if not 1 <= self.INGEST_MAX_ATTEMPTS <= 20:
             raise ValueError("INGEST_MAX_ATTEMPTS must be 1-20")
         return self
+
+    @model_validator(mode='after')
+    def validate_consumer_intel(self) -> 'Settings':
+        if self.CI_LIVE_COLLECTION not in ("disabled", "enabled"):
+            raise ValueError("CI_LIVE_COLLECTION must be 'disabled' or 'enabled'")
+        if self.CI_LIVE_COLLECTION == "enabled" and not self.CI_LIVE_COLLECTION_APPROVED_AT:
+            raise ValueError("CI_LIVE_COLLECTION=enabled requires CI_LIVE_COLLECTION_APPROVED_AT")
+        if self.APIFY_TOTAL_BUDGET_USD < 0:
+            raise ValueError("APIFY_TOTAL_BUDGET_USD cannot be negative")
+        if self.APIFY_TOTAL_BUDGET_USD > 0 and not self.APIFY_BUDGET_APPROVED_AT:
+            raise ValueError("APIFY_TOTAL_BUDGET_USD > 0 requires APIFY_BUDGET_APPROVED_AT (recorded approval)")
+        if self.CI_LIVE_COLLECTION == "enabled" and not self.ci_author_key_secure():
+            raise ValueError("CI_AUTHOR_HMAC_KEY must be a unique secret of at least 32 characters")
+        return self
+
+    def ci_author_key_secure(self) -> bool:
+        return not self.CI_AUTHOR_HMAC_KEY.startswith("dev-only") and len(self.CI_AUTHOR_HMAC_KEY) >= 32
 
     @model_validator(mode='after')
     def validate_staging_production(self) -> 'Settings':
