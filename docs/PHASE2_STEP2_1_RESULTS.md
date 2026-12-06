@@ -2,9 +2,7 @@
 
 **Scope:** ingestion and normalisation only. Nothing in this step selects figures of record, reconciles sources, or calculates metrics. Those are later steps (`docs/PHASE2_DESIGN.md` §14).
 
-**Status: draft — verification results pending (placeholders below are filled from actual outputs).**
-
-**Code commit:** `CODE_SHA` on branch `claude/cool-franklin-fot8zk-pilot`. Not merged, not deployed.
+**Code commit:** `a7096fc` on branch `claude/cool-franklin-fot8zk-pilot`. Not merged, not deployed.
 
 **Data used:** synthetic fictional workbooks only. No live services, LLM calls or external spending.
 
@@ -79,16 +77,54 @@ None was mapped by similarity. Each needs an analyst decision (map, ignore or le
 
 ### 6.1 Tests
 
-TEST_RESULTS
+| Run | Tests | Passed | Failed | Skipped | Errors | pytest summary (verbatim) |
+|---|---|---|---|---|---|---|
+| Full backend suite (PostgreSQL 16, as `apex_app`) | 1133 | 1133 | 0 | 0 | 0 | `1133 passed, 5540 warnings in 1170.65s (0:19:30)` |
+| Unit tier (`-m unit`, no PostgreSQL) | 718 | 718 | 0 | 0 | 0 | `718 passed, 415 deselected, 91 warnings in 18.05s` |
+
+New Step 2.1 tests included above: 85 (`tests/test_finance_ingest_units.py`, unit tier; `tests/test_finance_ingest_store.py`, PostgreSQL). The full run was the only process using the test database; no retries.
 
 ### 6.2 Migration
 
-MIGRATION_RESULTS
+Fresh PostgreSQL 16 database (owner): `alembic upgrade head` → `downgrade -1` → `upgrade head` → `current` → `check`.
+
+```
+INFO  [alembic.runtime.migration] Running upgrade j6e7f8a9b0c1 -> k7f8a9b0c1d2, Financial ingestion and normalisation (report platform Phase 2, Step 2.1)
+INFO  [alembic.runtime.migration] Running downgrade k7f8a9b0c1d2 -> j6e7f8a9b0c1, Financial ingestion and normalisation (report platform Phase 2, Step 2.1)
+INFO  [alembic.runtime.migration] Running upgrade j6e7f8a9b0c1 -> k7f8a9b0c1d2, Financial ingestion and normalisation (report platform Phase 2, Step 2.1)
+k7f8a9b0c1d2 (head)
+No new upgrade operations detected.
+mig_exit=0
+```
 
 ### 6.3 Static guards
 
-STATIC_RESULTS
+```
+No test or mock providers reachable from production entry points (outside documented runtime gates).
+Runtime DDL guard: OK (144 runtime modules, 4 allow-listed offline scripts)
+Migration classification: OK (/home/user/apex-capital-os/backend/alembic/versions)
+```
 
 ### 6.4 GitHub CI
 
-CI_RESULTS
+Check runs on `acfe8ef` (each job appears twice: push and pull-request events). `acfe8ef` differs from the code commit `a7096fc` only by this draft document:
+
+```
+docs/PHASE2_STEP2_1_RESULTS.md | 94 ++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 94 insertions(+)
+```
+
+| Job | Status | Conclusion | Completed |
+|---|---|---|---|
+| Backend tests (PostgreSQL), migrations, startup smoke, dependency audit | completed | success | 2026-12-06T11:42:03Z |
+| Backend tests (PostgreSQL), migrations, startup smoke, dependency audit | completed | success | 2026-12-06T11:43:47Z |
+| End-to-end smoke (browser + API on PostgreSQL as apex_app) | completed | success | 2026-12-06T11:43:47Z |
+| End-to-end smoke (browser + API on PostgreSQL as apex_app) | completed | success | 2026-12-06T11:45:13Z |
+| Frontend type check, lint, build, audit | completed | success | 2026-12-06T11:31:15Z |
+| Frontend type check, lint, build, audit | completed | success | 2026-12-06T11:31:23Z |
+| Rollback-target compatibility (R0 candidate: this commit) | completed | success | 2026-12-06T11:43:46Z |
+| Rollback-target compatibility (R0 candidate: this commit) | completed | success | 2026-12-06T11:45:35Z |
+| Rollback-target compatibility (main e19d756 (informational)) | completed | success | 2026-12-06T11:43:26Z |
+| Rollback-target compatibility (main e19d756 (informational)) | completed | success | 2026-12-06T11:45:17Z |
+| Static guards (production boundaries, runtime DDL, migration classification) | completed | success | 2026-12-06T11:30:44Z |
+| Static guards (production boundaries, runtime DDL, migration classification) | completed | success | 2026-12-06T11:30:47Z |
