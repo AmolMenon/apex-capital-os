@@ -202,10 +202,10 @@ def test_resaved_documents_with_unchanged_text_create_no_new_statement_versions(
     a = completed.deal.a
     before = counts(a.decision)
     versions = []
-    for name, data in DR.files():                  # same content, new bytes
+    for name, data in DR.files():                  # same content, new bytes (metadata only)
         s = TestingSessionLocal()
         try:
-            versions.append(DocumentService(s).ingest(a.user, a.decision, name, data).version_no)
+            versions.append(DocumentService(s).ingest(a.user, a.decision, name, _resave(name, data)).version_no)
         finally:
             s.close()
     assert versions == [2] * len(versions)
@@ -223,6 +223,34 @@ def test_resaved_documents_with_unchanged_text_create_no_new_statement_versions(
     assert unchanged(before, after) == {}
     assert after["sources"] > before["sources"] and chained == after["sources"] - before["sources"]
     assert after["run_items"] == 2 * before["run_items"]
+
+
+def _resave(name: str, data: bytes) -> bytes:
+    """The same document saved again: identical text, different file metadata, so the bytes always
+    differ (regenerating the files is not enough: their timestamps have one-second resolution)."""
+    import io
+
+    out = io.BytesIO()
+    if name.endswith(".docx"):
+        import docx
+
+        d = docx.Document(io.BytesIO(data))
+        d.core_properties.revision, d.core_properties.author = 7, "resaved by the company"
+        d.save(out)
+    elif name.endswith(".pptx"):
+        from pptx import Presentation
+
+        p = Presentation(io.BytesIO(data))
+        p.core_properties.revision, p.core_properties.author = 7, "resaved by the company"
+        p.save(out)
+    else:
+        from openpyxl import load_workbook
+
+        wb = load_workbook(io.BytesIO(data))
+        wb.properties.creator, wb.properties.lastModifiedBy = "resaved by the company", "resaved by the company"
+        wb.save(out)
+    assert out.getvalue() != data
+    return out.getvalue()
 
 
 # --------------------------------------------------------------------------- 5. reprocess unchanged
