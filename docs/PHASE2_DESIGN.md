@@ -1,6 +1,10 @@
 # Phase 2 design: deterministic financial and investment calculation engines
 
-**Revision 2. For review. Nothing is implemented.**
+**Revision 2.1.** Architecture approved. Step 2.1 (ingestion and normalisation only) is approved once these clarifications are committed.
+
+**Test oracle.** `docs/phase2/reference_expected.py` is a **test oracle**. Production code never imports it; a static guard test enforces this.
+
+**Placeholders.** Every threshold, profile and convention marked *illustrative* or *placeholder* in this document is a test placeholder, **not approved investment policy** (§15).
 
 - **Branch:** `claude/cool-franklin-fot8zk-pilot`.
 - **Builds on:** the approved Phase 1 evidence store (`docs/EVIDENCE_STORE.md`, `docs/PHASE1_RESULTS.md`).
@@ -37,6 +41,18 @@
 | 10 | Reproducibility from exact versions | §8. A calculation manifest pins every input version, assumption, configuration and formula version. |
 | — | Two engines must never produce conflicting numbers in one memo | §11. Shadow → parity → per-memo binding → cutover. A memo binds to exactly one engine run, enforced in code and tests. |
 | — | Realistic Indian consumer packs | §13: D2C, marketplace-led, omnichannel, inventory-heavy, and cap table and returns. All five are Indian consumer businesses. |
+
+### Revision 2.1 clarifications
+
+| # | Clarification | Where it is addressed |
+|---|---|---|
+| C1 | Engine parity: exact old and new contribution-margin formulas, a cost-by-cost bridge, no forced parity across definitions, a mapping policy and a historical comparability policy | §11.2–§11.4 |
+| C2 | Reference tests expanded to an edge-case matrix, with acceptance criteria per step | §13.7 and §14 |
+| C3 | Statistical confidence in observed retention kept separate from LTV uncertainty; projected LTV is never described as statistically validated | §6.4.1 |
+| C4 | IRR/XIRR search strategy, tolerances, residual checks, incomplete or non-unique roots | §7.1 |
+| C5 | FX governance: source, rate date, rate type and methodology stored; policy configurable | §3 and §7.3 |
+| — | Status of the DSG decisions: configurable, and placeholders are never approved policy | §15 |
+| — | Step numbering: Step 2.1 is now ingestion and normalisation only | §14 |
 
 ---
 
@@ -114,7 +130,8 @@ All tables are scoped by tenant and deal, and **append-only**: SELECT and INSERT
 | `fin_selections` | `comparability_key_hash, purpose, chosen_fact_id or null, candidate_fact_ids, rule_trace jsonb, status (selected / unresolved_conflict / analyst_override), override_reason, actor` | Figure-of-record decisions with the full rule trace |
 | `fin_reconciliations` | `check_id, key, lhs, rhs, difference, pct_difference, precision_tolerance, policy_version_id, outcome (consistent / within_precision / immaterial / material / not_checkable), aggregate_group, severity, inputs jsonb` | Reconciliation results. Every non-zero difference is stored. |
 | `fin_policies` | `kind (materiality / cohort / cm_profile / selection / rounding / fx / validation), version, scope (global / sector / deal), body jsonb, author, reason, sha256` | Versioned configuration. Analysts can change it per deal with a reason. |
-| `fin_fx_rates` | `pair, rate_date, rate, source_statement_version_id, kind (transaction / period_average / closing / assumption)` | Dated FX rates. Each rate is either evidence or an assumption, never a constant in code. |
+| `fin_fx_rates` | `base_ccy, quote_ccy, rate (exact; units of quote per 1 base), rate_date (or period_start/period_end for averages), rate_type (spot / closing / period_average / transaction / contractual / assumption), source_name, source_statement_version_id or assumption_version_id, publication_time (if stated), status (evidenced / assumption / placeholder), author, reason` | Dated FX rates. Every rate is evidence or an assumption; **no rate or rate source is ever a constant in code** (§7.3). |
+| `fin_fx_conversions` | `calculation_id, amount_ccy, target_ccy, rate_id, method (direct / inverse / triangulated via X), policy_version_id, rounding_rule, converted_exact` | One row per conversion, so every converted number shows its rate, rate type, source, date and method |
 | `fin_calculations` | `formula_id, formula_version, engine_version, manifest jsonb, manifest_sha256, result exact (numerator/denominator text) or null, status (computed / unavailable / ambiguous), unavailable_reasons, warnings, result_sha256, statement_version_id` | Calculation records (§8) |
 | `fin_runs` | `deal, purpose (shadow / memo / analyst), engine (legacy / v2), engine_version, as_of_event_id, calculation_ids, run_sha256` | A complete, reproducible calculation run. Memos bind to exactly one run (§11). |
 | `fin_cohorts` | `run_id, cohort_key, size, months_observed, matrix jsonb (counts and contribution by month), exclusions jsonb` | Aggregated cohorts. Hashed customer keys only. |
@@ -369,6 +386,18 @@ min_cohorts_for_average  pooled curves need at least this many qualifying cohort
 | Observed CAC payback | smallest k with cumulative CM2 per acquired customer ≥ CAC; otherwise "not reached within N observed months" | P1-27 |
 | Simple payback | CAC ÷ CM2 per active customer per month | Labelled "no churn, overstates speed" (P1-28) |
 
+#### 6.4.1 Confidence: retention statistics vs LTV uncertainty
+
+| Quantity | What is reported | What is **not** claimed |
+|---|---|---|
+| Observed retention in month k | The proportion, cohort size n and a 95% Wilson interval. This is **sampling** uncertainty of a proportion under the assumption that the cohort is a sample from a stable process. | It is not a forecast. It says nothing about future cohorts or about bias: attribution errors, returns booked late, or customer-key merges. |
+| Observed N-month LTV | A point value computed from observed counts and contribution; the cohort sizes; how many cohorts were included and excluded; and the month-by-month Wilson intervals as diagnostics. | **No interval is computed for LTV in Phase 2.** Per-month retention intervals are correlated (the same customers), and contribution per active customer has its own variance. Combining the per-month intervals would overstate precision, so the engine does not. Uncertainty is labelled `NOT_QUANTIFIED`. A bootstrap interval with a fixed seed is a possible later addition (D-14). |
+| Projected LTV | A point value per assumption set, plus an **assumption range**: the same formula run under analyst-supplied low / base / high values for each assumption (retention extension, CM path, discount rate, horizon). | **Never** labelled as a confidence interval or as statistically validated. The range is labelled "assumption range (not a statistical interval)". Statistical intervals on the *observed inputs* do not validate the projection, which depends on how retention behaves beyond the data. |
+
+**Rules:**
+- The words "confidence" or "significant" are never used for projected LTV, in API responses or in memo text.
+- A static check on memo templates enforces this.
+
 **Cohort construction from order exports:**
 - **Customer key:** hashed at ingestion.
 - **Cohort:** the month of the first *delivered* order.
@@ -467,16 +496,42 @@ Every cell stores the scenario version and driver values.
 
 ### 7.1 IRR and XIRR
 
-- **Equation:** NPV(r) = Σ cf_i ÷ (1 + r)^(t_i), with t_i = (date_i − date_0) ÷ 365. The day count is configurable to `actual/365` (default) or `actual/actual` and is recorded in the manifest.
-- **Solver** (deterministic, `Decimal`, 50 significant digits):
-  1. **Pre-checks.** No sign change in the flows → `unavailable(NO_SIGN_CHANGE)`; total loss is reported this way, with MOIC 0x (P5-Bust).
-  2. **Scan.** Evaluate NPV over a fixed grid on (−0.99, 100], with step 0.005 up to 100 (the bounds are policy). Each sign change is bisected to |Δr| < 1e-12.
-  3. **Classification:**
-     - exactly one root → `computed`;
-     - more than one → `ambiguous`: every root is reported, no single IRR is shown, and MOIC plus the NPV profile at the policy discount rates are shown instead (P5-20: roots 10% and 20%);
-     - none → `unavailable(NO_REAL_ROOT)` (P5-21).
-  4. **One sign change.** If the flows have exactly one sign change, Descartes' rule guarantees at most one positive-base root. The grid result must agree, and a disagreement is a defect.
-- **Irregular dates** are supported natively (P5-22). Flows on the same date are summed first. Flows dated before the first investment are rejected.
+**Equation.** NPV(r) = Σ cf_i · exp(−t_i · ln(1 + r)), with t_i = (date_i − date_0) ÷ 365.
+- The day count is configurable to `actual/365` (default) or `actual/actual`, and is recorded in the manifest.
+- The domain is r > −1. Flows on the same date are summed first. Flows dated before the first flow are rejected.
+
+**Solver policy.** Versioned in `fin_policies` (`kind = irr`). Every value below is configuration recorded in the manifest. The oracle values are shown.
+
+| Parameter | Value (oracle) | Purpose |
+|---|---|---|
+| Arithmetic | `Decimal`, 50 significant digits in the engine (60 in the oracle) | No floats |
+| Search interval | [−0.99, 100] | Bounds of the search for annual rates |
+| Grid step | 0.005 (20,401 points) | Fixed, deterministic scan |
+| Root tolerance | Bracket width ≤ 1e-15 (the engine stores 1e-12 as the tolerance on reported roots) | Convergence |
+| Residual check | \|NPV(root)\| ≤ 1e-20 × Σ\|cf\| | Every reported root must pass this, otherwise status is `unavailable(RESIDUAL_FAILED)` |
+
+**Search strategy:**
+1. **Pre-check.** If the cash-flow sequence has no sign change, the result is `unavailable(NO_SIGN_CHANGE)`. A total loss is reported this way, with MOIC 0x (P5-Bust).
+2. **Sign-change scan.** NPV is evaluated at every grid point. Each sign change between neighbours is bisected until the bracket is narrower than the root tolerance. Bisection cannot diverge, so no Newton step is used.
+3. **Touch-root search.** A root of even multiplicity produces no sign change. So each interior grid point where \|NPV\| is a local minimum and NPV keeps its sign is refined by golden-section search on \|NPV\|. The point is accepted as a root of multiplicity 2 only if it passes the residual check (P5-23: a double root at 12.34% that a sign-change scan alone would miss).
+4. **Residual check** on every root, with the relative residual stored.
+5. **Completeness check.** The rule of signs (Descartes, extended by Laguerre to real exponents, so it covers irregular dates) bounds the number of roots, counted with multiplicity, by the number of sign changes in the time-ordered flows, with the same parity.
+   - Roots found (with multiplicity) > sign changes → defect; the calculation fails.
+   - Sign changes − roots found is odd → `unavailable(SEARCH_INCOMPLETE)`. A root is missing: outside the interval, or between grid points closer together than the step. The interval and step used are stated.
+   - The difference is even and > 0 → the result stands, flagged `POSSIBLE_COMPLEX_PAIR`. The remaining roots may be complex or lie outside the search interval.
+
+**Classification of the outcome:**
+
+| Roots found | Status | What is reported | Example |
+|---|---|---|---|
+| Exactly one simple root, search complete | `computed` | The IRR | P5-Base, P5-22 |
+| One repeated root | `computed` | The IRR, with a `REPEATED_ROOT` note | P5-23 |
+| More than one distinct root | `ambiguous` | Every root, with its residual. **No single IRR is shown, and none is chosen.** MOIC and the NPV profile at the policy discount rates are shown instead. | P5-20: 10% and 20% |
+| None, with sign changes present | `unavailable(NO_REAL_ROOT)`, or `SEARCH_INCOMPLETE` if the parity rule says a root was missed | Reason only | P5-21 |
+
+**Guarantee for ordinary investments.** With exactly one sign change (investments, then proceeds), the rule of signs guarantees exactly one root. The engine asserts that it found exactly one; anything else is a defect and fails the calculation.
+
+**Irregular dates** are handled natively (P5-22).
 
 ### 7.2 Negative and zero values
 
@@ -491,14 +546,44 @@ Every cell stores the scenario version and driver values.
 
 ### 7.3 Currency conversion
 
-- **No implicit rates.** Every conversion cites an `fin_fx_rates` row: a dated rate with a source, or an analyst assumption with a reason.
-- **Rate policy** (configurable, recorded):
-  - cash flows use the transaction-date rate;
-  - P&L comparisons use the period-average rate;
-  - balance sheets use the closing rate;
-  - exit-date rates are always assumptions (P5 uses fictional test parameters).
-- **Returns in two currencies.** Returns are computed in deal currency and in fund currency, with both MOICs and both XIRRs shown (P5-Base). The FX effect = the difference, reported explicitly.
-- **No cross-currency comparison.** Figures in different currencies are never compared or summed without a recorded rate.
+#### Stored for every rate
+
+Stored in `fin_fx_rates`:
+- the currency pair and direction (quote per 1 base);
+- the exact rate;
+- the **rate date**, or the period for averages;
+- the **rate type**: spot, closing, period average, transaction, contractual or assumption;
+- the **source**: the name and the evidence statement version, or the assumption version, with author and reason;
+- the publication time, if the source states one;
+- the status: evidenced, assumption or placeholder.
+
+#### Stored for every conversion
+
+Stored in `fin_fx_conversions`:
+- the rate row used;
+- the **method**: direct, inverse (1 ÷ rate, computed exactly), or triangulated through a stated currency (both legs cited);
+- the policy version;
+- the rounding rule;
+- the exact converted value.
+
+#### FX policy
+
+The policy is versioned in `fin_policies` (`kind = fx`), configurable per deal and **never hardcoded**. It contains:
+
+| Setting | Values |
+|---|---|
+| Rate type per use | Cash flows (default in tests: transaction date); P&L comparisons (period average); balance-sheet items (closing); exit or projection (assumption only) |
+| Accepted sources | A list of source names. **Empty by default**: DSG chooses, D-11. Until then, every rate must be cited evidence or an explicit assumption. |
+| Date matching | `exact` (default), or `previous_business_day` with a stated maximum gap in days. A larger gap makes the conversion unavailable. |
+| Triangulation | Allowed or not, and through which currency |
+| Fund reporting currency | Set per fund (D-3) |
+
+#### Rules
+
+- **No implicit conversion.** If the policy or a matching rate is missing, the conversion is `unavailable(FX_RATE_MISSING)`. The engine never uses a nearest or default rate silently, and **no rate or source is a constant in code**; a static test rejects numeric FX literals in `finance/`.
+- **Returns in two currencies.** Returns are computed in deal currency and in fund currency, with both MOICs and both XIRRs shown (P5-Base). The FX effect is the difference, reported explicitly.
+- **No cross-currency comparison.** Figures in different currencies are never compared or summed without a recorded conversion.
+- **Placeholder rates in tests.** The P5 rates (₹82, ₹84, ₹92 per USD) are stored with status `placeholder`. Any output that uses one carries `PLACEHOLDER_FX`.
 
 ### 7.4 Restatements
 
@@ -615,9 +700,9 @@ Selections show their rule trace (§5.2), and reconstructions show their compone
 | Stage | What happens | Memo source |
 |---|---|---|
 | **M0 (now)** | The legacy engine (`diligence/financials.py`) feeds the memo. v2 does not exist. | Legacy |
-| **M1 shadow** (from Step 2.4) | v2 runs alongside the legacy engine on every diligence run, as a `shadow` run in `fin_runs`. Its outputs are stored but **never** reach a memo or the decision gates. A parity report is produced for each run. | Legacy |
+| **M1 shadow** (from Step 2.3) | v2 runs alongside the legacy engine on every diligence run, as a `shadow` run in `fin_runs`. Its outputs are stored but **never** reach a memo or the decision gates. A parity report is produced for each run. | Legacy |
 | **M2 parity gate** | Parity must hold across all packs, all existing synthetic fixtures (including the Phase 1 Corvana deal and the Phase 4B evaluation set), and shadow runs (§11.2). | Legacy |
-| **M3 cutover** (Step 2.9, with your approval) | One switch, `FINANCE_ENGINE=v2`, applies to the whole memo. There are no per-metric switches. New memo versions bind to a v2 run. Memo versions created before cutover keep their legacy binding and stay reproducible. | v2 |
+| **M3 cutover** (Step 2.8, with your approval) | One switch, `FINANCE_ENGINE=v2`, applies to the whole memo. There are no per-metric switches. New memo versions bind to a v2 run. Memo versions created before cutover keep their legacy binding and stay reproducible. | v2 |
 | **M4 retirement** (after Phase 3) | Legacy computations are replaced by an adapter that reads v2 results under the legacy names, for API compatibility, or removed. Legacy-only metrics with changed definitions are retired from the memo. | v2 |
 
 ### 11.2 Parity classification
@@ -632,7 +717,63 @@ Every legacy metric is classified once, in a committed mapping file:
 | `legacy_only` | No v2 equivalent; retired, or kept as an analyst-only diagnostic | — |
 | `v2_only` | New metric | Every §6 metric not in the legacy engine |
 
-### 11.3 Single-engine guard (enforced, tested)
+**No forced parity across definitions.** Parity is tested **only** for the `identical` classes.
+- A `redefined` metric is never adjusted, rescaled or reconciled to make the old and new numbers match.
+- Instead, its difference is *explained* by a deterministic cost-by-cost bridge (§11.3). The bridge must close exactly (residual 0), using the inputs both engines received.
+
+### 11.3 Contribution margin: exact formulas and bridge (P1 anchor, oracle rows PA-04…PA-13)
+
+**Legacy formula.** From `diligence/financials.py`, `Definition("contribution_margin")`:
+
+```
+contribution_margin_legacy = (revenue − cogs − fulfillment_cost − marketing_spend) ÷ revenue
+```
+
+Its inputs are single figures with these playbook names: `revenue`, `cogs`, `fulfillment_cost`, `marketing_spend`. The legacy engine has no concept of shipping, RTO, payment or packaging costs. So whatever a document labels "fulfilment" is the only variable cost it subtracts.
+
+**v2 CM3 formula**, under the D2C profile (§6.2):
+
+```
+CM1 = net revenue − COGS (kept orders) − write-off of unsaleable returns
+CM2 = CM1 − pick-pack/warehousing − packaging − forward shipping − RTO reverse shipping
+          − customer-return reverse shipping − payment-gateway fees − COD fees
+CM3 = CM2 − performance marketing − brand marketing
+cm3_margin = CM3 ÷ net revenue
+```
+
+**P1 inputs as each engine receives them:**
+- legacy: revenue 87,00,000; cogs 35,16,000 (COGS 34,80,000 + write-off 36,000); fulfillment_cost 3,84,000 (pick-pack, labelled "Fulfilment" in the MIS); marketing_spend 25,00,000.
+- v2: the same, plus every other CM2 component.
+
+| Line | ₹ | % of net revenue |
+|---|---|---|
+| Legacy contribution margin (PA-05) | 23,00,000 | 26.4368% |
+| − Packaging (PA-07) | 2,88,000 | 3.3103% |
+| − Forward shipping (PA-08) | 11,52,000 | 13.2414% |
+| − RTO reverse shipping (PA-09) | 64,800 | 0.7448% |
+| − Customer-return reverse shipping (PA-10) | 21,600 | 0.2483% |
+| − Payment-gateway fees (PA-11) | 1,10,448 | 1.2695% |
+| − COD fees (PA-12) | 2,10,000 | 2.4138% |
+| **= v2 CM3 (PA-06)** | **4,53,152** | **5.2086%** |
+| Bridge total (PA-13) | 18,46,848 | 21.2281% (exact sum; display rows rounded separately); residual 0.00 |
+
+**Mapping policy** (committed file `finance/parity/legacy_mapping.json`, created in the step that introduces shadow mode):
+
+| Legacy metric | Class | v2 metric | Memo treatment after cutover |
+|---|---|---|---|
+| `gross_margin` | `identical` | `cm1_margin` | Same number; shown as "Gross margin (CM1)" |
+| `cac` | `identical` | `cac_blended` | Same number; labelled "blended" |
+| `aov` | `identical_with_input_rule` | `aov_kept_orders` | Same number when the legacy `orders` = kept orders; otherwise `redefined` for that deal, and the bridge is shown in the parity report |
+| `contribution_margin` | `redefined` | `cm3_margin` (profile-dependent) | Legacy name retired. v2 CM levels are shown with their profile. The legacy value appears **only** in the parity report and the historical-comparability note below, never in a memo table. |
+| `marketing_to_revenue`, `orders_per_customer`, `repeat_rate`, `period_gp_per_customer`, `period_gp_per_customer_to_cac`, `cac_payback_orders`, `revenue_growth`, `runway_months` | Classified one by one in the mapping file during Step 2.3, with a bridge for each `redefined` entry (for example, legacy `runway_months` uses the latest reported burn, while v2 runway uses trailing FCF burn) | — | — |
+
+**Historical comparability policy:**
+1. **Old memos stay as they were.** A memo version bound to a legacy run (§11.4) is never recomputed with v2 or relabelled. It stays reproducible with the engine and version recorded in its binding.
+2. **Cross-engine comparisons are labelled.** When an analyst compares a v2 memo with an earlier legacy memo for the same deal, any `redefined` metric is shown with both definitions and its bridge, with the note "definition changed; not comparable without the bridge". Metrics in the `identical` classes may be compared directly.
+3. **Trends use one engine.** Time series and trend charts are computed by a single engine for every period plotted. A series never mixes legacy and v2 values for a `redefined` metric.
+4. **Missing bridge components.** If the v2 inputs needed for a bridge are not available for an old run, the comparison is shown as "not comparable (bridge unavailable)" and no figure is estimated.
+
+### 11.4 Single-engine guard (enforced, tested)
 
 1. **One binding per memo.** Every memo version gets exactly one `fin_memo_bindings` row, which records the engine and run. The memo compiler and the decision gates read financial numbers **only** through a `MetricSource` built from that binding. Nothing else in the memo pipeline may import `diligence/financials.py` or `finance/`; a static guard test enforces this, as in Phase 1's production-boundary guard.
 2. **Render-time check.** At render time, every financial number in the memo must resolve to a calculation in the bound run. A number with no matching calculation, or from another run, fails the render; the system never silently falls back to the other engine.
@@ -668,7 +809,7 @@ Every legacy metric is classified once, in a committed mapping file:
 
 All companies, people, figures, rates and dates are **fictional**. They are designed to resemble realistic Indian consumer businesses, but they are not taken from any real company or from the confidential reference report.
 
-**Anchor datasets.** Each pack has a small, fully specified anchor dataset encoded in `docs/phase2/reference_expected.py`. The script computes the expected results with `Fraction` (exact) or 60-digit `Decimal`, independently of the engine, and writes `docs/phase2/EXPECTED_RESULTS.md` (91 expected values). **Step 2.9 builds the full document packs** (xlsx, csv, docx, pdf text) from the same parameters and plants the listed defects. The anchor values become golden tests, and the reference script moves to `tests/finance/refimpl/`.
+**Anchor datasets.** Each pack has a small, fully specified anchor dataset encoded in `docs/phase2/reference_expected.py`. The script computes the expected results with `Fraction` (exact) or 60-digit `Decimal`, independently of the engine, and writes `docs/phase2/EXPECTED_RESULTS.md` (101 expected values). **Step 2.8 builds the full document packs** (xlsx, csv, docx, pdf text) from the same parameters and plants the listed defects. The anchor values become golden tests. The oracle stays in `docs/phase2/`; tests load it by file path, and production code never imports it.
 
 ### P1 Tamarind Trail Foods: D2C snacks (own website and app)
 
@@ -830,7 +971,7 @@ All companies, people, figures, rates and dates are **fictional**. They are desi
   | Base exit | All classes convert; gross MOIC 7.7174x INR / 6.9390x USD; XIRR 44.6129% INR / 41.8353% USD |
   | Downside exit | No class converts; 1.9910x; 13.3873% INR / 11.2020% USD |
   | Bust exit | Proceeds 0; XIRR unavailable (no sign change) |
-  | IRR edge cases | Multiple roots 10% and 20% (not reported as IRR); no real root (unavailable); irregular dates XIRR 16.463128% |
+  | IRR edge cases | Multiple roots 10% and 20% (not reported as IRR); no real root (unavailable); irregular dates XIRR 16.463128%; double root 12.34% found by the touch-root search (P5-23) |
 
 - **Planted defects:**
   - a cap-table sheet whose share counts do not sum to the stated FD total;
@@ -864,46 +1005,180 @@ All companies, people, figures, rates and dates are **fictional**. They are desi
 
 ---
 
+### 13.7 Edge-case acceptance matrix
+
+**Where expected values come from.** Every case below has an expected value or expected status computed by the test oracle (`docs/phase2/reference_expected.py`), or fixed by the rule it tests. The rule-defined cases are statuses and reason codes, such as `unavailable(NON_POSITIVE_BASE)`. Oracle rows are added in the step that implements the case, **before** the engine code. IDs are prefixed `E-`.
+
+**Boundaries**
+
+| ID | Case | Expected |
+|---|---|---|
+| E-B1 | Difference exactly at the absolute threshold (₹25,00,000.00) | `material` (≥) |
+| E-B2 | ₹0.01 below the absolute threshold and below the % threshold | `immaterial` |
+| E-B3 | Difference exactly 1.0000% | `material` |
+| E-B4 | Difference equal to half the stated precision | `within_precision` |
+| E-B5 | Reference value 0 | Percentage test skipped, recorded |
+| E-B6 | Cohort size equal to the hard minimum, and one below it | Included / excluded |
+| E-B7 | Cohort observed exactly N months | Included at horizon N |
+| E-B8 | Payback reached exactly in the last observed month | Month index reported, not "not reached" |
+| E-B9 | Sell-in ÷ sell-through exactly 1.20 | Flag follows the policy comparator (stated as `>`): not flagged |
+| E-B10 | Pool target met after rounding to within one share; and missed by two shares | Pass; failure reported |
+| E-B11 | Share counts at fractional boundaries (amount ÷ price exactly an integer) | No off-by-one in rounding down |
+
+**Negative and zero values**
+
+| ID | Case | Expected |
+|---|---|---|
+| E-N1 | Negative prior-period revenue | Growth `unavailable(NON_POSITIVE_BASE)` |
+| E-N2 | Zero new customers | CAC `unavailable` |
+| E-N3 | Negative CM3 | Payback "not reached"; LTV ÷ CAC negative, shown as is |
+| E-N4 | Negative working capital (DPO > DIO + DSO) | Negative cash conversion cycle reported |
+| E-N5 | Debt > EV at exit | Equity 0, total loss, shortfall reported |
+| E-N6 | Negative EBITDA comparables | Excluded and listed |
+| E-N7 | Reported negative inventory or counts | Kept as reported; validation issue |
+| E-N8 | FCF ≥ 0 | Runway "not burning cash" |
+
+**Partial periods**
+
+| ID | Case | Expected |
+|---|---|---|
+| E-P1 | 9 of 12 months | No FY figure (P4-12) |
+| E-P2 | 11 of 12 months plus an FY total | FY reported, not reconstructed; sum-of-months check `not_checkable` |
+| E-P3 | YTD series with a gap | Stays YTD; no discrete months derived |
+| E-P4 | Quarter labelled as YTD | YTD-confusion issue |
+| E-P5 | Stub first year (company started mid-year) | Period recorded with its actual dates; growth vs a full year refused (`PERIOD_LENGTH_MISMATCH`) |
+| E-P6 | Cohort not yet observed to horizon N | Excluded at N (right-censored) |
+| E-P7 | Trailing-3-month runway with only 2 months of FCF | `unavailable` |
+
+**Restatements**
+
+| ID | Case | Expected |
+|---|---|---|
+| E-R1 | Audited comparative restates the prior year | Restated selected; growth on the same vintage (P3-06/07) |
+| E-R2 | Only one of two periods restated | `MIXED_VINTAGE`; both calculations shown |
+| E-R3 | A restated document version changes one figure | Only that fact and its dependants are re-versioned; old outputs reproduce from their manifests |
+| E-R4 | Two audited sets disagree on the same period with no restatement note | `unresolved_conflict` |
+| E-R5 | Restatement that is immaterial | Still recorded and disclosed with outcome `immaterial` |
+
+**Accounting conventions**
+
+| ID | Case | Expected |
+|---|---|---|
+| E-A1 | Ind AS vs Indian GAAP statements for the same entity and year | Both in the `statutory` family; S4 basis preference decides |
+| E-A2 | Management vs statutory revenue | Different keys; reconciled through a bridge, never a conflict (P3-04) |
+| E-A3 | Revenue incl. GST vs excl. GST | Different keys; comparison refused; unknown treatment blocks |
+| E-A4 | Standalone vs consolidated | Different entities; never compared without a scope bridge |
+| E-A5 | Ind AS 116 lease payments in CFF | FCF-after-leases variant |
+| E-A6 | Trade schemes booked as expense vs revenue deduction | Bridge item; CM profile states its treatment |
+| E-A7 | Interest paid classified in CFO vs CFF | Classification recorded; FCF definition applied consistently |
+| E-A8 | March vs December fiscal year end | Fiscal calendar per deal; no cross-alignment without a stated mapping |
+
+**Multiple currencies**
+
+| ID | Case | Expected |
+|---|---|---|
+| E-C1 | INR and USD figures in one formula without a conversion | Refused |
+| E-C2 | Rate missing for the required date | `unavailable(FX_RATE_MISSING)` |
+| E-C3 | Rate from the previous business day within the allowed gap | Converted; gap recorded |
+| E-C4 | Inverse rate | Computed exactly; method `inverse` recorded |
+| E-C5 | Triangulation via USD when policy allows, and when it forbids | Converted / refused |
+| E-C6 | Returns in INR and USD | Both MOICs and XIRRs; FX effect reported (P5-Base) |
+| E-C7 | Placeholder rate used | `PLACEHOLDER_FX` on every dependent output |
+| E-C8 | Numeric FX literal in `finance/` | Static test fails |
+
+**Financing rounds**
+
+| ID | Case | Expected |
+|---|---|---|
+| E-F1 | Pool top-up placed in the pre-money vs the post-money | Different price; both exact |
+| E-F2 | Note conversion at the cap vs at the discount (each binding) | Correct price chosen |
+| E-F3 | Pre-money vs post-money SAFE conventions | Different share counts; convention recorded |
+| E-F4 | Note with accrued interest converting | Interest included per terms |
+| E-F5 | Pro-rata exercised, partly exercised, declined | Ownership path correct |
+| E-F6 | Down round with broad-based weighted-average anti-dilution, and with full ratchet | Adjusted conversion ratios exact |
+| E-F7 | Missing fully diluted definition | Pricing blocked until chosen |
+| E-F8 | Cap table share counts not summing to the stated FD total | Validation failure |
+
+**Liquidation preferences and waterfall**
+
+| ID | Case | Expected |
+|---|---|---|
+| E-L1 | Exit below total preferences | Senior paid first; junior partially paid; common 0 |
+| E-L2 | Exit at the threshold where a non-participating class is indifferent between preference and conversion | Deterministic choice by search order; distribution identical either way |
+| E-L3 | Participating capped class with the cap binding, and not binding | Cap enforced; excess redistributed |
+| E-L4 | Pari passu classes with insufficient proceeds | Pro rata to preference amounts |
+| E-L5 | Multiple stable conversion profiles | `MULTIPLE_EQUILIBRIA`; all reported |
+| E-L6 | Options out of the money at exit | Excluded from participation |
+| E-L7 | Preference multiple > 1x | Applied exactly |
+| E-L8 | Every waterfall | Conservation: Σ distributions = distributable |
+
+**IRR, XIRR and LTV**
+
+| ID | Case | Expected |
+|---|---|---|
+| E-I1 | Multiple roots | `ambiguous`, every root reported (P5-20) |
+| E-I2 | No real root | `NO_REAL_ROOT` (P5-21) |
+| E-I3 | Double root | Found by the touch-root search (P5-23) |
+| E-I4 | Root outside the search interval (parity rule) | `SEARCH_INCOMPLETE` |
+| E-I5 | Residual-check failure, injected by a test double | `RESIDUAL_FAILED` |
+| E-I6 | Same-date flows | Summed |
+| E-I7 | Flow dated before t0 | Rejected |
+| E-I8 | One sign change | Exactly one root asserted |
+| E-V1 | Projected LTV response or memo text containing "confidence" or "significant" | Rejected by the static check |
+| E-V2 | Attempt to sum or average observed and projected LTV | Refused |
+
+---
+
 ## 14. Implementation steps and acceptance criteria
 
 Each step ends with:
 - the full backend suite and the unit tier passing;
-- migration checks where relevant;
-- a short results note.
+- migration checks (upgrade, downgrade −1, re-upgrade, `alembic check`) where the step adds a migration;
+- a results document with actual outputs only;
+- a stop for your review before the next step.
 
-**■** marks your review checkpoints (D-8).
+**Step numbering (rev. 2.1).** Step 2.1 is ingestion and normalisation, which includes the persistence foundation it needs. The calculation foundation (formula registry, manifests, recompute) moves to Step 2.2.
 
-| Step | Scope | Acceptance criteria |
+| Step | Scope | Acceptance criteria (in addition to the edge cases listed) |
 |---|---|---|
-| **2.1** Foundation | Migration (§3 tables, grants, append-only triggers); `finance/` skeleton; `numeric.py` (exact types, rounding policy, canonical JSON); formula registry; manifest and hashing; `finance_store.py` with Phase 1 idempotency and the per-deal lock; policy versioning | Upgrade, downgrade, re-upgrade and `alembic check` are clean. The grants catalog matches, and UPDATE/DELETE on `fin_*` as `apex_app` are refused. Canonical-JSON and hash golden tests pass. Identical re-save creates 0 rows. Recomputing a trivial registered formula reproduces its hash. A static guard finds no `float` in `finance/`. |
-| **2.2** Ingestion and normalisation | Table extraction with cell refs (xlsx/csv); periods and fiscal calendars; currency, scale, sign, tax and precision; entity scopes; taxonomy and label mapping; reported facts | 100% of P1–P5 anchor facts extracted with the correct key and cell ref. Every planted scale, YTD and scope defect detected. Unmapped labels listed, with 0 silent mappings. Re-ingesting an unchanged file creates 0 new facts. A changed file versions only the changed facts. |
-| **2.3** Selection, materiality, reconciliation ■ | §5 in full: comparability keys, S1–S8, overrides, restatements, materiality (absolute, percentage, precision, aggregate), all §5.5 bridges, validation rules, coverage requests | P3-01…P3-07 and P2-18/20/23 equal the expected values exactly. Each rule S1–S8 decides at least one test. 0 suppressed non-zero differences. Every planted P2/P3 reconciliation defect detected, with 0 false positives on clean anchors. An unresolved conflict makes dependent outputs unavailable. |
-| **2.4** Revenue quality, margins, unit economics, cash, working capital + shadow mode (M1) | §6.1, §6.2 (profiles), §6.3, §6.5; the parity mapping file; shadow runs alongside legacy | P1-01…23, P2 channel rows and P2-10…17, P3-08…12, P4-01…12 equal the expected values. The profile version is recorded on every CM output. The cash bridge closes for P4, and the planted bank difference is material. Burn variants are distinct, and the cash-balance method is refused when financing is in the window. Shadow runs appear in `fin_runs`, 0 shadow numbers reach a memo, and the parity report is generated. |
-| **2.5** Cohorts, CAC, LTV, payback ■ | Order export → cohorts; cohort policy; Wilson intervals; observed and projected LTV as separate kinds; payback | P1-21…32 equal the expected values. The small cohort is excluded with a warning. Projected LTV is always assumption-dependent and is never combined with observed LTV (a test attempts it and is refused). The 1M-row performance target is met locally. |
-| **2.6** Scenarios and sensitivity | Driver model, management case and plausibility flags, projections, tornado, grids, break-even | An incomplete scenario gives unavailable outputs. Hand-calculated projection anchors pass (added to the reference script in this step, before any engine code). Every grid cell reproduces from its manifest. |
-| **2.7** Cap table, waterfall, returns, IRR, FX ■ | §6.7 and §7 | P5-01…08, P5-Base/Downside/Bust and P5-20…22 equal the expected values. The conservation and ownership properties hold. Multiple roots are reported as `ambiguous`. No-root and no-sign-change cases are unavailable. Returns are shown in both currencies, with the FX rate cited on every conversion. The anti-dilution down-round case passes. |
-| **2.8** API, explain/recompute, analyst controls | `routes/v2_finance.py`; audit of overrides, assumptions and policies; integration with diligence projection (record precedence over LLM figures) | Tenancy and role tests pass. Every write is audited. `explain` covers 100% of outputs. `recompute` covers 100% of hashes. LLM-extracted figures rank below record facts in selection traces. |
-| **2.9** Full packs, parity gate, cutover readiness ■ | Generate the P1–P5 document packs with planted defects; move the reference implementation to `tests/finance/refimpl/`; parity gate (M2); memo binding and the single-engine guard; `docs/PHASE2_RESULTS.md` | Golden mismatches **0**. Planted-defect recall **100%** and clean-anchor false positives **0**. `identical` parity class matches exactly on all packs and existing fixtures. The mixed-engine memo is rejected. Idempotency table recorded. Full suite, unit tier, migration and GitHub CI green on the final code commit. **Cutover (M3) is not switched on without your separate approval.** |
+| **2.1 Ingestion and normalisation** (approved) | Migration for the ingestion tables (`fin_entities`, `fin_tables`, `fin_facts`, `fin_label_mappings`, `fin_ingest_issues`, `fin_policies`), append-only, grants catalog. `finance/` pure modules: exact numeric parsing; periods and fiscal calendars; currency, scale (incl. lakh and crore), sign, tax treatment and precision; taxonomy and label mapping; xlsx/csv table extraction with cell references. A persistence service with Phase 1 idempotency and the per-deal lock. Normalisation policy (fiscal year end, scale hints, taxonomy version) as versioned `placeholder` configuration. Read API for facts, issues and unresolved mappings. **No selection, reconciliation or metric calculation.** | Every anchor fact extracted from the synthetic workbooks has the correct line item, period, scope, basis, tax treatment, currency, scale, precision and cell ref, compared against expected values written in the tests. Every planted normalisation defect produces its issue: scale conflict, unknown currency, unknown tax treatment, ambiguous period, YTD label, period-length mismatch, unmapped label, negative value where impossible, conflicting scale hints. Unmapped labels are listed, with 0 silent mappings. An analyst mapping is versioned and applies on re-ingest. Re-ingesting an unchanged file creates 0 rows. A changed cell creates exactly one new fact version linked to the old one. UPDATE/DELETE on new tables as `apex_app` are refused. No `float` in `finance/`. Production code does not import the oracle (static guard). Example outputs and the unresolved-mapping list are committed. |
+| **2.2 Calculation foundation; selection, materiality, reconciliation** ■ | Formula registry, manifests, hashing, recompute; §5 in full | P3-01…07, P2-18/20/23 exact. Each rule S1–S8 decides at least one case. E-B1…B5, E-R1…R5, E-A1…A4. 0 suppressed differences. |
+| **2.3 Revenue quality, margins, unit economics, cash, working capital; shadow mode (M1)** | §6.1–§6.3, §6.5; the parity mapping file and bridges (§11.3) | P1-01…23, P2 channel rows and P2-10…17, P3-08…12, P4-01…12, PA-01…13 exact. E-N1…N4, E-N7, E-N8, E-P1…P5, P7, E-A5…A7, E-B9. Shadow runs never reach a memo. |
+| **2.4 Cohorts, CAC, LTV, payback** ■ | §6.4 including §6.4.1 | P1-21…32 exact. E-B6…B8, E-P6, E-V1, E-V2. The 1M-row performance target. |
+| **2.5 Scenarios and sensitivity** | §6.6 | Oracle projection anchors (added first). Incomplete scenarios unavailable. Grid cells reproduce. |
+| **2.6 Cap table, waterfall, returns, IRR, FX** ■ | §6.7, §7 | P5-01…08, Base / Downside / Bust, P5-20…23 exact. E-B10, B11, E-N5, N6, E-C1…C8, E-F1…F8, E-L1…L8, E-I1…I8. |
+| **2.7 API, explain, recompute, analyst controls** | §8, §9, `routes/v2_finance.py` | 100% explain and recompute coverage. Every write audited. Tenancy and role tests. |
+| **2.8 Full packs, parity gate, cutover readiness** ■ | P1–P5 document packs with planted defects; parity gate (M2); single-engine guard; `docs/PHASE2_RESULTS.md` | Golden mismatches 0. Defect recall 100% and clean false positives 0. `identical` parity exact. Mixed-engine memo rejected. CI green. **Cutover only with your separate approval.** |
 
 ---
 
 ## 15. Decisions that still require DSG input
 
-| # | Decision | Recommendation / placeholder used in tests |
+**Status of these decisions.** All 13 are **configurable** and none is approved investment policy.
+
+- **Storage.** Each value lives in `fin_policies` with a `status` of `placeholder` or `approved`:
+  - every value in this document and in the tests is `placeholder`;
+  - only an analyst or partner with the policy role can set `approved`, by a recorded event with a reason;
+  - no code path treats a placeholder as approved.
+- **Flagging.** An output computed under any `placeholder` policy carries `PLACEHOLDER_POLICY` (and `PLACEHOLDER_FX` for rates), together with the policy kinds involved.
+- **Memo.** The memo prints the flag next to the number and lists the placeholder policies in the assumptions appendix.
+
+| # | Decision | Placeholder used in tests (not approved) |
 |---|---|---|
-| D-1 | CM profiles: the component lists per level for each channel type (§6.2), allocation of shared costs, and sector overlays beyond consumer | Use §6.2 as the starting catalogue. DSG confirms or edits each column. Shared costs stay unallocated unless DSG sets a key. |
-| D-2 | Materiality defaults: absolute (₹) and percentage thresholds by line-item class and company size; aggregate threshold | Tests use ₹25 lakh / 1% as **illustrative** values. DSG to set real defaults, possibly scaled to revenue band. |
-| D-3 | Fund terms for net MOIC (fees, carry, hurdle, recycling) and the fund's reporting currency | Net MOIC stays unavailable until provided. Gross MOIC and XIRR in INR and USD. |
-| D-4 | Cohort policy: hard minimum, warning threshold, minimum months observed, minimum cohorts for pooled curves; contribution basis for LTV (CM2 or CM3) | Tests use a hard minimum of 100 as illustrative, with CM2 as the basis. DSG to set by category (e.g. FMCG vs apparel). |
-| D-5 | Round conventions: fully diluted definition, pool shuffle placement, conversion of notes and CCDs (pre- or post-money base), and preference amount for converted notes (round OIP vs principal) | No defaults in code. Tests use the P5 conventions explicitly per round. DSG to set house defaults that the UI pre-fills (still recorded per round). |
-| D-6 | Runway basis: FCF or FCF after leases; trailing window (3 or 12 months); whether liquid investments and undrawn committed facilities count as cash | FCF after leases for store-based retail; trailing 3 months as headline with trailing 12 months alongside; facilities shown only as a separate labelled variant |
-| D-7 | Pro-rata definition: FD ownership × round size, or share of class; treatment of super pro-rata | FD ownership × round size (P5) |
-| D-8 | Review checkpoints inside Phase 2 | At steps 2.3, 2.5 and 2.7, and the final review at 2.9 |
-| D-9 | Channel-stock thresholds (sell-in ÷ sell-through; weeks of cover) and inventory-ageing thresholds by category | Tests use 1.20 and > 180 days as illustrative |
-| D-10 | Source-precedence policy: basis preference per purpose (§5.2 S4); whether platform settlement reports count as `record` tier | As in §5.2; settlement and GST-return data as `record` |
-| D-11 | FX rate source policy (which published reference rate DSG uses) and exit-rate assumption convention | Rates entered as cited evidence or explicit assumptions; no built-in source |
-| D-12 | DCF in scope | Out of scope by default |
-| D-13 | Cutover approval (M3) after the Step 2.9 parity report | Separate approval |
+| D-1 | CM profiles: the component lists per level for each channel type (§6.2), allocation of shared costs, and sector overlays beyond consumer | §6.2 catalogue; shared costs unallocated |
+| D-2 | Materiality defaults: absolute (₹) and percentage thresholds by line-item class and company size; aggregate threshold | ₹25 lakh / 1% |
+| D-3 | Fund terms for net MOIC (fees, carry, hurdle, recycling) and the fund's reporting currency | Net MOIC unavailable; USD as the test fund currency |
+| D-4 | Cohort policy: hard minimum, warning threshold, minimum months observed, minimum cohorts for pooled curves; LTV contribution basis | Hard minimum 100; CM2 |
+| D-5 | Round conventions: fully diluted definition, pool placement, note and CCD conversion base, preference amount for converted notes | Stated per round in P5; no code default |
+| D-6 | Runway basis: FCF or FCF after leases; trailing window; treatment of liquid investments and undrawn facilities | Trailing 3 months headline, trailing 12 months alongside |
+| D-7 | Pro-rata definition; super pro-rata | FD ownership × round size |
+| D-8 | Review checkpoints inside Phase 2 | After every step, as you now require |
+| D-9 | Channel-stock and inventory-ageing thresholds by category | 1.20 sell-in ÷ sell-through; > 180 days ageing |
+| D-10 | Source-precedence policy: basis preference per purpose; tier of platform settlement reports | §5.2 order; settlement and GST-return data as `record` |
+| D-11 | FX: accepted rate sources, rate type per use, date-matching tolerance, triangulation | No accepted sources; exact-date matching; P5 rates are placeholders |
+| D-12 | DCF in scope | Out of scope |
+| D-13 | Cutover approval (M3) | Separate approval |
+| D-14 | Whether to add bootstrap intervals for observed LTV, and the method | Not computed (`NOT_QUANTIFIED`) |
 
 ---
 

@@ -1,6 +1,7 @@
-"""Independent reference calculations for the Phase 2 synthetic financial packs (design artefact).
+"""TEST ORACLE: independent reference calculations for the Phase 2 synthetic financial packs.
 
-Documentation only. This is NOT the Phase 2 engine and imports nothing from the application.
+This file is a test oracle, not application code. It is NEVER imported by production code (a static guard test
+in the backend suite enforces that nothing under backend/ imports it). It imports nothing from the application.
 It uses the Python standard library only:
   - fractions.Fraction for every arithmetic result that is rational (exact);
   - decimal.Decimal at 60 significant digits for the irrational ones (XIRR, Wilson intervals).
@@ -455,34 +456,71 @@ fx = {date(2023, 4, 3): F(82), date(2024, 10, 1): F(84), date(2029, 3, 31): F(92
 inv_dates = [(date(2023, 4, 3), -F(f_seed) * p_seed), (date(2024, 10, 1), -F(ffa) * p_a)]
 
 
-def xirr(flows):
-    """All real roots of NPV(r)=Σ cf/(1+r)^(days/365) on (-0.99, 100], by grid scan + bisection (Decimal)."""
+SCAN_LO, SCAN_HI, SCAN_STEP = Decimal("-0.99"), Decimal(100), Decimal("0.005")
+R_TOL = Decimal("1e-15")      # bracket width at which bisection stops
+RESID_REL = Decimal("1e-20")  # |NPV(root)| must be <= RESID_REL * sum(|cf|)
+
+
+def xirr_detail(flows):
+    """Every real root of NPV(r) = sum cf/(1+r)^(days/365) on [-0.99, 100].
+
+    1. sign-change scan on a fixed grid, each bracket bisected to R_TOL;
+    2. touch-root search: interior local minima of |NPV| on the grid are refined by golden-section search and
+       accepted when |NPV| <= RESID_REL * sum|cf| (roots of even multiplicity have no sign change);
+    3. residual check on every root;
+    4. Laguerre/Descartes rule of signs: roots found <= sign changes in the flow sequence, with the same parity
+       counting multiplicity; otherwise the search is reported as incomplete.
+    """
     t0 = flows[0][0]
     fl = [(Decimal((d - t0).days) / Decimal(365), D(cf)) for d, cf in flows]
+    scale = sum(abs(cf) for _, cf in fl)
 
     def npv(r):
         lr = (1 + r).ln()
         return sum(cf * (-(t * lr)).exp() for t, cf in fl)
 
-    grid = [Decimal("-0.99")] + [Decimal(i) / Decimal(1000) for i in range(-985, 100001, 5)]
-    roots, prev = [], (grid[0], npv(grid[0]))
-    for g in grid[1:]:
-        cur = (g, npv(g))
-        if cur[1] == 0:
-            roots.append(g)
-        elif prev[1] * cur[1] < 0:
-            a, b, fa = prev[0], cur[0], prev[1]
-            for _ in range(200):
+    n = int((SCAN_HI - SCAN_LO) / SCAN_STEP)
+    grid = [SCAN_LO + SCAN_STEP * i for i in range(n + 1)]
+    vals = [npv(g) for g in grid]
+    roots = []
+    for i in range(1, len(grid)):
+        a, b, fa, fb = grid[i - 1], grid[i], vals[i - 1], vals[i]
+        if fb == 0:
+            roots.append((b, 1))
+        elif fa * fb < 0:
+            while b - a > R_TOL:
                 m = (a + b) / 2
                 fm = npv(m)
                 if fa * fm <= 0:
                     b = m
                 else:
                     a, fa = m, fm
-            roots.append((a + b) / 2)
-        prev = cur
-    return roots
+            roots.append(((a + b) / 2, 1))
+    gr = (Decimal(5).sqrt() - 1) / 2
+    for i in range(1, len(grid) - 1):
+        if vals[i] != 0 and abs(vals[i]) <= abs(vals[i - 1]) and abs(vals[i]) <= abs(vals[i + 1]) \
+                and vals[i - 1] * vals[i] > 0 and vals[i] * vals[i + 1] > 0:
+            a, b = grid[i - 1], grid[i + 1]
+            while b - a > R_TOL:
+                c, d = b - gr * (b - a), a + gr * (b - a)
+                if abs(npv(c)) < abs(npv(d)):
+                    b = d
+                else:
+                    a = c
+            m = (a + b) / 2
+            if abs(npv(m)) <= RESID_REL * scale:
+                roots.append((m, 2))
+    roots.sort()
+    signs = [cf for _, cf in fl if cf != 0]
+    changes = sum(1 for x, y in zip(signs, signs[1:]) if (x > 0) != (y > 0))
+    mult = sum(k for _, k in roots)
+    complete = mult <= changes and (changes - mult) % 2 == 0
+    resid = [abs(npv(r)) / scale for r, _ in roots]
+    return [r for r, _ in roots], changes, complete, resid
 
+
+def xirr(flows):
+    return xirr_detail(flows)[0]
 
 for name, ev in exits.items():
     equity = max(ev - net_debt, F(0))
@@ -510,6 +548,12 @@ put(P, "P5-20", "Multiple-root flows −100 / +230 / −132 (annual, 365-day yea
     "two sign changes; engine reports every root and refuses a single IRR")
 nr = xirr([(date(2021, 1, 1), F(-100)), (date(2022, 1, 1), F(250)), (date(2023, 1, 1), F(-160))])
 put(P, "P5-21", "No-root flows −100 / +250 / −160", "roots: none → IRR unavailable (NO_REAL_ROOT)", f"found {len(nr)}")
+dbl, ch_, comp_, res_ = xirr_detail([(date(2021, 1, 1), F(-100)), (date(2022, 1, 1), F("224.68")),
+                                     (date(2023, 1, 1), F("-126.202756"))])
+put(P, "P5-23", "Double (touch) root −100 / +224.68 / −126.202756 (365-day years)",
+    "root " + ", ".join(fmt(r, 4, True) for r in dbl) + f" found by the touch-root search (no sign change across it); "
+    f"sign changes {ch_}, multiplicity 2 → search complete = {comp_}; relative residual {max(res_):.1E}",
+    "a sign-change scan alone would report NO_REAL_ROOT; reported as a repeated root, IRR shown with REPEATED_ROOT note")
 irreg = xirr([(date(2024, 1, 15), F(-1000)), (date(2024, 3, 1), F(-500)), (date(2025, 2, 28), F(300)),
               (date(2026, 6, 30), F(1800))])
 put(P, "P5-22", "Irregular dates −1,000 (2024-01-15), −500 (2024-03-01), +300 (2025-02-28), +1,800 (2026-06-30)",
@@ -528,6 +572,19 @@ legacy_cm = F(net_rev - (cogs + return_writeoff) - fulfil - (perf_mkt + brand_mk
 put(P, "PA-04", "contribution_margin (legacy: revenue − cogs − fulfillment_cost − marketing) with fulfillment_cost = pick-pack only",
     fmt(legacy_cm, 4, True) + f" vs new CM3 {fmt(F(cm3, net_rev), 4, True)}",
     "different definition → legacy metric retired from the memo, never shown beside CM3")
+
+legacy_amt = net_rev - (cogs + return_writeoff) - fulfil - (perf_mkt + brand_mkt)
+put(P, "PA-05", "Legacy contribution_margin amount (₹)", fmt(legacy_amt),
+    "8,700,000 − cogs 3,516,000 − fulfillment_cost 384,000 − marketing_spend 2,500,000")
+put(P, "PA-06", "v2 CM3 amount (₹)", fmt(cm3), "CM1 − every CM2 component − marketing (D2C profile)")
+items = (("Packaging", pack_c), ("Forward shipping", fwd_ship), ("RTO reverse shipping", rto_ship),
+         ("Customer-return reverse shipping", ret_ship), ("Payment gateway fees", pg_fee), ("COD fees", cod_fee))
+for i, (nm, v) in enumerate(items, 7):
+    put(P, f"PA-{i:02d}", f"Bridge item: {nm} (in v2 CM3, absent from legacy)", f"{fmt(v)} ({fmt(F(v, net_rev), 4, True)} of revenue)", "")
+gap = legacy_amt - cm3
+assert gap == sum(v for _, v in items)
+put(P, "PA-13", "Bridge total = legacy − v2 (₹; margin points)", f"{fmt(gap)}; {fmt(F(gap, net_rev), 4, True)}",
+    "exact: 26.4368% − 21.2281% = 5.2086% (each display rounded separately); residual 0.00")
 
 lines = ["# Phase 2 synthetic packs: independently calculated expected results", "",
          "Generated by `docs/phase2/reference_expected.py` (standard library only; `Fraction` for exact results, "
