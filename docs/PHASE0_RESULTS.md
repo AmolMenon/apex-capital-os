@@ -32,7 +32,18 @@ service was used. Nothing was merged or deployed. Plan: `docs/REPORT_PLATFORM_PL
 
 ## Tests
 
-RESULTS_PLACEHOLDER
+| Check | Result |
+|---|---|
+| Full backend suite (PostgreSQL, as `apex_app`), clean run | **992 passed, 0 failed** (11 min 33 s) |
+| Unit tier without PostgreSQL (`-m unit`) | **620 passed** |
+| New Phase 0 tests (`tests/test_phase0_fixes.py`) | 22 passed: one-root-one-issue, accumulation (3 → conditions, 4 → further diligence), configurable limit, plain-language blocking reasons, never-raise, consumer signals never gate, core-conflict conditions, not-found vs not-extracted, blocking requirements, deal-breaker check gap, consumer scope mismatch withheld, consumer hypotheses at medium with requests, 8 polarity cases, LTV mislabel rejected |
+| Analyser re-version test (`test_ci_api.py`) | passed: items from an older analyser version are re-analysed once; insights use v2 |
+| Updated tests | workflow (now *further diligence*, plain reasons, low conviction, reconcile conditions), pilot e2e (consumer hypotheses never gate), cap-rule unit tests (reason text) |
+| Synthetic evaluation harness (`docs/evaluation/scorecard.md`, regenerated) | financial accuracy 100% (245/169/245 metrics), contradiction / critical-gap / risk / fatal-risk recall 100%, **recommendation within the acceptable band 100%** in baseline, adversarial and optimistic configurations, hallucination escape 0% |
+| CI lint guards (production boundaries, runtime DDL, migration classification, workflow and Render lints) | pass |
+| Migrations | none added (all schema changes are inside JSON stage outputs and snapshots) |
+
+A first full run alongside the evaluation harness and demo regeneration on the same PostgreSQL server gave 986 passed and 6 setup errors in `test_agent_runtime.py`. These were caused by shared-role schema rebuilds running concurrently. The file passes in isolation, and the clean rerun above passed in full.
 
 ## Known limitations (carried into Phases 1–4)
 
