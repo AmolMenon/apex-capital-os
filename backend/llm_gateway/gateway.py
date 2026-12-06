@@ -1,0 +1,177 @@
+"""The LLM gateway: one validated, accounted path for every model call."""
+from __future__ import annotations
+
+import json
+import logging
+import random
+import re
+import time
+from typing import Callable, Optional
+
+from pydantic import BaseModel, ValidationError
+
+from llm_gateway import config as cfg
+from llm_gateway.errors import LLMGatewayError, LLMInvalidOutput, LLMNotConfigured
+from llm_gateway.providers import PROVIDER_CLASSES, Provider, ProviderCall
+from llm_gateway.types import LLMCallRecord, LLMRequest, LLMResult, Usage
+from services.llm_provider import BaseLLMProvider
+
+logger = logging.getLogger("apex.llm_gateway")
+
+BACKOFF_BASE_S = 1.0
+BACKOFF_CAP_S = 30.0
+_FENCE = re.compile(r"^```(?:json)?\s*|\s*```$", re.IGNORECASE)
+
+Recorder = Callable[[LLMCallRecord], None]
+
+
+class LLMGateway:
+    def __init__(self, providers: dict[str, Provider], settings, *, recorder: Optional[Recorder] = None,
+                 sleep: Callable[[float], None] = time.sleep, rand: Callable[[], float] = random.random):
+        self._providers = providers
+        self._settings = settings
+        self._recorder = recorder
+        self._sleep = sleep
+        self._rand = rand
+        self._prices = cfg.price_table(settings)
+
+    # ------------------------------------------------------------------ public
+    def generate(self, req: LLMRequest, *, recorder: Optional[Recorder] = None, budget=None) -> LLMResult:
+        """`budget`: optional hook with reserve(tokens, cost_usd) / settle(r, tokens, cost) /
+        release(r); a reservation is taken before every provider call."""
+        route = cfg.resolve_route(req.purpose, self._settings, req.model)
+        provider = self._providers.get(route.provider)
+        if provider is None or not provider.configured():
+            raise LLMNotConfigured(f"provider {route.provider} is not configured", provider=route.provider)
+
+        schema = req.json_schema
+        if req.output_model is not None:
+            schema = req.output_model.model_json_schema()
+        call = ProviderCall(system=req.system, prompt=req.prompt, model=route.model,
+                            max_tokens=req.max_tokens or route.max_tokens, temperature=req.temperature,
+                            timeout_s=route.timeout_s, json_schema=schema)
+
+        usage, started, attempts = Usage(), time.monotonic(), 0
+        resp, attempts = self._call_with_retries(provider, route, call, req, usage, attempts, recorder, budget)
+        if schema is None:
+            return self._result(route, req, resp.text or "", None, usage, started, attempts)
+
+        try:
+            data, output = self._parse(resp, req)
+            repaired = False
+        except LLMInvalidOutput as first:
+            # One repair round, then a typed failure. Invalid output is never returned.
+            repair = ProviderCall(**{**call.__dict__, "prompt": (
+                f"{req.prompt}\n\nYour previous answer was rejected: {first}. "
+                "Return only a JSON object that satisfies the required schema.")})
+            resp, attempts = self._call_with_retries(provider, route, repair, req, usage, attempts, recorder, budget)
+            data, output = self._parse(resp, req)
+            repaired = True
+        result = self._result(route, req, data, output, usage, started, attempts)
+        result.repaired = repaired
+        return result
+
+    # ------------------------------------------------------------------ internals
+    def _estimate(self, route, call) -> tuple[int, Optional[float]]:
+        """Upper-bound reservation: ~1 token per 3 input characters plus the full output allowance."""
+        chars = len(call.system) + len(call.prompt) + (len(json.dumps(call.json_schema)) if call.json_schema else 0)
+        input_est, output_est = chars // 3 + 1, call.max_tokens
+        return input_est + output_est, cfg.cost_usd(self._prices, route.provider, route.model, input_est, output_est)
+
+    def _call_with_retries(self, provider, route, call, req, usage, attempts, recorder, budget=None):
+        for retry in range(route.max_retries + 1):
+            attempts += 1
+            reservation = budget.reserve(*self._estimate(route, call)) if budget is not None else None
+            t0 = time.monotonic()
+            try:
+                resp = provider.call(call)
+            except LLMGatewayError as exc:
+                if reservation is not None:
+                    budget.release(reservation)
+                self._record(recorder, route, req, attempts, exc.code, Usage(), t0)
+                logger.warning("llm call failed provider=%s model=%s purpose=%s attempt=%d code=%s",
+                               route.provider, route.model, req.purpose, attempts, exc.code)
+                if not exc.retryable or retry == route.max_retries:
+                    raise
+                delay = min(BACKOFF_CAP_S, BACKOFF_BASE_S * (2 ** retry)) * (0.5 + self._rand())
+                self._sleep(max(delay, exc.retry_after or 0.0))
+                continue
+            except BaseException:
+                if reservation is not None:
+                    budget.release(reservation)
+                raise
+            call_usage = Usage(resp.input_tokens, resp.output_tokens)
+            usage.add(call_usage)
+            if reservation is not None:
+                budget.settle(reservation, resp.input_tokens + resp.output_tokens,
+                              cfg.cost_usd(self._prices, route.provider, route.model,
+                                           resp.input_tokens, resp.output_tokens))
+            self._record(recorder, route, req, attempts, "succeeded", call_usage, t0)
+            logger.info("llm call ok provider=%s model=%s purpose=%s attempt=%d in=%d out=%d",
+                        route.provider, route.model, req.purpose, attempts, resp.input_tokens, resp.output_tokens)
+            return resp, attempts
+        raise AssertionError("unreachable")
+
+    @staticmethod
+    def _parse(resp, req: LLMRequest):
+        data = resp.data
+        if data is None:
+            text = _FENCE.sub("", (resp.text or "").strip())
+            try:
+                data = json.loads(text)
+            except ValueError:
+                raise LLMInvalidOutput("output was not valid JSON") from None
+        if not isinstance(data, dict):
+            raise LLMInvalidOutput("output was not a JSON object")
+        if req.output_model is None:
+            return data, None
+        try:
+            output = req.output_model.model_validate(data)
+        except ValidationError as exc:
+            fields = sorted({".".join(map(str, e["loc"])) or "<root>" for e in exc.errors()})[:10]
+            raise LLMInvalidOutput(f"output failed schema validation at {fields}") from None
+        return output.model_dump(mode="json"), output
+
+    def _result(self, route, req, data, output, usage, started, attempts) -> LLMResult:
+        return LLMResult(provider=route.provider, model=route.model, purpose=req.purpose, data=data, output=output,
+                         usage=usage, cost_usd=cfg.cost_usd(self._prices, route.provider, route.model,
+                                                            usage.input_tokens, usage.output_tokens),
+                         latency_ms=int((time.monotonic() - started) * 1000), attempts=attempts)
+
+    def _record(self, recorder, route, req, attempt, status, usage: Usage, t0) -> None:
+        sink = recorder or self._recorder
+        if sink is None:
+            return
+        sink(LLMCallRecord(provider=route.provider, model=route.model, purpose=req.purpose, attempt=attempt,
+                           status=status, usage=usage,
+                           cost_usd=cfg.cost_usd(self._prices, route.provider, route.model,
+                                                 usage.input_tokens, usage.output_tokens),
+                           latency_ms=int((time.monotonic() - t0) * 1000), metadata=dict(req.metadata)))
+
+
+def build_gateway(settings=None, *, http=None, recorder: Optional[Recorder] = None, **kw) -> LLMGateway:
+    """Gateway with every provider adapter, keyed by central configuration."""
+    if settings is None:
+        from core.config import settings as settings  # noqa: PLW0127
+    providers = {name: cls(cfg.api_key(name, settings), http=http) for name, cls in PROVIDER_CLASSES.items()}
+    return LLMGateway(providers, settings, recorder=recorder, **kw)
+
+
+class GatewayLLMProvider(BaseLLMProvider):
+    """The v1 `BaseLLMProvider` interface on top of the gateway, so existing
+    services (extraction, reasoning, investor review) use the gateway unchanged."""
+
+    def __init__(self, gateway: LLMGateway, purpose: str = "default"):
+        self._gateway = gateway
+        self._purpose = purpose
+
+    def generate_structured(self, system_prompt, user_prompt, schema, model_name=None, **kwargs):
+        r = self._gateway.generate(LLMRequest(system=system_prompt, prompt=user_prompt, json_schema=schema or {},
+                                              purpose=self._purpose, model=model_name))
+        return r.data, {"input": r.usage.input_tokens, "output": r.usage.output_tokens, "latency_ms": r.latency_ms,
+                        "provider": r.provider, "model": r.model, "cost_usd": r.cost_usd}
+
+    def generate_text(self, system_prompt, user_prompt, model_name=None):
+        r = self._gateway.generate(LLMRequest(system=system_prompt, prompt=user_prompt, purpose=self._purpose,
+                                              model=model_name))
+        return r.data, {"input": r.usage.input_tokens, "output": r.usage.output_tokens, "latency_ms": r.latency_ms}

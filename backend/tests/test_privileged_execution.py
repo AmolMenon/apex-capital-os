@@ -218,6 +218,7 @@ def test_render_like_bootstrap_end_to_end(fresh_db, capsys):
     user): migrate -> bootstrap-owner -> migrate as apex_owner -> set a runtime password."""
     _ensure_render_sim()
     db_url = fresh_db("apex_boot_test", owner=RENDER_SIM)
+    _platform_enables_pgvector(db_url)
     sim_env = {"MIGRATION_DATABASE_URL": _url(db_url, RENDER_SIM, SIM_PASSWORD),
                "GITHUB_SHA": "abc123", "GITHUB_ACTOR": "operator-test", "GITHUB_RUN_ID": "42"}
 
@@ -233,9 +234,13 @@ def test_render_like_bootstrap_end_to_end(fresh_db, capsys):
             "SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace "
             "WHERE n.nspname IN ('public', 'ops') AND c.relkind IN ('r','S','v') "
             "AND pg_get_userbyid(c.relowner) <> 'apex_owner'")).scalars().all()
+        funcs_not_moved = c.execute(text(
+            "SELECT p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace "
+            "WHERE n.nspname IN ('public', 'ops') AND pg_get_userbyid(p.proowner) <> 'apex_owner' "
+            "AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid = p.oid AND d.deptype = 'e')")).scalars().all()
         log = c.execute(text("SELECT action, status, git_sha, actor, run_id FROM ops.migration_log ORDER BY id")).all()
     eng.dispose()
-    assert not_moved == []
+    assert not_moved == [] and funcs_not_moved == []
     assert ("upgrade", "succeeded", "abc123", "operator-test", "42") in [tuple(r) for r in log]
     assert any(r[0] == "bootstrap-owner" and r[1] == "succeeded" for r in log)
 
@@ -251,6 +256,42 @@ def test_render_like_bootstrap_end_to_end(fresh_db, capsys):
         assert secret not in out.out + out.err
     stored = _exec_admin("SELECT rolpassword, rolcanlogin FROM pg_authid WHERE rolname = 'apex_audit_reader'")[0]
     assert stored[1] is True and _scram_matches(stored[0], reader_pw)
+
+
+def _platform_enables_pgvector(db_url):
+    """Managed platforms enable pgvector for the database (it is not a trusted
+    extension, so the non-superuser owner cannot create it itself)."""
+    eng = create_engine(db_url, poolclass=NullPool, isolation_level="AUTOCOMMIT")
+    with eng.connect() as c:
+        c.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
+    eng.dispose()
+
+
+def test_upgrade_without_pgvector_succeeds_and_retrieval_falls_back(fresh_db, capsys, monkeypatch):
+    """Phase 3B: a platform that does not let the (non-superuser) migration role
+    create pgvector must still migrate; vector scoring then uses exact real[] math."""
+    from sqlalchemy.orm import Session
+
+    from core.config import settings
+    from docintel import retrieval
+
+    _ensure_render_sim()
+    db_url = fresh_db("apex_novector_test", owner=RENDER_SIM)
+    env = {"MIGRATION_DATABASE_URL": _url(db_url, RENDER_SIM, SIM_PASSWORD)}
+    assert mr.main(["upgrade"], env=env) == 0, capsys.readouterr().err
+    eng = create_engine(db_url, poolclass=NullPool)
+    try:
+        with Session(eng) as s:
+            assert s.execute(text("SELECT count(*) FROM pg_extension WHERE extname = 'vector'")).scalar() == 0
+            assert s.execute(text("SELECT data_type FROM information_schema.columns "
+                                  "WHERE table_name = 'doc_segments' AND column_name = 'embedding'")).scalar() == "ARRAY"
+            assert retrieval.vector_backend(s) == "array"
+            assert retrieval.search(s, workspace_id=1, decision_id=1, query="revenue", mode="semantic") == []
+            monkeypatch.setattr(settings, "VECTOR_SEARCH", "pgvector")
+            with pytest.raises(retrieval.VectorBackendUnavailable):
+                retrieval.vector_backend(s)
+    finally:
+        eng.dispose()
 
 
 def test_set_role_passwords_refuses_privileged_target(fresh_db, capsys):
@@ -365,6 +406,10 @@ def test_blueprints_pass_their_modes():
      "          property: connectionString\n      # Refuse", "R1"),
     ("startCommand: uvicorn main:app", "startCommand: alembic upgrade head && uvicorn main:app", "R3"),
     ("startCommand: uvicorn main:app", "startCommand: python -m migrate_runner upgrade && uvicorn main:app", "R3"),
+    ("startCommand: python -m agent_runtime.worker",
+     "startCommand: alembic upgrade head && python -m agent_runtime.worker", "R3"),
+    ("    startCommand: python -m agent_runtime.worker\n    autoDeploy: false",
+     "    startCommand: python -m agent_runtime.worker\n    autoDeploy: true", "R5"),
     ("    autoDeploy: false", "    autoDeploy: true", "R5"),
     ("        value: enforce", "        value: \"off\"", "R6"),
     ("      - key: NODE_VERSION", "      - key: DATABASE_URL\n        sync: false\n      - key: NODE_VERSION", "R2"),

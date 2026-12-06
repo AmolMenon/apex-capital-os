@@ -39,7 +39,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:16
+        image: pgvector/pgvector:pg16   # PostgreSQL 16 + pgvector (Phase 3A retrieval)
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -137,7 +137,7 @@ jobs:
     needs: [boundaries, backend, frontend]
     services:
       postgres:
-        image: postgres:16
+        image: pgvector/pgvector:pg16   # PostgreSQL 16 + pgvector (Phase 3A retrieval)
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -217,7 +217,7 @@ jobs:
             informational: true
     services:
       postgres:
-        image: postgres:16
+        image: pgvector/pgvector:pg16   # PostgreSQL 16 + pgvector (Phase 3A retrieval)
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres

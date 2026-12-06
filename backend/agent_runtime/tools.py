@@ -1,0 +1,117 @@
+"""Tool boundary: agents reach data only through registered, tenant-scoped tools."""
+from __future__ import annotations
+
+from typing import Callable
+
+from agent_runtime.errors import ToolError
+from db.models import Chunk, Decision, Document
+
+
+def document_chunks(ctx, document_id: int) -> list[dict]:
+    """Chunks of one document of the job's own decision, in the job's own workspace."""
+    if ctx.decision_id is None:
+        raise ToolError("document_chunks requires a decision-scoped job")
+    doc = (ctx.db.query(Document).join(Decision, Decision.id == Document.decision_id)
+           .filter(Document.id == document_id, Document.decision_id == ctx.decision_id,
+                   Decision.workspace_id == ctx.workspace_id).first())
+    if doc is None:
+        raise ToolError("document not found for this job")  # same answer for "absent" and "other tenant"
+    rows = ctx.db.query(Chunk).filter(Chunk.document_id == doc.id).order_by(Chunk.chunk_index).all()
+    return [{"chunk_id": c.id, "page": c.page_number, "content": c.content,
+             "canonical_content": c.canonical_content} for c in rows]
+
+
+def _scope(ctx):
+    if ctx.decision_id is None:
+        raise ToolError("document tools require a decision-scoped job")
+    return {"workspace_id": ctx.workspace_id, "decision_id": ctx.decision_id}
+
+
+def search_documents(ctx, query: str, k: int = 8, mode: str = "hybrid") -> list[dict]:
+    """Hybrid retrieval over the job's own decision documents. Each item carries the
+    stored segment text and its verifiable source anchor (docintel.retrieval.Evidence)."""
+    from docintel.retrieval import search
+
+    try:
+        return [e.to_dict() for e in search(ctx.db, query=query, k=k, mode=mode, **_scope(ctx))]
+    except ValueError as exc:
+        raise ToolError(str(exc)) from None
+
+
+def get_segment(ctx, segment_id: int) -> dict:
+    from docintel.retrieval import SegmentNotFound, get_segment as _get
+
+    try:
+        return _get(ctx.db, segment_id=int(segment_id), **_scope(ctx)).to_dict()
+    except SegmentNotFound:
+        raise ToolError("segment not found for this job") from None
+
+
+def verify_quote(ctx, segment_id: int, quote: str) -> bool:
+    from docintel.retrieval import SegmentNotFound, verify_quote as _verify
+
+    try:
+        return _verify(ctx.db, segment_id=int(segment_id), quote=quote, **_scope(ctx))
+    except SegmentNotFound:
+        raise ToolError("segment not found for this job") from None
+
+
+def ingest_document_version(ctx, version_id: str) -> dict:
+    """Process one stored document version of the job's own decision and workspace."""
+    from docintel.service import DocumentNotFound, DocumentService
+
+    scope = _scope(ctx)
+    try:
+        v = DocumentService(ctx.db).process_stored(scope["workspace_id"], scope["decision_id"], str(version_id),
+                                                   attempt=ctx.attempt, max_attempts=ctx.max_attempts)
+    except DocumentNotFound:
+        raise ToolError("document version not found for this job") from None
+    return {"version_id": v.public_id, "status": v.status, "error_code": v.error_code,
+            "segment_count": v.segment_count}
+
+
+def _run(ctx, run_id: str, lock: bool = False):
+    from diligence import store
+
+    try:
+        return store.get_run(ctx.db, str(run_id), lock=lock, **_scope(ctx))
+    except store.RunNotFound:
+        raise ToolError("diligence run not found for this job") from None
+
+
+def diligence_run(ctx, run_id: str) -> dict:
+    """A diligence run of the job's own decision with its validated stage outputs."""
+    from diligence import store
+
+    run = _run(ctx, run_id)
+    return {"run_id": run.public_id, "playbook_id": run.playbook_id, "status": run.status,
+            "stages": {r.stage: r.output for r in store.stage_rows(ctx.db, run)}}
+
+
+def diligence_save_stage(ctx, run_id: str, stage: str, seq: int, output: dict, model: str | None = None) -> None:
+    from diligence import store
+    from diligence.playbook import STAGE_ORDER
+
+    if stage not in STAGE_ORDER:
+        raise ToolError("unknown diligence stage")
+    store.save_stage(ctx.db, _run(ctx, run_id), stage, int(seq), output, model, actor=f"job:{ctx.job_id}")
+    ctx.db.commit()
+
+
+def diligence_update_run(ctx, run_id: str, **fields) -> None:
+    from diligence import store
+
+    run = _run(ctx, run_id, lock=True)
+    try:
+        store.update_run(ctx.db, run, actor=f"job:{ctx.job_id}", **fields)
+    except (store.RunStateError, ValueError) as exc:
+        ctx.db.rollback()
+        raise ToolError(str(exc)) from None
+    ctx.db.commit()
+
+
+TOOLS: dict[str, Callable] = {"diligence_run": diligence_run, "diligence_save_stage": diligence_save_stage,
+                              "diligence_update_run": diligence_update_run,
+"document_chunks": document_chunks, "search_documents": search_documents,
+                              "get_segment": get_segment, "verify_quote": verify_quote,
+                              "ingest_document_version": ingest_document_version}

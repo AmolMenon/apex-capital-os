@@ -15,6 +15,21 @@ DEFAULT_TABLE_PRIVILEGES = frozenset({"SELECT", "INSERT", "UPDATE", "DELETE"})
 TABLE_PRIVILEGES = {
     # Only migrations (the owner) may write the migration version.
     "alembic_version": frozenset({"SELECT"}),
+    # Phase 2: append-only audit trail and LLM ledger.
+    "agent_job_events": frozenset({"SELECT", "INSERT"}),
+    "llm_calls": frozenset({"SELECT", "INSERT"}),
+    # Phase 2b: limits are operator-set; usage rows are never deleted by the app.
+    "workspace_budgets": frozenset({"SELECT"}),
+    "workspace_usage": frozenset({"SELECT", "INSERT", "UPDATE"}),
+    # Phase 3A: extracted evidence and version history are never deleted by the app.
+    "doc_versions": frozenset({"SELECT", "INSERT", "UPDATE"}),
+    # Phase 3B: segments are immutable evidence (also enforced by trigger).
+    "doc_segments": frozenset({"SELECT", "INSERT"}),
+    # Phase 4: runs are never deleted by the app; stage results are an insert-only audit record.
+    "diligence_runs": frozenset({"SELECT", "INSERT", "UPDATE"}),
+    "diligence_stage_results": frozenset({"SELECT", "INSERT"}),
+    # Phase 4B: append-only audit trail of diligence runs.
+    "diligence_run_events": frozenset({"SELECT", "INSERT"}),
 }
 
 # Privileges that must never be held on any table by the runtime role.

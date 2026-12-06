@@ -4,14 +4,14 @@
 Rules for a blueprint (``API`` = the backend web service):
 
 R1  no service uses ``fromDatabase`` (it resolves to the database *owner*);
-R2  only the API declares database credentials (DATABASE_URL / *_DATABASE_URL /
-    *PASSWORD* / PG* keys);
-R3  the API start command runs no migrations (alembic / migrate_runner);
+R2  only runtime services (API, agent worker) declare database credentials
+    (DATABASE_URL / *_DATABASE_URL / *PASSWORD* / PG* keys);
+R3  runtime services run no migrations (alembic / migrate_runner) at start;
 R4  no service holds privileged-execution credentials (MIGRATION_DATABASE_URL,
     OPS_DATABASE_URL, AUDIT_READER_DATABASE_URL, RENDER_API_KEY, GITHUB_TOKEN, GH_TOKEN);
-R5  the API has ``autoDeploy: false`` (deploy order: migrate, then API);
-R6  the API sets ``DB_ROLE_ENFORCEMENT=enforce``;
-R7  the API's DATABASE_URL is a dashboard secret (``sync: false``);
+R5  runtime services have ``autoDeploy: false`` (deploy order: migrate, then services);
+R6  runtime services set ``DB_ROLE_ENFORCEMENT=enforce``;
+R7  runtime services' DATABASE_URL is a dashboard secret (``sync: false``);
 R8  (cutover-ready only) no database uses the free plan (no backups / PITR).
 
 Modes:
@@ -33,6 +33,9 @@ import yaml
 
 REPO = Path(__file__).resolve().parents[1]
 API_SERVICE = "apex-backend"
+# Services that run application code against the database as the runtime role.
+WORKER_SERVICE = "apex-agent-worker"
+RUNTIME_SERVICES = {API_SERVICE, WORKER_SERVICE}
 DB_CREDENTIAL_KEY = re.compile(r"(^|_)DATABASE_URL$|PASSWORD|^PG[A-Z]+$")
 PRIVILEGED_KEYS = {"MIGRATION_DATABASE_URL", "OPS_DATABASE_URL", "AUDIT_READER_DATABASE_URL",
                    "RENDER_API_KEY", "GITHUB_TOKEN", "GH_TOKEN"}
@@ -60,13 +63,13 @@ def violations(blueprint: dict, cutover_ready: bool = False) -> set[tuple[str, s
         for key, e in env.items():
             if "fromDatabase" in e:
                 found.add(("R1", name))
-            if key and DB_CREDENTIAL_KEY.search(key) and name != API_SERVICE:
+            if key and DB_CREDENTIAL_KEY.search(key) and name not in RUNTIME_SERVICES:
                 found.add(("R2", name))
             if key in PRIVILEGED_KEYS:
                 found.add(("R4", name))
         for group in s.get("envVarGroups", []) or []:
             found.add(("R4", f"{name}: env groups not allowed ({group})"))
-        if name == API_SERVICE:
+        if name in RUNTIME_SERVICES:
             if MIGRATION_COMMAND.search(str(s.get("startCommand", ""))) or \
                MIGRATION_COMMAND.search(str(s.get("preDeployCommand", ""))):
                 found.add(("R3", name))

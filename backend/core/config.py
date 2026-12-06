@@ -29,18 +29,58 @@ class Settings(BaseSettings):
     # Mock intelligence connectors (fabricated news/LinkedIn/etc.). Development only, off by default.
     ENABLE_DEMO_CONNECTORS: bool = False
     
-    # Decoupled Provider Configuration
-    APEX_EXTRACTION_PROVIDER: str = "gemini"
-    APEX_EXTRACTION_MODEL: str = "gemini-2.5-flash"
-    
-    APEX_REASONING_PROVIDER: str = "gemini"
-    APEX_REASONING_MODEL: str = "gemini-2.5-flash"
-    
-    APEX_SYNTHESIS_PROVIDER: str = "gemini"
-    APEX_SYNTHESIS_MODEL: str = "gemini-2.5-flash"
-    
-    APEX_GRADER_PROVIDER: str = "gemini"
-    APEX_GRADER_MODEL: str = "gemini-2.5-flash"
+    # LLM gateway (llm_gateway/config.py). Claude is the default provider; each
+    # purpose can be re-routed. Unset purpose values fall back to the default.
+    LLM_DEFAULT_PROVIDER: str = "anthropic"          # anthropic | openai | gemini
+    LLM_TIMEOUT_SECONDS: float = 60.0
+    LLM_MAX_RETRIES: int = 2
+    LLM_MAX_OUTPUT_TOKENS: int = 4096
+    # JSON {"provider:model": {"input_per_mtok": x, "output_per_mtok": y}} in USD.
+    # Unpriced models report cost as None (never guessed).
+    LLM_PRICES_JSON: str = ""
+    # Default monthly limits for workspaces without a workspace_budgets row
+    # (None = unlimited; usage is always tracked).
+    BUDGET_DEFAULT_MONTHLY_TOKENS: Optional[int] = None
+    BUDGET_DEFAULT_MONTHLY_COST_USD: Optional[float] = None
+    # Document intelligence (docintel/): input safety limits and embeddings.
+    DOCINTEL_MAX_BYTES: int = 50 * 1024 * 1024
+    DOCINTEL_MAX_UNITS: int = 2000                 # pages / slides / sheets / body blocks
+    DOCINTEL_MAX_SEGMENTS: int = 20000
+    DOCINTEL_MAX_XLSX_CELLS: int = 2_000_000
+    DOCINTEL_ZIP_MAX_MEMBERS: int = 10000
+    DOCINTEL_ZIP_MAX_UNCOMPRESSED: int = 512 * 1024 * 1024
+    DOCINTEL_ZIP_MAX_RATIO: int = 200
+    # "local-hash-v1": deterministic local feature-hashing embedding (no network).
+    EMBEDDING_MODEL: str = "local-hash-v1"
+    # Vector scoring: "auto" uses pgvector when the extension is installed, else an
+    # exact SQL dot product over real[]; "pgvector" requires it; "array" never uses it.
+    VECTOR_SEARCH: str = "auto"
+
+    # Phase 3B durable document storage. "none" (default) keeps the synchronous
+    # Phase 3A upload path and stores no originals; "local" (development/test only)
+    # and "s3" (any S3-compatible service) store originals write-once and ingest
+    # asynchronously through the agent worker.
+    STORAGE_BACKEND: str = "none"
+    STORAGE_LOCAL_DIR: str = "./data/blobstore"
+    S3_ENDPOINT_URL: Optional[str] = None      # S3-compatible endpoint; None = AWS
+    S3_KMS_KEY_ID: Optional[str] = None        # SSE-KMS key; None = SSE-S3 (AES256)
+    S3_KEY_PREFIX: str = "apex"
+    STORAGE_TIMEOUT_SECONDS: float = 30.0
+    INGEST_MAX_ATTEMPTS: int = 5
+    # Agent worker process (python -m agent_runtime.worker)
+    WORKER_POLL_SECONDS: float = 2.0
+    WORKER_LEASE_SECONDS: int = 300
+
+    APEX_EXTRACTION_PROVIDER: Optional[str] = None
+    APEX_EXTRACTION_MODEL: Optional[str] = None
+    APEX_REASONING_PROVIDER: Optional[str] = None
+    APEX_REASONING_MODEL: Optional[str] = None
+    APEX_SYNTHESIS_PROVIDER: Optional[str] = None
+    APEX_SYNTHESIS_MODEL: Optional[str] = None
+    APEX_GRADER_PROVIDER: Optional[str] = None
+    APEX_GRADER_MODEL: Optional[str] = None
+    APEX_AGENT_PROVIDER: Optional[str] = None
+    APEX_AGENT_MODEL: Optional[str] = None
 
     # Safety Controls
     MAX_TOKENS_EXTRACTION: int = 8000
@@ -77,7 +117,7 @@ class Settings(BaseSettings):
     OPENAI_API_KEY: Optional[str] = None
     OPENAI_MODEL: str = "gpt-4o-mini"
     ANTHROPIC_API_KEY: Optional[str] = None
-    ANTHROPIC_MODEL: str = "claude-3-5-sonnet-latest"
+    ANTHROPIC_MODEL: str = "claude-sonnet-5-5"
 
     LOG_LEVEL: str = "INFO"
 
@@ -94,6 +134,16 @@ class Settings(BaseSettings):
         return self
         
     @model_validator(mode='after')
+    def validate_llm_routing(self) -> 'Settings':
+        providers = ("anthropic", "openai", "gemini")
+        for name in ("LLM_DEFAULT_PROVIDER", "APEX_EXTRACTION_PROVIDER", "APEX_REASONING_PROVIDER",
+                     "APEX_SYNTHESIS_PROVIDER", "APEX_GRADER_PROVIDER", "APEX_AGENT_PROVIDER"):
+            value = getattr(self, name)
+            if value is not None and value not in providers:
+                raise ValueError(f"{name} must be one of {providers}")
+        return self
+
+    @model_validator(mode='after')
     def validate_db_role_enforcement(self) -> 'Settings':
         if self.DB_ROLE_ENFORCEMENT not in ("off", "enforce"):
             raise ValueError("DB_ROLE_ENFORCEMENT must be 'off' or 'enforce'")
@@ -105,6 +155,25 @@ class Settings(BaseSettings):
         # legacy "mock" value of APP_MODE) instead of silently treating it as unconfigured.
         if self.APEX_LLM_MODE not in ("live", "test"):
             raise ValueError("APEX_LLM_MODE must be 'live' or 'test'")
+        return self
+
+    @model_validator(mode='after')
+    def validate_storage(self) -> 'Settings':
+        if self.STORAGE_BACKEND not in ("none", "local", "s3"):
+            raise ValueError("STORAGE_BACKEND must be 'none', 'local' or 's3'")
+        if self.VECTOR_SEARCH not in ("auto", "pgvector", "array"):
+            raise ValueError("VECTOR_SEARCH must be 'auto', 'pgvector' or 'array'")
+        if self.STORAGE_BACKEND == "local" and self.APP_ENV in ("staging", "production"):
+            raise ValueError("STORAGE_BACKEND=local is only permitted in development/test")
+        if self.STORAGE_BACKEND == "s3" and not self.S3_BUCKET:
+            raise ValueError("STORAGE_BACKEND=s3 requires S3_BUCKET")
+        if bool(self.S3_ACCESS_KEY_ID) != bool(self.S3_SECRET_ACCESS_KEY):
+            raise ValueError("S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY must be set together")
+        if self.S3_ENDPOINT_URL and not self.S3_ENDPOINT_URL.startswith("https://") \
+                and self.APP_ENV in ("staging", "production"):
+            raise ValueError("S3_ENDPOINT_URL must use https in staging/production")
+        if not 1 <= self.INGEST_MAX_ATTEMPTS <= 20:
+            raise ValueError("INGEST_MAX_ATTEMPTS must be 1-20")
         return self
 
     @model_validator(mode='after')

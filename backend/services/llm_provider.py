@@ -332,9 +332,16 @@ def get_llm_provider() -> BaseLLMProvider:
     fallback to canned output.
     """
     if settings.APEX_LLM_MODE == "live":
-        if not (os.environ.get("GEMINI_API_KEY") or settings.GEMINI_API_KEY):
-            raise LLMNotConfiguredError("APEX_LLM_MODE=live but no GEMINI_API_KEY is configured.")
-        return LLMProvider()
+        # Phase 2: every live call goes through the provider-agnostic gateway
+        # (llm_gateway); Claude by default, routed by central configuration.
+        from llm_gateway.config import api_key, resolve_route
+        from llm_gateway.gateway import GatewayLLMProvider, build_gateway
+
+        route = resolve_route("default", settings)
+        if not api_key(route.provider, settings):
+            raise LLMNotConfiguredError(
+                f"APEX_LLM_MODE=live but the default provider ({route.provider}) has no API key configured.")
+        return GatewayLLMProvider(build_gateway(settings))
     if settings.APEX_LLM_MODE == "test" and settings.APP_ENV == "test":
         return DeterministicTestProvider()
     raise LLMNotConfiguredError(

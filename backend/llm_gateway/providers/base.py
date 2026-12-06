@@ -1,0 +1,104 @@
+"""Provider adapter contract and shared HTTP/error mapping.
+
+Adapters only translate a ProviderCall into one HTTP request and the response
+back. Retries, validation, routing and accounting live in the gateway.
+"""
+from __future__ import annotations
+
+import abc
+import re
+from dataclasses import dataclass
+from typing import Any, Optional
+
+import requests
+
+from llm_gateway.errors import (
+    LLMAuthError, LLMGatewayError, LLMInvalidRequest, LLMQuotaExceeded, LLMRateLimited, LLMTimeout, LLMUnavailable,
+)
+
+
+@dataclass
+class ProviderCall:
+    system: str
+    prompt: str
+    model: str
+    max_tokens: int
+    temperature: float
+    timeout_s: float
+    json_schema: Optional[dict] = None   # request structured JSON matching this schema
+
+
+@dataclass
+class ProviderResponse:
+    text: Optional[str]                  # raw text (JSON text for structured calls)
+    data: Optional[dict]                 # native structured output, when the API returns one
+    input_tokens: int
+    output_tokens: int
+
+
+class Provider(abc.ABC):
+    name: str = ""
+
+    def __init__(self, api_key: Optional[str], http: Any = None):
+        self._api_key = api_key
+        self._http = http or requests.Session()
+
+    def configured(self) -> bool:
+        return bool(self._api_key)
+
+    @abc.abstractmethod
+    def call(self, c: ProviderCall) -> ProviderResponse: ...
+
+    # ------------------------------------------------------------------ shared
+    def _post(self, url: str, headers: dict, body: dict, timeout_s: float) -> dict:
+        try:
+            resp = self._http.post(url, headers=headers, json=body, timeout=timeout_s)
+        except requests.Timeout:
+            raise LLMTimeout(f"{self.name} request timed out", provider=self.name) from None
+        except requests.RequestException:
+            raise LLMUnavailable(f"{self.name} connection failed", provider=self.name) from None
+        if resp.status_code >= 400:
+            raise self._map_error(resp)
+        try:
+            return resp.json()
+        except ValueError:
+            raise LLMUnavailable(f"{self.name} returned a non-JSON response", provider=self.name) from None
+
+    def _map_error(self, resp) -> LLMGatewayError:
+        status = resp.status_code
+        try:
+            body = resp.json()
+        except ValueError:
+            body = {}
+        text = str(body).lower()
+        retry_after = _retry_after(resp, body)
+        msg = f"{self.name} HTTP {status}"
+        if status in (401, 403):
+            return LLMAuthError(msg, provider=self.name)
+        if status == 429:
+            if self._is_quota(text):
+                return LLMQuotaExceeded(msg, provider=self.name)
+            return LLMRateLimited(msg, provider=self.name, retry_after=retry_after)
+        if status in (408, 409) or status >= 500:
+            return LLMUnavailable(msg, provider=self.name, retry_after=retry_after)
+        return LLMInvalidRequest(msg, provider=self.name)
+
+    def _is_quota(self, body_text: str) -> bool:
+        return False
+
+
+def _retry_after(resp, body) -> Optional[float]:
+    header = (getattr(resp, "headers", None) or {}).get("retry-after") or \
+        (getattr(resp, "headers", None) or {}).get("Retry-After")
+    if header:
+        try:
+            return float(header)
+        except ValueError:
+            pass
+    # Google RPC RetryInfo (ported from services/llm_provider.py)
+    for detail in ((body or {}).get("error") or {}).get("details", []) if isinstance(body, dict) else []:
+        if detail.get("@type", "").endswith("google.rpc.RetryInfo"):
+            m = re.match(r"^([\d.]+)s$", str(detail.get("retryDelay", "")))
+            if m:
+                return float(m.group(1))
+    return None

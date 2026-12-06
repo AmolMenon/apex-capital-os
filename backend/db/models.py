@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Float, Text, ForeignKey, DateTime, Boolean, Enum, Table, UniqueConstraint
+from sqlalchemy import Column, Integer, BigInteger, String, Float, Text, ForeignKey, DateTime, Date, Boolean, Enum, Table, UniqueConstraint, Index, CheckConstraint
 from sqlalchemy.orm import relationship
 from datetime import datetime
 import enum
@@ -646,3 +646,255 @@ class InvestorQuestion(Base):
     created_at = Column(DateTime, default=datetime.utcnow)
     
     meeting = relationship("InvestorMeeting", back_populates="questions")
+
+
+# --------------------------------------------------------------------------- Phase 2: agent runtime
+# Durable agent jobs, an append-only job event log, and an append-only LLM call
+# ledger. Tenant scope is the workspace (today's tenant unit; Phase 1 Stage 1.3
+# adds org_id). Runtime role grants: agent_job_events and llm_calls are
+# SELECT/INSERT only (migration a7b8c9d0e1f2).
+
+class AgentJob(Base):
+    __tablename__ = "agent_jobs"
+    __table_args__ = (
+        UniqueConstraint("workspace_id", "idempotency_key", name="uq_agent_jobs_workspace_idempotency"),
+        Index("ix_agent_jobs_claim", "status", "run_after"),
+    )
+    id = Column(Integer, primary_key=True)
+    public_id = Column(String(36), nullable=False, unique=True, index=True)
+    workspace_id = Column(Integer, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    decision_id = Column(Integer, ForeignKey("decisions.id", ondelete="CASCADE"), nullable=True, index=True)
+    created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    agent_name = Column(String(100), nullable=False)
+    agent_version = Column(String(40), nullable=False)
+    input_json = Column(Text, nullable=False)
+    input_hash = Column(String(64), nullable=False)
+    idempotency_key = Column(String(200), nullable=True)
+    status = Column(String(20), nullable=False, index=True)  # queued|running|succeeded|failed|cancelled
+    attempts = Column(Integer, nullable=False, default=0)
+    max_attempts = Column(Integer, nullable=False, default=3)
+    run_after = Column(DateTime, nullable=False)
+    lease_owner = Column(String(100), nullable=True)
+    lease_expires_at = Column(DateTime, nullable=True)
+    cancel_requested_at = Column(DateTime, nullable=True)
+    result_json = Column(Text, nullable=True)
+    error_code = Column(String(60), nullable=True)
+    error_message = Column(Text, nullable=True)
+    input_tokens = Column(Integer, nullable=False, default=0)
+    output_tokens = Column(Integer, nullable=False, default=0)
+    cost_usd = Column(Float, nullable=True)
+    created_at = Column(DateTime, nullable=False)
+    started_at = Column(DateTime, nullable=True)
+    finished_at = Column(DateTime, nullable=True)
+    updated_at = Column(DateTime, nullable=False)
+
+
+class AgentJobEvent(Base):
+    __tablename__ = "agent_job_events"
+    id = Column(Integer, primary_key=True)
+    job_id = Column(Integer, ForeignKey("agent_jobs.id", ondelete="CASCADE"), nullable=False, index=True)
+    workspace_id = Column(Integer, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    event_type = Column(String(60), nullable=False)
+    actor = Column(String(120), nullable=True)   # "user:<id>" or "worker:<id>"
+    detail_json = Column(Text, nullable=True)    # metadata only, never prompts or outputs
+    created_at = Column(DateTime, nullable=False)
+
+
+class LLMCall(Base):
+    __tablename__ = "llm_calls"
+    id = Column(Integer, primary_key=True)
+    workspace_id = Column(Integer, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    job_id = Column(Integer, ForeignKey("agent_jobs.id", ondelete="CASCADE"), nullable=True, index=True)
+    provider = Column(String(40), nullable=False)
+    model = Column(String(120), nullable=False)
+    purpose = Column(String(40), nullable=False)
+    attempt = Column(Integer, nullable=False)
+    status = Column(String(60), nullable=False)
+    input_tokens = Column(Integer, nullable=False, default=0)
+    output_tokens = Column(Integer, nullable=False, default=0)
+    cost_usd = Column(Float, nullable=True)
+    latency_ms = Column(Integer, nullable=False, default=0)
+    created_at = Column(DateTime, nullable=False)
+
+
+# --------------------------------------------------------------------------- Phase 2b: tenant budgets
+class WorkspaceBudget(Base):
+    """Per-workspace monthly limits. NULL = no limit (usage is still tracked).
+    Runtime role: SELECT only (limits are set by operators, not by the app)."""
+    __tablename__ = "workspace_budgets"
+    __table_args__ = (
+        CheckConstraint("monthly_token_limit IS NULL OR monthly_token_limit >= 0", name="ck_budget_tokens_nonneg"),
+        CheckConstraint("monthly_cost_limit_usd IS NULL OR monthly_cost_limit_usd >= 0", name="ck_budget_cost_nonneg"),
+    )
+    workspace_id = Column(Integer, ForeignKey("workspaces.id", ondelete="CASCADE"), primary_key=True)
+    monthly_token_limit = Column(BigInteger, nullable=True)
+    monthly_cost_limit_usd = Column(Float, nullable=True)
+    updated_at = Column(DateTime, nullable=False)
+
+
+class WorkspaceUsage(Base):
+    """Per-workspace, per-month usage with in-flight reservations.
+    Cost is tracked only for priced models; unpriced token use is kept separately."""
+    __tablename__ = "workspace_usage"
+    __table_args__ = (
+        CheckConstraint("tokens_reserved >= 0 AND cost_reserved_usd >= 0", name="ck_usage_reserved_nonneg"),
+    )
+    workspace_id = Column(Integer, ForeignKey("workspaces.id", ondelete="CASCADE"), primary_key=True)
+    period_start = Column(Date, primary_key=True)
+    tokens_reserved = Column(BigInteger, nullable=False, default=0)
+    tokens_used = Column(BigInteger, nullable=False, default=0)
+    cost_reserved_usd = Column(Float, nullable=False, default=0.0)
+    cost_used_usd = Column(Float, nullable=False, default=0.0)
+    unpriced_tokens_used = Column(BigInteger, nullable=False, default=0)
+    updated_at = Column(DateTime, nullable=False)
+
+
+# --------------------------------------------------------------------------- Phase 3A: document intelligence
+# New, additive tables alongside the v1 documents/chunks (which v1 keeps using).
+# Tenant scope: workspace (+ decision). Every segment carries a stable source
+# anchor; retrieval and agent tools only ever read within one workspace/decision.
+from sqlalchemy import FetchedValue, text as sql_text  # noqa: E402
+from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR  # noqa: E402
+from sqlalchemy.ext.compiler import compiles  # noqa: E402
+from sqlalchemy.dialects.postgresql import ARRAY  # noqa: E402
+from sqlalchemy.types import JSON, REAL  # noqa: E402
+
+
+# The SQLite unit tier builds tables with create_all: map PostgreSQL-only types.
+@compiles(JSONB, "sqlite")
+def _jsonb_sqlite(type_, compiler, **kw):
+    return "JSON"
+
+
+@compiles(TSVECTOR, "sqlite")
+def _tsvector_sqlite(type_, compiler, **kw):
+    return "TEXT"
+
+
+class DocDocument(Base):
+    __tablename__ = "doc_documents"
+    __table_args__ = (UniqueConstraint("decision_id", "filename", name="uq_doc_documents_decision_filename"),)
+    id = Column(Integer, primary_key=True)
+    public_id = Column(String(36), nullable=False, unique=True, index=True)
+    workspace_id = Column(Integer, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    decision_id = Column(Integer, ForeignKey("decisions.id", ondelete="CASCADE"), nullable=False, index=True)
+    filename = Column(String(255), nullable=False)
+    created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime, nullable=False)
+    updated_at = Column(DateTime, nullable=False)
+
+
+class DocVersion(Base):
+    __tablename__ = "doc_versions"
+    __table_args__ = (
+        UniqueConstraint("document_id", "version_no", name="uq_doc_versions_document_version"),
+        # One upload per (document, bytes); reprocessed versions reuse the bytes (Phase 3B).
+        Index("uq_doc_versions_document_content_upload", "document_id", "content_sha256", unique=True,
+              postgresql_where=sql_text("reprocess_of_id IS NULL"), sqlite_where=sql_text("reprocess_of_id IS NULL")),
+        CheckConstraint("status IN ('queued', 'processing', 'ready', 'failed', 'rejected')",
+                        name="ck_doc_versions_status"),
+    )
+    id = Column(Integer, primary_key=True)
+    public_id = Column(String(36), nullable=False, unique=True, index=True)
+    document_id = Column(Integer, ForeignKey("doc_documents.id", ondelete="CASCADE"), nullable=False, index=True)
+    workspace_id = Column(Integer, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    version_no = Column(Integer, nullable=False)
+    content_sha256 = Column(String(64), nullable=False)
+    size_bytes = Column(BigInteger, nullable=False)
+    format = Column(String(10), nullable=True)          # pdf | docx | pptx | xlsx
+    status = Column(String(20), nullable=False)          # queued | processing | ready | failed | rejected
+    error_code = Column(String(60), nullable=True)
+    parser = Column(String(60), nullable=True)
+    unit_count = Column(Integer, nullable=True)          # pages / slides / sheets / body blocks
+    segment_count = Column(Integer, nullable=True)
+    details = Column(JSONB, nullable=True)               # counts and flags only, never content
+    embedding_model = Column(String(80), nullable=True)
+    created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime, nullable=False)
+    processed_at = Column(DateTime, nullable=True)
+    # Phase 3B: object-store key of the original bytes (None: not stored, Phase 3A
+    # synchronous path) and the version this one reprocesses (same bytes).
+    storage_key = Column(String(300), nullable=True)
+    reprocess_of_id = Column(Integer, ForeignKey("doc_versions.id", ondelete="RESTRICT",
+                                                 name="fk_doc_versions_reprocess_of"), nullable=True)
+
+
+class DocSegment(Base):
+    __tablename__ = "doc_segments"
+    __table_args__ = (
+        UniqueConstraint("version_id", "seq", name="uq_doc_segments_version_seq"),
+        Index("ix_doc_segments_tsv", "tsv", postgresql_using="gin"),
+        Index("ix_doc_segments_scope", "workspace_id", "decision_id"),
+    )
+    id = Column(Integer, primary_key=True)
+    version_id = Column(Integer, ForeignKey("doc_versions.id", ondelete="CASCADE"), nullable=False, index=True)
+    document_id = Column(Integer, ForeignKey("doc_documents.id", ondelete="CASCADE"), nullable=False)
+    workspace_id = Column(Integer, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False)
+    decision_id = Column(Integer, ForeignKey("decisions.id", ondelete="CASCADE"), nullable=False)
+    seq = Column(Integer, nullable=False)
+    kind = Column(String(20), nullable=False)            # text | table | title | notes
+    anchor = Column(JSONB, nullable=False)               # format-specific stable location
+    anchor_label = Column(String(200), nullable=False)   # human-readable, e.g. "p. 3", "Sheet1!A1:F20"
+    text = Column(Text, nullable=False)
+    table_data = Column(JSONB, nullable=True)            # rows of cell strings for tables / ranges
+    text_sha256 = Column(String(64), nullable=False)
+    # Generated in PostgreSQL by migration c9d0e1f2a3b4 (to_tsvector('english', text));
+    # never written by the application.
+    tsv = Column(TSVECTOR, nullable=True, server_default=FetchedValue(), server_onupdate=FetchedValue())
+    # Unit-length float4 embedding of `text` (model: doc_versions.embedding_model).
+    embedding = Column(ARRAY(REAL).with_variant(JSON(), "sqlite"), nullable=True)
+    created_at = Column(DateTime, nullable=False)
+
+
+# --------------------------------------------------------------------------- Phase 4: diligence workflow
+class DiligenceRun(Base):
+    """One end-to-end diligence workflow over a decision's documents."""
+    __tablename__ = "diligence_runs"
+    __table_args__ = (
+        CheckConstraint("status IN ('queued', 'running', 'succeeded', 'failed', 'cancelled')",
+                        name="ck_diligence_runs_status"),
+        Index("ix_diligence_runs_scope", "workspace_id", "decision_id"),
+    )
+    id = Column(Integer, primary_key=True)
+    public_id = Column(String(36), nullable=False, unique=True, index=True)
+    workspace_id = Column(Integer, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False)
+    decision_id = Column(Integer, ForeignKey("decisions.id", ondelete="CASCADE"), nullable=False)
+    playbook_id = Column(String(40), nullable=False)
+    playbook_version = Column(String(20), nullable=False)
+    status = Column(String(20), nullable=False)
+    current_stage = Column(String(40), nullable=True)
+    job_id = Column(Integer, ForeignKey("agent_jobs.id", ondelete="SET NULL"), nullable=True)
+    company_name = Column(String(200), nullable=True)
+    recommendation = Column(String(40), nullable=True)
+    error_code = Column(String(60), nullable=True)
+    created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime, nullable=False)
+    updated_at = Column(DateTime, nullable=False)
+    completed_at = Column(DateTime, nullable=True)
+
+
+class DiligenceStageResult(Base):
+    """Validated output of one stage (insert-only: the audit record of the analysis)."""
+    __tablename__ = "diligence_stage_results"
+    __table_args__ = (UniqueConstraint("run_id", "stage", name="uq_diligence_stage_results_run_stage"),)
+    id = Column(Integer, primary_key=True)
+    run_id = Column(Integer, ForeignKey("diligence_runs.id", ondelete="CASCADE"), nullable=False, index=True)
+    workspace_id = Column(Integer, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False)
+    stage = Column(String(40), nullable=False)
+    seq = Column(Integer, nullable=False)
+    output = Column(JSONB, nullable=False)
+    model = Column(String(120), nullable=True)
+    created_at = Column(DateTime, nullable=False)
+
+
+class DiligenceRunEvent(Base):
+    """Append-only audit trail of a diligence run: who started, cancelled, resumed or
+    read it, and every stage/status change by the worker (insert-only)."""
+    __tablename__ = "diligence_run_events"
+    id = Column(Integer, primary_key=True)
+    run_id = Column(Integer, ForeignKey("diligence_runs.id", ondelete="CASCADE"), nullable=False, index=True)
+    workspace_id = Column(Integer, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False)
+    actor = Column(String(80), nullable=False)          # user:<id> | job:<public id>
+    action = Column(String(40), nullable=False)
+    detail = Column(JSONB, nullable=True)               # ids, codes and counts only; never content
+    created_at = Column(DateTime, nullable=False)

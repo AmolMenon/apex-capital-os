@@ -71,7 +71,16 @@ def _compare_or_write(name, actual):
 # --------------------------------------------------------------------------- OpenAPI
 def test_v1_openapi_document_is_unchanged():
     doc = get_openapi(title=app.title, version=app.version, description=app.description, routes=app.routes)
-    doc["paths"] = {p: v for p, v in doc["paths"].items() if p != "/api/v1/route_admin_only"}
+    # The v1 contract: every non-v2 path, exactly. Phase 2b adds /api/v2 alongside it,
+    # so v2 paths and v2-only component schemas are excluded; every v1 path and every
+    # schema in the golden must still match exactly.
+    doc["paths"] = {p: v for p, v in doc["paths"].items()
+                    if p != "/api/v1/route_admin_only" and not p.startswith("/api/v2/")}
+    if not WRITE:
+        golden = json.loads((GOLDEN_DIR / "openapi_v1.json").read_text())
+        schemas = doc.get("components", {}).get("schemas", {})
+        doc["components"]["schemas"] = {k: v for k, v in schemas.items()
+                                         if k in golden["components"]["schemas"]}
     _compare_or_write("openapi_v1.json", json.loads(json.dumps(doc, sort_keys=True)))
 
 

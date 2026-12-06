@@ -81,6 +81,19 @@ app.include_router(execution_router, prefix=f"{api_prefix}/decisions", tags=["Ex
 app.include_router(investor_review_router, prefix=f"{api_prefix}/decisions", tags=["Investor Review"])
 app.include_router(events_router, prefix=f"{api_prefix}/events", tags=["Events"])
 
+# v2 (Phase 2b): agent jobs. RFC 7807 errors for /api/v2 only; v1 bodies unchanged.
+from core import problems as _problems  # noqa: E402
+from routes.v2_jobs import router as v2_jobs_router  # noqa: E402
+
+_problems.install(app)
+app.include_router(v2_jobs_router, prefix="/api/v2", tags=["v2 Agent Jobs"])
+from routes.v2_documents import router as v2_documents_router  # noqa: E402
+
+app.include_router(v2_documents_router, prefix="/api/v2", tags=["v2 Documents"])
+from routes.v2_diligence import router as v2_diligence_router  # noqa: E402
+
+app.include_router(v2_diligence_router, prefix="/api/v2", tags=["v2 Diligence"])
+
 @app.get(f"{api_prefix}/health/liveness", tags=["System"])
 def liveness_check():
     return {"status": "ok", "service": "Apex Capital OS API"}

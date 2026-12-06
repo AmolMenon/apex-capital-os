@@ -69,11 +69,11 @@ def test_extraction_calibration(test_db):
     mock_chunk.content = MOCK_EXCELLENT_DECK["deck.pdf"]
     mock_chunk.canonical_content = mock_chunk.content
 
-    # Mock the LLMProvider to return a controlled response matching the prompt rules
-    import services.llm_provider
-    original_generate = services.llm_provider.LLMProvider.generate_structured
-    
-    services.llm_provider.LLMProvider.generate_structured = MagicMock(return_value=({
+    # Inject a stub provider returning a controlled response matching the prompt rules.
+    # (Previously this patched the legacy Gemini class; providers now come from the
+    # LLM gateway via get_llm_provider(), so the stub is passed explicitly.)
+    stub = MagicMock()
+    stub.generate_structured = MagicMock(return_value=({
         "items": [
             {
                 "statement": "$5M ARR growing 120% YoY",
@@ -94,16 +94,13 @@ def test_extraction_calibration(test_db):
         ]
     }, {"input": 100, "output": 100}))
 
-    claims = ExtractionService.extract_claims_from_chunk(test_db, 1, mock_chunk)
-    
+    claims = ExtractionService.extract_claims_from_chunk(test_db, 1, mock_chunk, llm_provider=stub)
+
     assert len(claims) == 2
     assert claims[0].provenance_type == ProvenanceType.HARD_EVIDENCE.value
     metadata = json.loads(claims[0].related_assertions_json)
     assert metadata["category"] == "Revenue"
     assert claims[0].verification_status == "Verified"
-    
-    # Restore mock
-    services.llm_provider.LLMProvider.generate_structured = original_generate
 
 def test_hallucination_prevention_on_weak_deck(test_db):
     """Phase 6: Ensure system prefers 'Insufficient Evidence' for weak decks."""
@@ -111,7 +108,8 @@ def test_hallucination_prevention_on_weak_deck(test_db):
     test_db.add(decision)
     test_db.commit()
 
-    service = InvestorReviewService(test_db)
+    from services.llm_provider import LLMProvider as _PatchedProvider  # patched below
+    service = InvestorReviewService(test_db, llm_provider=_PatchedProvider())
     
     # Mock LLM to simulate Phase 6 prompt behavior (returning Insufficient Evidence)
     import services.llm_provider
@@ -145,7 +143,8 @@ def test_recommendation_traceability(test_db):
     test_db.add(claim1)
     test_db.commit()
 
-    service = InvestorReviewService(test_db)
+    from services.llm_provider import LLMProvider as _PatchedProvider  # patched below
+    service = InvestorReviewService(test_db, llm_provider=_PatchedProvider())
     
     import services.llm_provider
     original_generate = services.llm_provider.LLMProvider.generate_structured

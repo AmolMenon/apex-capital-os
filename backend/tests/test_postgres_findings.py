@@ -62,3 +62,17 @@ def test_escalation_ignores_assumption_ids_not_owned_by_the_decision(pg_session)
     signals = s.query(m.EscalationSignal).filter_by(decision_id=mine.id, signal_type="CRITICAL_ASSUMPTION").all()
     assert [sig.assumption_id for sig in signals] == [own.id]
     assert json.loads(signals[0].source_assumption_ids_json) == [own.id]
+
+
+# --------------------------------------------------------------------------- no bound values in DB errors
+def test_database_errors_never_echo_bound_values(pg_session):
+    """Found in Phase 3A: an INSERT failure echoed the full document text (bound
+    parameters) in the exception message, i.e. into any error log."""
+    from sqlalchemy.exc import IntegrityError
+
+    secret = "CONFIDENTIAL-SYNTHETIC-DEAL-TEXT-7731"
+    with pytest.raises(IntegrityError) as err:
+        pg_session.add(m.Decision(subject_id=987654321, title=secret))   # FK violation
+        pg_session.flush()
+    pg_session.rollback()
+    assert secret not in str(err.value) and "hidden due to hide_parameters" in str(err.value)

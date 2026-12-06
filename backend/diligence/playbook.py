@@ -1,0 +1,104 @@
+"""Sector playbooks: configuration, not code. A playbook names the stages, their
+retrieval queries and instructions, the figure vocabulary, the risk taxonomy,
+which documents count as company presentations, and the information each stage
+must establish (deterministic gap detection). New sectors are new JSON files."""
+from __future__ import annotations
+
+import json
+import re
+from functools import lru_cache
+from pathlib import Path
+from typing import Literal, Optional
+
+from pydantic import BaseModel, ConfigDict, Field
+
+STAGE_ORDER = ("intake", "business_model", "market", "competition", "commercial", "financial", "founders",
+               "risks", "red_team", "memo")
+_DIR = Path(__file__).parent / "playbooks"
+_ID = re.compile(r"^[a-z][a-z0-9_]{1,40}$")
+
+
+class Requirement(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    id: str
+    description: str
+    critical: bool = False
+    satisfied_by: dict
+    records_only: bool = False   # figures from company presentations do not satisfy it
+    blocks_investment: bool = False  # missing it limits the recommendation to further diligence
+
+
+class MetricRule(BaseModel):
+    """Deterministic risk rule on a computed metric or a reported figure (latest period)."""
+    model_config = ConfigDict(extra="forbid")
+    id: str
+    title: str
+    category: str
+    severity: Literal["low", "medium", "high", "critical"]
+    metric: Optional[str] = None      # computed metric name
+    figure: Optional[str] = None      # reported figure metric (fraction for percent figures)
+    op: Literal["<", ">"]
+    threshold: float
+
+
+class StageConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    id: str
+    code: str
+    title: str
+    purpose: Literal["extraction", "reasoning", "synthesis", "grader", "agent"]
+    queries: list[str]
+    instructions: str
+    required: list[Requirement] = Field(default_factory=list)
+
+
+class PresentationSources(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    formats: list[str]
+    filename_keywords: list[str]
+
+
+class Playbook(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    id: str
+    version: str
+    name: str
+    sector: str
+    presentation_sources: PresentationSources
+    figure_metrics: dict[str, Literal["currency", "count", "percent"]]
+    risk_categories: list[str]
+    stages: list[StageConfig]
+    metric_rules: list[MetricRule] = Field(default_factory=list)
+    figure_aliases: dict[str, list[str]] = Field(default_factory=dict)   # row labels per figure metric
+
+    def stage(self, stage_id: str) -> StageConfig:
+        for s in self.stages:
+            if s.id == stage_id:
+                return s
+        raise KeyError(stage_id)
+
+    def is_presentation(self, filename: str, fmt: Optional[str]) -> bool:
+        name = (filename or "").lower()
+        return (fmt or "") in self.presentation_sources.formats or any(
+            k in name for k in self.presentation_sources.filename_keywords)
+
+
+class PlaybookError(ValueError):
+    pass
+
+
+@lru_cache(maxsize=None)
+def load_playbook(playbook_id: str) -> Playbook:
+    if not _ID.match(playbook_id or ""):
+        raise PlaybookError("invalid playbook id")
+    path = _DIR / f"{playbook_id}.json"
+    if not path.is_file():
+        raise PlaybookError(f"unknown playbook {playbook_id!r}")
+    pb = Playbook.model_validate(json.loads(path.read_text()))
+    if tuple(s.id for s in pb.stages) != STAGE_ORDER:
+        raise PlaybookError("a playbook must define the ten workflow stages in order")
+    return pb
+
+
+def available_playbooks() -> list[str]:
+    return sorted(p.stem for p in _DIR.glob("*.json"))

@@ -28,6 +28,9 @@ import os
 
 os.environ["APP_ENV"] = "test"
 os.environ.setdefault("APEX_LLM_MODE", "test")
+# No real LLM calls from the test suite: provider keys are never visible to tests.
+for _key in ("ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY"):
+    os.environ.pop(_key, None)
 
 
 def assert_safe_test_database_url(url: str) -> None:
@@ -108,6 +111,26 @@ def pytest_collection_modifyitems(config, items):
     for item in items:
         if "unit" not in item.keywords:
             item.add_marker(skip)
+
+
+LLM_HOSTS = ("api.anthropic.com", "api.openai.com", "generativelanguage.googleapis.com")
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _no_real_llm_calls():
+    """Any HTTP request to an LLM provider fails the test: CI never calls a real model."""
+    import requests.adapters
+
+    original = requests.adapters.HTTPAdapter.send
+
+    def guarded(self, request, *args, **kwargs):
+        if any(h in (request.url or "") for h in LLM_HOSTS):
+            raise AssertionError(f"real LLM provider call attempted in tests: {request.url.split('?')[0]}")
+        return original(self, request, *args, **kwargs)
+
+    requests.adapters.HTTPAdapter.send = guarded
+    yield
+    requests.adapters.HTTPAdapter.send = original
 
 
 @pytest.fixture(scope="module", autouse=True)

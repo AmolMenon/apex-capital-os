@@ -1,6 +1,6 @@
 import json
 from db.models import ChallengeTask
-from services.llm_provider import LLMProvider, BaseLLMProvider
+from services.llm_provider import BaseLLMProvider, get_llm_provider
 from reasoning_engine.prompts import PromptRegistry
 
 class TargetedChallengeEngine:
@@ -60,7 +60,7 @@ class TargetedChallengeEngine:
             "required": ["target_id", "challenge_findings", "position_after", "confidence_after"]
         }
         
-        provider = llm_provider or LLMProvider()
+        provider = llm_provider or get_llm_provider()
         response, tokens = provider.generate_structured(system_prompt, user_prompt, schema)
         
         from db.models import ChallengeFinding
