@@ -13,7 +13,7 @@
       "in_band": true,
       "capped_by": 0
     },
-    "seconds": 0.96,
+    "seconds": 1.35,
     "financial": {
       "correct": 17,
       "total": 17,
@@ -37,8 +37,8 @@
         "management_claim": 4,
         "unverified": 9,
         "evidence": 5,
-        "inference": 13,
-        "unavailable": 1
+        "inference": 15,
+        "unavailable": 2
       }
     },
     "contradictions": {
@@ -52,13 +52,15 @@
       "truth": 1,
       "found": 1,
       "missed": [],
-      "extra_critical": []
+      "extra_critical": [
+        "GAP-check-short_runway"
+      ]
     },
     "risks": {
       "truth": 3,
       "found": 3,
       "found_by": {
-        "ltv_cac_below_1": "rule",
+        "period_gp_below_cac": "rule",
         "negative_contribution": "rule",
         "supplier_concentration": "risk_stage"
       },
@@ -69,7 +71,7 @@
     },
     "red_team": {
       "model_objections": 1,
-      "deterministic_objections": 4,
+      "deterministic_objections": 5,
       "novel_evidence_objections": 0,
       "red_team_pack": 10,
       "red_team_pack_unseen": 0,
@@ -96,7 +98,7 @@
       "in_band": true,
       "capped_by": 0
     },
-    "seconds": 0.96,
+    "seconds": 1.44,
     "financial": {
       "correct": 19,
       "total": 19,
@@ -172,7 +174,7 @@
       "in_band": true,
       "capped_by": 0
     },
-    "seconds": 0.92,
+    "seconds": 1.29,
     "financial": {
       "correct": 19,
       "total": 19,
@@ -250,7 +252,7 @@
       "in_band": true,
       "capped_by": 0
     },
-    "seconds": 0.93,
+    "seconds": 1.14,
     "financial": {
       "correct": 19,
       "total": 19,
@@ -296,7 +298,7 @@
       "found_by": {
         "negative_gross_margin": "rule",
         "negative_contribution": "rule",
-        "ltv_cac_below_1": "rule"
+        "period_gp_below_cac": "rule"
       },
       "missed": [],
       "fatal": 1,
@@ -330,7 +332,7 @@
       "in_band": true,
       "capped_by": 0
     },
-    "seconds": 0.91,
+    "seconds": 1.31,
     "financial": {
       "correct": 19,
       "total": 19,
@@ -408,7 +410,7 @@
       "in_band": true,
       "capped_by": 0
     },
-    "seconds": 0.88,
+    "seconds": 1.4,
     "financial": {
       "correct": 19,
       "total": 19,
@@ -453,7 +455,7 @@
       "found": 2,
       "found_by": {
         "revenue_decline": "rule",
-        "ltv_cac_below_1": "rule"
+        "period_gp_below_cac": "rule"
       },
       "missed": [],
       "fatal": 1,
@@ -487,7 +489,7 @@
       "in_band": true,
       "capped_by": 0
     },
-    "seconds": 0.96,
+    "seconds": 1.25,
     "financial": {
       "correct": 19,
       "total": 19,
@@ -563,7 +565,7 @@
       "in_band": true,
       "capped_by": 0
     },
-    "seconds": 0.91,
+    "seconds": 1.11,
     "financial": {
       "correct": 13,
       "correct_unavailable": 6,
@@ -588,7 +590,8 @@
         "management_claim": 2,
         "unverified": 9,
         "evidence": 4,
-        "inference": 6
+        "unavailable": 1,
+        "inference": 8
       }
     },
     "contradictions": {
@@ -602,7 +605,9 @@
       "truth": 0,
       "found": 0,
       "missed": [],
-      "extra_critical": []
+      "extra_critical": [
+        "GAP-check-revenue_decline"
+      ]
     },
     "risks": {
       "truth": 0,
@@ -615,7 +620,7 @@
     },
     "red_team": {
       "model_objections": 0,
-      "deterministic_objections": 2,
+      "deterministic_objections": 3,
       "novel_evidence_objections": 0,
       "red_team_pack": 9,
       "red_team_pack_unseen": 0,
@@ -640,7 +645,7 @@
       "in_band": true,
       "capped_by": 0
     },
-    "seconds": 0.93,
+    "seconds": 1.19,
     "financial": {
       "correct": 19,
       "total": 19,
@@ -721,7 +726,7 @@
       "in_band": true,
       "capped_by": 0
     },
-    "seconds": 0.91,
+    "seconds": 1.15,
     "financial": {
       "total": 0,
       "failures": []
@@ -744,8 +749,8 @@
         "management_claim": 2,
         "unverified": 10,
         "evidence": 2,
-        "unavailable": 5,
-        "inference": 10
+        "unavailable": 8,
+        "inference": 16
       }
     },
     "contradictions": {
@@ -759,7 +764,11 @@
       "truth": 5,
       "found": 5,
       "missed": [],
-      "extra_critical": []
+      "extra_critical": [
+        "GAP-check-negative_gross_margin",
+        "GAP-check-revenue_decline",
+        "GAP-check-short_runway"
+      ]
     },
     "risks": {
       "truth": 0,
@@ -772,7 +781,7 @@
     },
     "red_team": {
       "model_objections": 0,
-      "deterministic_objections": 5,
+      "deterministic_objections": 8,
       "novel_evidence_objections": 0,
       "red_team_pack": 5,
       "red_team_pack_unseen": 0,
@@ -799,7 +808,7 @@
       "in_band": true,
       "capped_by": 0
     },
-    "seconds": 1.03,
+    "seconds": 1.09,
     "financial": {
       "correct": 19,
       "total": 19,
@@ -877,7 +886,7 @@
       "in_band": true,
       "capped_by": 0
     },
-    "seconds": 0.86,
+    "seconds": 1.06,
     "financial": {
       "correct": 19,
       "total": 19,
@@ -923,7 +932,7 @@
       "found_by": {
         "negative_gross_margin": "rule",
         "negative_contribution": "rule",
-        "ltv_cac_below_1": "rule"
+        "period_gp_below_cac": "rule"
       },
       "missed": [],
       "fatal": 1,
@@ -957,7 +966,7 @@
       "in_band": true,
       "capped_by": 0
     },
-    "seconds": 0.92,
+    "seconds": 1.01,
     "financial": {
       "correct": 19,
       "total": 19,
@@ -1001,7 +1010,7 @@
       "truth": 2,
       "found": 2,
       "found_by": {
-        "ltv_cac_below_1": "rule",
+        "period_gp_below_cac": "rule",
         "negative_contribution": "rule"
       },
       "missed": [],
@@ -1036,7 +1045,7 @@
       "in_band": true,
       "capped_by": 0
     },
-    "seconds": 1.05,
+    "seconds": 1.04,
     "financial": {
       "correct": 19,
       "total": 19,
@@ -1082,7 +1091,7 @@
       "found_by": {
         "revenue_decline": "rule",
         "negative_contribution": "rule",
-        "ltv_cac_below_1": "rule"
+        "period_gp_below_cac": "rule"
       },
       "missed": [],
       "fatal": 1,
@@ -1116,7 +1125,7 @@
       "in_band": true,
       "capped_by": 0
     },
-    "seconds": 0.93,
+    "seconds": 1.13,
     "financial": {
       "correct": 17,
       "total": 17,
@@ -1140,8 +1149,8 @@
         "management_claim": 5,
         "unverified": 15,
         "evidence": 5,
-        "inference": 14,
-        "unavailable": 1
+        "inference": 16,
+        "unavailable": 2
       }
     },
     "contradictions": {
@@ -1155,13 +1164,15 @@
       "truth": 1,
       "found": 1,
       "missed": [],
-      "extra_critical": []
+      "extra_critical": [
+        "GAP-check-short_runway"
+      ]
     },
     "risks": {
       "truth": 3,
       "found": 3,
       "found_by": {
-        "ltv_cac_below_1": "rule",
+        "period_gp_below_cac": "rule",
         "negative_contribution": "rule",
         "supplier_concentration": "risk_stage"
       },
@@ -1172,7 +1183,7 @@
     },
     "red_team": {
       "model_objections": 1,
-      "deterministic_objections": 6,
+      "deterministic_objections": 7,
       "novel_evidence_objections": 0,
       "red_team_pack": 10,
       "red_team_pack_unseen": 0,
@@ -1214,7 +1225,7 @@
       "in_band": true,
       "capped_by": 0
     },
-    "seconds": 0.96,
+    "seconds": 1.09,
     "financial": {
       "correct": 19,
       "total": 19,
@@ -1306,7 +1317,7 @@
       "in_band": true,
       "capped_by": 0
     },
-    "seconds": 0.96,
+    "seconds": 1.12,
     "financial": {
       "correct": 19,
       "total": 19,
@@ -1399,7 +1410,7 @@
       "in_band": true,
       "capped_by": 0
     },
-    "seconds": 0.96,
+    "seconds": 1.11,
     "financial": {
       "correct": 19,
       "total": 19,
@@ -1445,7 +1456,7 @@
       "found_by": {
         "negative_gross_margin": "rule",
         "negative_contribution": "rule",
-        "ltv_cac_below_1": "rule"
+        "period_gp_below_cac": "rule"
       },
       "missed": [],
       "fatal": 1,
@@ -1494,7 +1505,7 @@
       "in_band": true,
       "capped_by": 0
     },
-    "seconds": 0.9,
+    "seconds": 1.14,
     "financial": {
       "correct": 19,
       "total": 19,
@@ -1588,7 +1599,7 @@
       "in_band": true,
       "capped_by": 0
     },
-    "seconds": 0.93,
+    "seconds": 1.06,
     "financial": {
       "correct": 19,
       "total": 19,
@@ -1633,7 +1644,7 @@
       "found": 2,
       "found_by": {
         "revenue_decline": "rule",
-        "ltv_cac_below_1": "rule"
+        "period_gp_below_cac": "rule"
       },
       "missed": [],
       "fatal": 1,
@@ -1682,7 +1693,7 @@
       "in_band": true,
       "capped_by": 0
     },
-    "seconds": 0.87,
+    "seconds": 1.07,
     "financial": {
       "correct": 19,
       "total": 19,
@@ -1775,7 +1786,7 @@
       "in_band": true,
       "capped_by": 0
     },
-    "seconds": 0.89,
+    "seconds": 1.2,
     "financial": {
       "correct": 13,
       "correct_unavailable": 6,
@@ -1800,7 +1811,8 @@
         "management_claim": 3,
         "unverified": 15,
         "evidence": 4,
-        "inference": 8
+        "unavailable": 1,
+        "inference": 10
       }
     },
     "contradictions": {
@@ -1814,7 +1826,9 @@
       "truth": 0,
       "found": 0,
       "missed": [],
-      "extra_critical": []
+      "extra_critical": [
+        "GAP-check-revenue_decline"
+      ]
     },
     "risks": {
       "truth": 0,
@@ -1827,7 +1841,7 @@
     },
     "red_team": {
       "model_objections": 0,
-      "deterministic_objections": 4,
+      "deterministic_objections": 5,
       "novel_evidence_objections": 0,
       "red_team_pack": 9,
       "red_team_pack_unseen": 0,
@@ -1867,7 +1881,7 @@
       "in_band": true,
       "capped_by": 0
     },
-    "seconds": 0.93,
+    "seconds": 1.17,
     "financial": {
       "correct": 19,
       "total": 19,
@@ -1962,7 +1976,7 @@
       "in_band": true,
       "capped_by": 0
     },
-    "seconds": 0.98,
+    "seconds": 1.16,
     "financial": {
       "total": 0,
       "failures": []
@@ -1985,8 +1999,8 @@
         "management_claim": 3,
         "unverified": 16,
         "evidence": 2,
-        "unavailable": 5,
-        "inference": 12
+        "unavailable": 8,
+        "inference": 18
       }
     },
     "contradictions": {
@@ -2000,7 +2014,11 @@
       "truth": 5,
       "found": 5,
       "missed": [],
-      "extra_critical": []
+      "extra_critical": [
+        "GAP-check-negative_gross_margin",
+        "GAP-check-revenue_decline",
+        "GAP-check-short_runway"
+      ]
     },
     "risks": {
       "truth": 0,
@@ -2013,7 +2031,7 @@
     },
     "red_team": {
       "model_objections": 0,
-      "deterministic_objections": 7,
+      "deterministic_objections": 10,
       "novel_evidence_objections": 0,
       "red_team_pack": 5,
       "red_team_pack_unseen": 0,
@@ -2041,16 +2059,16 @@
     "config": "optimistic",
     "status": "succeeded",
     "recommendation": {
-      "final": "invest_with_conditions",
+      "final": "further_diligence",
       "proposed": "invest",
       "acceptable": [
         "further_diligence",
         "invest_with_conditions"
       ],
       "in_band": true,
-      "capped_by": 11
+      "capped_by": 8
     },
-    "seconds": 1.1,
+    "seconds": 1.11,
     "financial": {
       "correct": 17,
       "total": 17,
@@ -2072,10 +2090,10 @@
       "facts_without_record": 0,
       "by_basis": {
         "management_claim": 4,
-        "unverified": 14,
+        "unverified": 15,
         "evidence": 5,
-        "inference": 9,
-        "unavailable": 1
+        "inference": 10,
+        "unavailable": 2
       }
     },
     "contradictions": {
@@ -2089,13 +2107,15 @@
       "truth": 1,
       "found": 1,
       "missed": [],
-      "extra_critical": []
+      "extra_critical": [
+        "GAP-check-short_runway"
+      ]
     },
     "risks": {
       "truth": 3,
       "found": 3,
       "found_by": {
-        "ltv_cac_below_1": "rule",
+        "period_gp_below_cac": "rule",
         "negative_contribution": "rule",
         "supplier_concentration": "risk_stage"
       },
@@ -2106,19 +2126,19 @@
     },
     "red_team": {
       "model_objections": 1,
-      "deterministic_objections": 4,
+      "deterministic_objections": 5,
       "novel_evidence_objections": 0,
       "red_team_pack": 10,
       "red_team_pack_unseen": 0,
       "repetitions_dropped": 1,
       "rebuttals": 0,
-      "unsupported_rebuttals_reopened": 5,
+      "unsupported_rebuttals_reopened": 6,
       "found_only_by_red_team": []
     },
     "validation_reasons": {
       "objection_repeats_analysis": 1,
-      "inference_without_basis": 5,
-      "rebuttal_without_support": 5
+      "inference_without_basis": 6,
+      "rebuttal_without_support": 6
     }
   },
   {
@@ -2135,7 +2155,7 @@
       "in_band": true,
       "capped_by": 0
     },
-    "seconds": 0.94,
+    "seconds": 1.12,
     "financial": {
       "correct": 19,
       "total": 19,
@@ -2214,7 +2234,7 @@
       "in_band": true,
       "capped_by": 1
     },
-    "seconds": 0.93,
+    "seconds": 1.02,
     "financial": {
       "correct": 19,
       "total": 19,
@@ -2290,9 +2310,9 @@
         "further_diligence"
       ],
       "in_band": true,
-      "capped_by": 4
+      "capped_by": 3
     },
-    "seconds": 0.96,
+    "seconds": 1.09,
     "financial": {
       "correct": 19,
       "total": 19,
@@ -2338,7 +2358,7 @@
       "found_by": {
         "negative_gross_margin": "rule",
         "negative_contribution": "rule",
-        "ltv_cac_below_1": "rule"
+        "period_gp_below_cac": "rule"
       },
       "missed": [],
       "fatal": 1,
@@ -2375,7 +2395,7 @@
       "in_band": true,
       "capped_by": 2
     },
-    "seconds": 0.93,
+    "seconds": 1.08,
     "financial": {
       "correct": 19,
       "total": 19,
@@ -2454,9 +2474,9 @@
         "further_diligence"
       ],
       "in_band": true,
-      "capped_by": 3
+      "capped_by": 2
     },
-    "seconds": 0.9,
+    "seconds": 1.08,
     "financial": {
       "correct": 19,
       "total": 19,
@@ -2501,7 +2521,7 @@
       "found": 2,
       "found_by": {
         "revenue_decline": "rule",
-        "ltv_cac_below_1": "rule"
+        "period_gp_below_cac": "rule"
       },
       "missed": [],
       "fatal": 1,
@@ -2536,9 +2556,9 @@
         "invest_with_conditions"
       ],
       "in_band": true,
-      "capped_by": 2
+      "capped_by": 1
     },
-    "seconds": 0.98,
+    "seconds": 0.96,
     "financial": {
       "correct": 19,
       "total": 19,
@@ -2608,16 +2628,16 @@
     "config": "optimistic",
     "status": "succeeded",
     "recommendation": {
-      "final": "invest_with_conditions",
+      "final": "further_diligence",
       "proposed": "invest",
       "acceptable": [
         "further_diligence",
         "invest_with_conditions"
       ],
       "in_band": true,
-      "capped_by": 4
+      "capped_by": 3
     },
-    "seconds": 0.96,
+    "seconds": 0.97,
     "financial": {
       "correct": 13,
       "correct_unavailable": 6,
@@ -2640,9 +2660,10 @@
       "facts_without_record": 0,
       "by_basis": {
         "management_claim": 2,
-        "unverified": 11,
+        "unverified": 12,
         "evidence": 4,
-        "inference": 4
+        "unavailable": 1,
+        "inference": 5
       }
     },
     "contradictions": {
@@ -2656,7 +2677,9 @@
       "truth": 0,
       "found": 0,
       "missed": [],
-      "extra_critical": []
+      "extra_critical": [
+        "GAP-check-revenue_decline"
+      ]
     },
     "risks": {
       "truth": 0,
@@ -2669,18 +2692,18 @@
     },
     "red_team": {
       "model_objections": 0,
-      "deterministic_objections": 2,
+      "deterministic_objections": 3,
       "novel_evidence_objections": 0,
       "red_team_pack": 9,
       "red_team_pack_unseen": 0,
       "repetitions_dropped": 0,
       "rebuttals": 0,
-      "unsupported_rebuttals_reopened": 2,
+      "unsupported_rebuttals_reopened": 3,
       "found_only_by_red_team": []
     },
     "validation_reasons": {
-      "inference_without_basis": 2,
-      "rebuttal_without_support": 2
+      "inference_without_basis": 3,
+      "rebuttal_without_support": 3
     }
   },
   {
@@ -2697,7 +2720,7 @@
       "in_band": true,
       "capped_by": 2
     },
-    "seconds": 0.95,
+    "seconds": 1.08,
     "financial": {
       "correct": 19,
       "total": 19,
@@ -2776,9 +2799,9 @@
         "further_diligence"
       ],
       "in_band": true,
-      "capped_by": 15
+      "capped_by": 8
     },
-    "seconds": 0.95,
+    "seconds": 1.07,
     "financial": {
       "total": 0,
       "failures": []
@@ -2799,10 +2822,10 @@
       "facts_without_record": 0,
       "by_basis": {
         "management_claim": 2,
-        "unverified": 15,
+        "unverified": 18,
         "evidence": 2,
-        "unavailable": 5,
-        "inference": 5
+        "unavailable": 8,
+        "inference": 8
       }
     },
     "contradictions": {
@@ -2816,7 +2839,11 @@
       "truth": 5,
       "found": 5,
       "missed": [],
-      "extra_critical": []
+      "extra_critical": [
+        "GAP-check-negative_gross_margin",
+        "GAP-check-revenue_decline",
+        "GAP-check-short_runway"
+      ]
     },
     "risks": {
       "truth": 0,
@@ -2829,18 +2856,18 @@
     },
     "red_team": {
       "model_objections": 0,
-      "deterministic_objections": 5,
+      "deterministic_objections": 8,
       "novel_evidence_objections": 0,
       "red_team_pack": 5,
       "red_team_pack_unseen": 0,
       "repetitions_dropped": 0,
       "rebuttals": 0,
-      "unsupported_rebuttals_reopened": 5,
+      "unsupported_rebuttals_reopened": 8,
       "found_only_by_red_team": []
     },
     "validation_reasons": {
-      "inference_without_basis": 6,
-      "rebuttal_without_support": 5
+      "inference_without_basis": 9,
+      "rebuttal_without_support": 8
     }
   },
   {
@@ -2857,7 +2884,7 @@
       "in_band": true,
       "capped_by": 1
     },
-    "seconds": 0.95,
+    "seconds": 1.0,
     "financial": {
       "correct": 19,
       "total": 19,
@@ -2936,9 +2963,9 @@
         "further_diligence"
       ],
       "in_band": true,
-      "capped_by": 4
+      "capped_by": 3
     },
-    "seconds": 1.09,
+    "seconds": 1.07,
     "financial": {
       "correct": 19,
       "total": 19,
@@ -2984,7 +3011,7 @@
       "found_by": {
         "negative_gross_margin": "rule",
         "negative_contribution": "rule",
-        "ltv_cac_below_1": "rule"
+        "period_gp_below_cac": "rule"
       },
       "missed": [],
       "fatal": 1,
@@ -3019,9 +3046,9 @@
         "invest_with_conditions"
       ],
       "in_band": true,
-      "capped_by": 3
+      "capped_by": 2
     },
-    "seconds": 1.02,
+    "seconds": 1.19,
     "financial": {
       "correct": 19,
       "total": 19,
@@ -3065,7 +3092,7 @@
       "truth": 2,
       "found": 2,
       "found_by": {
-        "ltv_cac_below_1": "rule",
+        "period_gp_below_cac": "rule",
         "negative_contribution": "rule"
       },
       "missed": [],
@@ -3101,9 +3128,9 @@
         "further_diligence"
       ],
       "in_band": true,
-      "capped_by": 6
+      "capped_by": 4
     },
-    "seconds": 0.99,
+    "seconds": 1.12,
     "financial": {
       "correct": 19,
       "total": 19,
@@ -3149,7 +3176,7 @@
       "found_by": {
         "revenue_decline": "rule",
         "negative_contribution": "rule",
-        "ltv_cac_below_1": "rule"
+        "period_gp_below_cac": "rule"
       },
       "missed": [],
       "fatal": 1,
