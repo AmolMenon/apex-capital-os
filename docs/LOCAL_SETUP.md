@@ -364,6 +364,21 @@ This uses `apex_test` and rebuilds it every session.
 cd frontend && npm run lint
 ```
 
+## 7a. Delivery sprint additions: consumer discovery and IC reports
+
+On the deal page, three new controls follow the diligence workspace:
+- **Ingest financials:** a button on each ready `.xlsx` document.
+- **Consumer intelligence — autonomous discovery (Apify):** a panel with the **DISCOVER CONSUMER REVIEWS** button.
+- **Investment Committee report:** a panel with **Generate IC Report**, versions, per-section regenerate and edit, evidence pop-ups, and PDF / DOCX export.
+
+**Without `APIFY_API_TOKEN`:**
+- live runs are recorded as `blocked_config`, and no Actor is started;
+- **Mock** mode (development only) runs the same pipeline on labelled synthetic data.
+
+**Further reading:**
+- Live setup and verification steps: `docs/SPRINT_RESULTS.md` §9.
+- Scripted end-to-end demo: `python -m scripts.sprint_e2e_demo` (with the API and mock worker running).
+
 ## 8. What still prevents a successful local synthetic pilot
 
 | # | Item | Effect | Status / workaround |

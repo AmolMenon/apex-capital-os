@@ -24,6 +24,8 @@ MOCK_TOKEN = "synthetic-mock-transport"
 def api_for(run) -> ApifyApi:
     if run.mode == "live":
         return ApifyApi()                               # reads APIFY_API_TOKEN; raises ApifyConfigError if absent
+    if settings.APP_ENV not in ("development", "test"):     # defence in depth: create_run already refuses
+        raise RuntimeError("mock collection is only available in development and test")
     inp = run.inputs
     scripts = synthetic_scenario(inp["brand"], inp.get("products") or [], inp.get("competitors") or [],
                                  inp.get("website"), inp.get("geography") or "IN")
