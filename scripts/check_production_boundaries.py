@@ -51,9 +51,18 @@ ALLOWED: dict[str, dict[str, str]] = {
         "MockRegulatoryConnector": "behind ENABLE_DEMO_CONNECTORS (development only)",
         "MockRSSConnector": "behind ENABLE_DEMO_CONNECTORS (development only)",
     },
+    # Consumer discovery: the synthetic Apify transport serves only runs created in mode 'mock', which
+    # orchestrator.create_run refuses outside APP_ENV development/test, and runner.api_for re-checks.
+    "consumer_intel.discovery.runner": {
+        "FakeApifyTransport": "only for mode='mock' runs; api_for raises outside APP_ENV development/test",
+        "MOCK_TOKEN": "token of the in-memory transport for mode='mock' runs (development/test only)",
+    },
+    "consumer_intel.discovery.orchestrator": {
+        "MOCK_NOT_ALLOWED": "the error code returned when mock mode is requested outside development/test",
+    },
 }
 # Whole modules that exist only behind a runtime gate (see ALLOWED["main"]).
-GATED_MODULES = re.compile(r"^core\.connectors\.mock_\w+$")
+GATED_MODULES = re.compile(r"^(core\.connectors\.mock_\w+|consumer_intel\.discovery\.mock_apify)$")
 
 # --------------------------------------------------------------------------- frontend rules
 FRONTEND_SOURCE_DIRS = ["app", "components", "context", "hooks", "lib", "services", "types"]

@@ -63,8 +63,8 @@ def test_unit_economics_are_computed_exactly():
     assert m[("repeat_rate", "FY2025")].value == D("0.3100")
     assert m[("orders_per_customer", "FY2025")].value == D("2.07")
     # 30 * (120000/58000) * 0.45 = 27.931..., LTV/CAC = 0.931...
-    assert m[("ltv_gross_margin", "FY2025")].value == D("27.93")
-    assert m[("ltv_to_cac", "FY2025")].value == D("0.93")
+    assert m[("period_gp_per_customer", "FY2025")].value == D("27.93")
+    assert m[("period_gp_per_customer_to_cac", "FY2025")].value == D("0.93")
     assert m[("cac_payback_orders", "FY2025")].value == D("2.22")
     assert m[("revenue_growth", "FY2025")].value == D("1.4000")
     assert m[("cac", "FY2025")].inputs == ["m25", "n25"] and m[("cac", "FY2025")].formula
@@ -176,7 +176,7 @@ def _obj(i, sev):
 def test_open_issues_cap_the_recommendation():
     assert cap_recommendation("invest", _state(), []) == ("invest", [])
     rec, why = cap_recommendation("invest", _state([_obj("O1", "high")]), [])
-    assert rec == "invest_with_conditions" and why == ["open high objection O1"]
+    assert rec == "invest_with_conditions" and len(why) == 1 and "(O1)" in why[0] and why[0].startswith("High")
     rec, _ = cap_recommendation("invest", _state([_obj("O1", "critical")]), [])
     assert rec == "further_diligence"
     rebutted = [ObjectionResponse(objection_id="O1", stance="rebut", response=Statement(text="y", basis="evidence"))]
@@ -196,7 +196,7 @@ def test_computed_metrics_support_only_close_roundings():
     out = StageOutput(stage="financial", title="t", metrics=[
         Metric(id="M-cm", name="contribution_margin", period="FY2024", status="computed", value="-0.0667",
                unit="ratio", formula="f"),
-        Metric(id="M-ltv", name="ltv_gross_margin", period="FY2025", status="computed", value="27.93",
+        Metric(id="M-ltv", name="period_gp_per_customer", period="FY2025", status="computed", value="27.93",
                unit="currency", formula="f")])
     allowed = RunState([out]).global_numbers
     assert N.unsupported_numbers("Contribution was -6.7% and LTV about 28", allowed) == []

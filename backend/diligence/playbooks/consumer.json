@@ -1,6 +1,6 @@
 {
   "id": "consumer",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "name": "Consumer brands (DTC, omnichannel and CPG)",
   "sector": "consumer",
   "presentation_sources": {
@@ -77,7 +77,8 @@
             "profile": [
               "company_name"
             ]
-          }
+          },
+          "materiality": "critical"
         },
         {
           "id": "round_terms",
@@ -87,7 +88,12 @@
             "figures": [
               "round_size"
             ]
-          }
+          },
+          "probe_terms": [
+            "raising",
+            "valuation",
+            "pre-money"
+          ]
         }
       ]
     },
@@ -113,7 +119,14 @@
             "figures": [
               "dtc_revenue_share"
             ]
-          }
+          },
+          "probe_terms": [
+            "revenue by channel",
+            "channel mix",
+            "channel split",
+            "sales by channel",
+            "revenue split"
+          ]
         },
         {
           "id": "business_model_findings",
@@ -146,7 +159,11 @@
             "market_sizes": [
               "TAM"
             ]
-          }
+          },
+          "probe_terms": [
+            "TAM",
+            "total addressable"
+          ]
         },
         {
           "id": "independent_market_source",
@@ -177,7 +194,11 @@
           "critical": false,
           "satisfied_by": {
             "competitors": 1
-          }
+          },
+          "probe_terms": [
+            "competitor",
+            "compete"
+          ]
         }
       ]
     },
@@ -207,7 +228,19 @@
             ]
           },
           "records_only": true,
-          "blocks_investment": true
+          "blocks_investment": true,
+          "probe_terms": [
+            "customers"
+          ],
+          "analysis": {
+            "metrics_any": [
+              "repeat_rate",
+              "orders_per_customer",
+              "cac"
+            ]
+          },
+          "needs": "record",
+          "materiality": "high"
         },
         {
           "id": "retention",
@@ -219,7 +252,19 @@
               "repeat_rate"
             ]
           },
-          "records_only": true
+          "records_only": true,
+          "probe_terms": [
+            "repeat",
+            "retention",
+            "cohort",
+            "buy again"
+          ],
+          "analysis": {
+            "metrics": [
+              "repeat_rate"
+            ]
+          },
+          "materiality": "high"
         },
         {
           "id": "orders",
@@ -230,7 +275,16 @@
               "orders"
             ]
           },
-          "records_only": true
+          "records_only": true,
+          "probe_terms": [
+            "orders"
+          ],
+          "analysis": {
+            "metrics": [
+              "aov"
+            ]
+          },
+          "materiality": "medium"
         }
       ]
     },
@@ -259,7 +313,20 @@
             ]
           },
           "records_only": true,
-          "blocks_investment": true
+          "blocks_investment": true,
+          "probe_terms": [
+            "revenue",
+            "net sales",
+            "turnover"
+          ],
+          "analysis": {
+            "metrics": [
+              "revenue_growth"
+            ]
+          },
+          "needs": "record",
+          "max_period_age_years": 1,
+          "materiality": "critical"
         },
         {
           "id": "cogs",
@@ -271,7 +338,19 @@
               "gross_profit"
             ]
           },
-          "records_only": true
+          "records_only": true,
+          "probe_terms": [
+            "COGS",
+            "cost of goods",
+            "cost of sales"
+          ],
+          "analysis": {
+            "metrics": [
+              "gross_margin"
+            ]
+          },
+          "needs": "record",
+          "materiality": "high"
         },
         {
           "id": "cash",
@@ -282,7 +361,21 @@
               "cash_balance"
             ]
           },
-          "records_only": true
+          "records_only": true,
+          "probe_terms": [
+            "cash balance",
+            "cash in bank",
+            "bank balance",
+            "cash and cash equivalents"
+          ],
+          "blocks_investment": true,
+          "analysis": {
+            "metrics": [
+              "runway_months"
+            ]
+          },
+          "needs": "record",
+          "materiality": "critical"
         },
         {
           "id": "burn",
@@ -293,7 +386,17 @@
               "monthly_net_burn"
             ]
           },
-          "records_only": true
+          "records_only": true,
+          "probe_terms": [
+            "burn",
+            "cash flow"
+          ],
+          "analysis": {
+            "metrics": [
+              "runway_months"
+            ]
+          },
+          "materiality": "high"
         }
       ]
     },
@@ -316,7 +419,15 @@
           "critical": true,
           "satisfied_by": {
             "people": 1
-          }
+          },
+          "probe_terms": [
+            "founder",
+            "CEO",
+            "chief executive",
+            "co-founder"
+          ],
+          "blocks_investment": true,
+          "materiality": "critical"
         }
       ]
     },
@@ -389,11 +500,11 @@
       "threshold": 0
     },
     {
-      "id": "ltv_cac_below_1",
-      "title": "Customer lifetime gross profit below acquisition cost",
+      "id": "period_gp_below_cac",
+      "title": "In-period gross profit per customer below acquisition cost",
       "category": "unit_economics",
       "severity": "high",
-      "metric": "ltv_to_cac",
+      "metric": "period_gp_per_customer_to_cac",
       "op": "<",
       "threshold": 1
     },
@@ -476,5 +587,74 @@
       "net burn",
       "burn"
     ]
-  }
+  },
+  "coverage_questions": [
+    {
+      "id": "unit_economics",
+      "stage": "financial",
+      "question": "Contribution economics and customer acquisition cost computed from records",
+      "materiality": "high",
+      "criteria": {
+        "metrics": [
+          "contribution_margin",
+          "cac"
+        ]
+      },
+      "needs": "any"
+    },
+    {
+      "id": "founder_backgrounds_verified",
+      "stage": "founders",
+      "question": "Founder backgrounds verified independently (not only self-reported)",
+      "materiality": "high",
+      "criteria": {
+        "people": 1
+      },
+      "needs": "independent",
+      "probe_terms": [
+        "founder",
+        "CEO",
+        "co-founder"
+      ]
+    },
+    {
+      "id": "competitive_landscape",
+      "stage": "competition",
+      "question": "At least two named competitors with documented positioning",
+      "materiality": "medium",
+      "criteria": {
+        "competitors": 2
+      },
+      "probe_terms": [
+        "competitor",
+        "compete"
+      ]
+    },
+    {
+      "id": "risk_register",
+      "stage": "risks",
+      "question": "Risk register built from evidence",
+      "materiality": "high",
+      "criteria": {
+        "kinds": {
+          "risk": 1
+        }
+      }
+    },
+    {
+      "id": "thesis_challenged",
+      "stage": "memo",
+      "question": "Every thesis pillar challenged by the red team",
+      "required": false,
+      "materiality": "medium",
+      "criteria": {
+        "kinds": {
+          "thesis_pillar": 1
+        }
+      },
+      "analysis": {
+        "pillars_challenged": true
+      }
+    }
+  ]
 }

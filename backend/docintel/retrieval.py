@@ -81,6 +81,7 @@ class Evidence:
     embedding_model: Optional[str]
     integrity_verified: bool = True
     latest_version: bool = True     # False: the document has a newer ready version (superseded text)
+    provenance: Optional[str] = None   # tagged at upload; public_consumer = Apex consumer evidence pack
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -134,6 +135,47 @@ def search(db, *, workspace_id: int, decision_id: int, query: str, k: int = 8, m
     return [_evidence(rows[i], round(scores[i], 6), k_rank.get(i), s_rank.get(i)) for i in ranked if i in rows]
 
 
+def scan_terms(db, *, workspace_id: int, decision_id: int, terms: list[str], exclude_provenance=("public_consumer",),
+               limit: int = 20) -> dict:
+    """Exhaustive (not ranked) case-insensitive scan of every segment of the latest ready
+    version of each document. Used before declaring information missing, so that "not
+    found" means "not present in N documents" rather than "not in the top-k results".
+    Returns {"documents_searched", "matches": [{segment_id, filename, anchor_label, term}]}."""
+    terms = [t.strip() for t in terms if t and t.strip()][:30]
+    excl = list(exclude_provenance or ())
+    scope = {"ws": workspace_id, "dec": decision_id, "excl": excl}
+    prov = "AND (d.provenance IS NULL OR NOT (d.provenance = ANY(:excl)))"
+    docs = db.execute(text(f"""
+        SELECT count(DISTINCT s.document_id) FROM doc_segments s JOIN doc_documents d ON d.id = s.document_id
+        WHERE s.workspace_id = :ws AND s.decision_id = :dec AND s.version_id IN ({_LATEST_READY}) {prov}"""),
+        scope).scalar() or 0
+    matches = []
+    for term in terms:
+        rows = db.execute(text(f"""
+            SELECT s.id, d.filename, s.anchor_label FROM doc_segments s JOIN doc_documents d ON d.id = s.document_id
+            WHERE s.workspace_id = :ws AND s.decision_id = :dec AND s.version_id IN ({_LATEST_READY}) {prov}
+              AND s.text ILIKE :pat
+            ORDER BY s.id LIMIT :n"""), {**scope, "pat": "%" + _like_escape(term) + "%", "n": limit}).all()
+        matches += [{"segment_id": r.id, "filename": r.filename, "anchor_label": r.anchor_label, "term": term}
+                    for r in rows]
+    return {"documents_searched": int(docs), "matches": matches[:limit]}
+
+
+def document_segment_ids(db, *, workspace_id: int, decision_id: int, document_id: str, limit: int) -> list[int]:
+    """Segment ids of the latest ready version of one document (by public id), in order;
+    empty if the document has more than `limit` segments."""
+    ids = [r[0] for r in db.execute(text(f"""
+        SELECT s.id FROM doc_segments s JOIN doc_documents d ON d.id = s.document_id
+        WHERE s.workspace_id = :ws AND s.decision_id = :dec AND d.public_id = :doc
+          AND s.version_id IN ({_LATEST_READY}) ORDER BY s.id LIMIT :n"""),
+        {"ws": workspace_id, "dec": decision_id, "doc": document_id, "n": limit + 1})]
+    return [] if len(ids) > limit else ids
+
+
+def _like_escape(term: str) -> str:
+    return term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
 def get_segment(db, *, workspace_id: int, decision_id: int, segment_id: int) -> Evidence:
     rows = _rows(db, workspace_id, decision_id, [segment_id])
     if not rows:
@@ -154,6 +196,7 @@ def _rows(db, workspace_id, decision_id, ids):
     return db.execute(text("""
         SELECT s.id, s.kind, s.anchor, s.anchor_label, s.text, s.text_sha256, v.public_id AS version_id,
                v.version_no, v.content_sha256, v.embedding_model, d.public_id AS document_id, d.filename,
+               d.provenance,
                encode(sha256(convert_to(s.text, 'UTF8')), 'hex') = s.text_sha256 AS intact,
                NOT EXISTS (SELECT 1 FROM doc_versions n WHERE n.document_id = v.document_id AND n.status = 'ready'
                            AND n.version_no > v.version_no) AS latest
@@ -167,4 +210,4 @@ def _evidence(r, score, k_rank, s_rank) -> Evidence:
                     filename=r.filename, content_sha256=r.content_sha256, text_sha256=r.text_sha256,
                     anchor=r.anchor, anchor_label=r.anchor_label, kind=r.kind, text=r.text, score=score,
                     keyword_rank=k_rank, semantic_rank=s_rank, embedding_model=r.embedding_model,
-                    integrity_verified=bool(r.intact), latest_version=bool(r.latest))
+                    integrity_verified=bool(r.intact), latest_version=bool(r.latest), provenance=r.provenance)

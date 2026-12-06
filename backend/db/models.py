@@ -773,12 +773,19 @@ def _tsvector_sqlite(type_, compiler, **kw):
 
 class DocDocument(Base):
     __tablename__ = "doc_documents"
-    __table_args__ = (UniqueConstraint("decision_id", "filename", name="uq_doc_documents_decision_filename"),)
+    __table_args__ = (
+        UniqueConstraint("decision_id", "filename", name="uq_doc_documents_decision_filename"),
+        CheckConstraint("provenance IS NULL OR provenance IN ('record', 'third_party', 'company_narrative', "
+                        "'presentation', 'public_consumer')", name="ck_doc_documents_provenance"),
+    )
     id = Column(Integer, primary_key=True)
     public_id = Column(String(36), nullable=False, unique=True, index=True)
     workspace_id = Column(Integer, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
     decision_id = Column(Integer, ForeignKey("decisions.id", ondelete="CASCADE"), nullable=False, index=True)
     filename = Column(String(255), nullable=False)
+    # Provenance tagged at upload (record | third_party | company_narrative | presentation) or
+    # public_consumer for Apex-generated consumer evidence packs. NULL: legacy filename heuristic.
+    provenance = Column(String(30), nullable=True)
     created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     created_at = Column(DateTime, nullable=False)
     updated_at = Column(DateTime, nullable=False)
@@ -917,6 +924,8 @@ class CICompany(Base):
     name = Column(String(200), nullable=False)
     slug = Column(String(80), nullable=False)
     status = Column(String(20), nullable=False, default="active")
+    decision_id = Column(Integer, ForeignKey("decisions.id", ondelete="SET NULL", name="fk_ci_companies_decision"),
+                         nullable=True, index=True)          # the deal this company's evidence feeds
     created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     created_at = Column(DateTime, nullable=False)
     updated_at = Column(DateTime, nullable=False)
@@ -1201,3 +1210,668 @@ class CIApifyRun(Base):
     ingested_at = Column(DateTime, nullable=True)
     reviewed_at = Column(DateTime, nullable=True)            # operator acknowledged a billing overrun
     review_note = Column(Text, nullable=True)
+
+
+class CIItemAnalysis(Base):
+    """Rule-based analysis of one collected item (append-only; one row per analyzer version)."""
+    __tablename__ = "ci_item_analysis"
+    __table_args__ = (
+        UniqueConstraint("item_id", "analyzer_version", name="uq_ci_item_analysis_item_version"),
+        ForeignKeyConstraint(["workspace_id", "item_id"], ["ci_items.workspace_id", "ci_items.id"],
+                             ondelete="CASCADE", name="fk_ci_item_analysis_item"),
+        CheckConstraint("sentiment IN ('positive', 'negative', 'mixed', 'neutral')",
+                        name="ck_ci_item_analysis_sentiment"),
+    )
+    id = Column(Integer, primary_key=True)
+    workspace_id = Column(Integer, nullable=False, index=True)
+    company_id = Column(Integer, nullable=False, index=True)
+    item_id = Column(Integer, nullable=False, index=True)
+    analyzer_version = Column(String(30), nullable=False)
+    sentiment = Column(String(10), nullable=False)
+    score = Column(Float, nullable=False)
+    cues = Column(JSONB, nullable=False)
+    aspects = Column(JSONB, nullable=False)
+    signals = Column(JSONB, nullable=False)
+    products = Column(JSONB, nullable=False)
+    analyzed_at = Column(DateTime, nullable=False)
+
+
+class DiligenceConsumerSnapshot(Base):
+    """Consumer-intelligence findings frozen when a diligence run starts (insert-only), so
+    the run's analysis and memo are reproducible whatever is collected later."""
+    __tablename__ = "diligence_consumer_snapshots"
+    id = Column(Integer, primary_key=True)
+    run_id = Column(Integer, ForeignKey("diligence_runs.id", ondelete="CASCADE"), nullable=False, unique=True)
+    workspace_id = Column(Integer, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    ci_company_id = Column(Integer, ForeignKey("ci_companies.id", ondelete="SET NULL"), nullable=True)
+    evidence_document_id = Column(String(36), nullable=True)   # the generated consumer evidence pack
+    snapshot = Column(JSONB, nullable=False)
+    created_at = Column(DateTime, nullable=False)
+
+
+# --------------------------------------------------------------------------- Evidence store (Report platform Phase 1)
+# The central, append-only record of every material statement Apex extracts, calculates or
+# an analyst adds, with its classification, exact source location, verification state,
+# relationships and full history. Nothing here is ever updated or deleted by the app
+# (triggers + SELECT/INSERT grants): a correction is a new version or an audit event.
+from sqlalchemy import Numeric  # noqa: E402
+
+EV_CLASSES = ("verified_fact", "management_claim", "third_party_claim", "analyst_calculation",
+              "analyst_interpretation", "hypothesis", "unavailable")
+EV_VERIFICATION = ("unverified", "source_verified", "analyst_verified", "disputed", "rejected")
+EV_RELATIONS = ("supports", "contradicts", "derived_from", "corroborates", "risk_basis", "challenges",
+                "mitigates", "supersedes", "related")
+_in = lambda col, vals: f"{col} IN (" + ", ".join(f"'{v}'" for v in vals) + ")"   # noqa: E731
+
+
+class EvSource(Base):
+    """A source of evidence: a document version in the data room, the Apex consumer evidence
+    pack, and (later) web snapshots, analyst uploads, structured imports, interviews and
+    reference calls. Carries provenance, default reliability and the source date."""
+    __tablename__ = "ev_sources"
+    __table_args__ = (
+        UniqueConstraint("workspace_id", "id", name="uq_ev_sources_ws_id"),
+        Index("uq_ev_sources_doc_version", "workspace_id", "decision_id", "document_version_id", unique=True,
+              postgresql_where=sql_text("document_version_id IS NOT NULL")),
+        CheckConstraint(_in("kind", ("document_version", "consumer_pack", "web_snapshot", "analyst_upload",
+                                     "structured_import", "interview", "reference_call", "analyst_note")),
+                        name="ck_ev_sources_kind"),
+        CheckConstraint(_in("reliability", ("high", "medium", "low", "unknown")), name="ck_ev_sources_reliability"),
+    )
+    id = Column(Integer, primary_key=True)
+    public_id = Column(String(36), nullable=False, unique=True)
+    workspace_id = Column(Integer, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    decision_id = Column(Integer, ForeignKey("decisions.id", ondelete="CASCADE"), nullable=False, index=True)
+    kind = Column(String(30), nullable=False)
+    document_id = Column(Integer, ForeignKey("doc_documents.id", ondelete="CASCADE"), nullable=True)
+    document_version_id = Column(Integer, ForeignKey("doc_versions.id", ondelete="CASCADE"), nullable=True)
+    # the source record of the previous version of the same document (document revision chain)
+    supersedes_source_id = Column(Integer, ForeignKey("ev_sources.id", ondelete="SET NULL"), nullable=True)
+    title = Column(String(300), nullable=False)
+    publisher = Column(String(200), nullable=True)
+    url = Column(String(2000), nullable=True)
+    provenance = Column(String(30), nullable=True)     # record | third_party | company_narrative | presentation | ...
+    reliability = Column(String(10), nullable=False)
+    reliability_basis = Column(String(300), nullable=False)
+    source_date = Column(Date, nullable=True)          # when the source says it was published / as of
+    retrieved_at = Column(DateTime, nullable=False)
+    content_sha256 = Column(String(64), nullable=True)
+    created_at = Column(DateTime, nullable=False)
+
+
+class EvStatement(Base):
+    """Stable identity of one statement about a deal (e.g. "revenue FY2025 per the financial
+    workbook", "risk: single co-packer"). Its content lives in immutable versions."""
+    __tablename__ = "ev_statements"
+    __table_args__ = (
+        UniqueConstraint("workspace_id", "id", name="uq_ev_statements_ws_id"),
+        UniqueConstraint("workspace_id", "decision_id", "stmt_key", name="uq_ev_statements_key"),
+    )
+    id = Column(Integer, primary_key=True)
+    public_id = Column(String(36), nullable=False, unique=True)
+    workspace_id = Column(Integer, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    decision_id = Column(Integer, ForeignKey("decisions.id", ondelete="CASCADE"), nullable=False, index=True)
+    stmt_key = Column(String(300), nullable=False)
+    kind = Column(String(40), nullable=False)          # figure, metric, finding, risk, thesis_pillar, ...
+    module = Column(String(40), nullable=False)        # financial, market, competition, consumer, founders, ...
+    subject = Column(String(200), nullable=False)      # company | competitor:<name> | person:<name> | ...
+    metric = Column(String(80), nullable=True)
+    period = Column(String(20), nullable=True)
+    created_by_kind = Column(String(20), nullable=False)   # extraction | rule | calculation | analyst
+    created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime, nullable=False)
+
+
+class EvStatementVersion(Base):
+    """Immutable content of a statement at one point in time. The latest version is current;
+    earlier versions remain for audit (supersedes_id, change_reason)."""
+    __tablename__ = "ev_statement_versions"
+    __table_args__ = (
+        UniqueConstraint("workspace_id", "id", name="uq_ev_statement_versions_ws_id"),
+        UniqueConstraint("statement_id", "version_no", name="uq_ev_statement_versions_no"),
+        ForeignKeyConstraint(["workspace_id", "statement_id"], ["ev_statements.workspace_id", "ev_statements.id"],
+                             ondelete="CASCADE", name="fk_ev_statement_versions_statement"),
+        CheckConstraint(_in("classification", EV_CLASSES), name="ck_ev_statement_versions_class"),
+        CheckConstraint(_in("verification", EV_VERIFICATION), name="ck_ev_statement_versions_verification"),
+        CheckConstraint("confidence IS NULL OR " + _in("confidence", ("high", "medium", "low")),
+                        name="ck_ev_statement_versions_confidence"),
+        CheckConstraint(_in("lifecycle", ("active", "withdrawn")), name="ck_ev_statement_versions_lifecycle"),
+        CheckConstraint(_in("origin", ("extraction", "rule", "calculation", "analyst", "consumer")),
+                        name="ck_ev_statement_versions_origin"),
+    )
+    id = Column(Integer, primary_key=True)
+    workspace_id = Column(Integer, nullable=False, index=True)
+    statement_id = Column(Integer, nullable=False, index=True)
+    version_no = Column(Integer, nullable=False)
+    text = Column(Text, nullable=False)
+    value_num = Column(Numeric(28, 8), nullable=True)
+    value_text = Column(String(300), nullable=True)
+    unit = Column(String(30), nullable=True)
+    currency = Column(String(10), nullable=True)
+    period = Column(String(20), nullable=True)
+    classification = Column(String(30), nullable=False)
+    verification = Column(String(20), nullable=False)
+    confidence = Column(String(10), nullable=True)
+    lifecycle = Column(String(10), nullable=False)
+    origin = Column(String(20), nullable=False)
+    run_id = Column(Integer, ForeignKey("diligence_runs.id", ondelete="SET NULL"), nullable=True)
+    stage = Column(String(40), nullable=True)
+    item_id = Column(String(120), nullable=True)
+    content_sha256 = Column(String(64), nullable=False)
+    supersedes_id = Column(Integer, ForeignKey("ev_statement_versions.id", ondelete="SET NULL"), nullable=True)
+    change_reason = Column(String(500), nullable=True)
+    attributes = Column(JSONB, nullable=False)
+    source_date = Column(Date, nullable=True)
+    created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime, nullable=False)       # extraction / creation timestamp
+
+
+class EvEvidence(Base):
+    """Where a statement version comes from: exact source location and verbatim quote, and
+    whether it supports or contradicts the statement."""
+    __tablename__ = "ev_evidence"
+    __table_args__ = (
+        ForeignKeyConstraint(["workspace_id", "version_id"],
+                             ["ev_statement_versions.workspace_id", "ev_statement_versions.id"],
+                             ondelete="CASCADE", name="fk_ev_evidence_version"),
+        ForeignKeyConstraint(["workspace_id", "source_id"], ["ev_sources.workspace_id", "ev_sources.id"],
+                             ondelete="CASCADE", name="fk_ev_evidence_source"),
+        CheckConstraint(_in("role", ("supports", "contradicts", "context")), name="ck_ev_evidence_role"),
+    )
+    id = Column(Integer, primary_key=True)
+    workspace_id = Column(Integer, nullable=False, index=True)
+    version_id = Column(Integer, nullable=False, index=True)
+    source_id = Column(Integer, nullable=False, index=True)
+    segment_id = Column(Integer, ForeignKey("doc_segments.id", ondelete="SET NULL"), nullable=True)
+    anchor = Column(JSONB, nullable=True)               # page / paragraph / slide / sheet / cell range
+    anchor_label = Column(String(200), nullable=True)
+    quote = Column(Text, nullable=True)
+    quote_sha256 = Column(String(64), nullable=True)
+    quote_verified = Column(Boolean, nullable=False)   # verbatim in the stored, hash-checked source text
+    role = Column(String(20), nullable=False)
+    created_at = Column(DateTime, nullable=False)
+
+
+class EvLink(Base):
+    """Typed relationship between two statements: supports, contradicts, derived_from (a
+    calculation's inputs), corroborates, risk_basis, challenges, mitigates, supersedes, related.
+    Retracting a link is an audit event, never a delete."""
+    __tablename__ = "ev_links"
+    __table_args__ = (
+        UniqueConstraint("workspace_id", "id", name="uq_ev_links_ws_id"),
+        UniqueConstraint("from_statement_id", "to_statement_id", "relation", name="uq_ev_links_edge"),
+        ForeignKeyConstraint(["workspace_id", "from_statement_id"], ["ev_statements.workspace_id", "ev_statements.id"],
+                             ondelete="CASCADE", name="fk_ev_links_from"),
+        ForeignKeyConstraint(["workspace_id", "to_statement_id"], ["ev_statements.workspace_id", "ev_statements.id"],
+                             ondelete="CASCADE", name="fk_ev_links_to"),
+        CheckConstraint(_in("relation", EV_RELATIONS), name="ck_ev_links_relation"),
+        CheckConstraint("from_statement_id <> to_statement_id", name="ck_ev_links_not_self"),
+    )
+    id = Column(Integer, primary_key=True)
+    public_id = Column(String(36), nullable=False, unique=True)
+    workspace_id = Column(Integer, nullable=False, index=True)
+    decision_id = Column(Integer, ForeignKey("decisions.id", ondelete="CASCADE"), nullable=False, index=True)
+    from_statement_id = Column(Integer, nullable=False, index=True)
+    to_statement_id = Column(Integer, nullable=False, index=True)
+    relation = Column(String(20), nullable=False)
+    origin = Column(String(20), nullable=False)        # rule | extraction | calculation | analyst
+    run_id = Column(Integer, ForeignKey("diligence_runs.id", ondelete="SET NULL"), nullable=True)
+    note = Column(String(500), nullable=True)
+    created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime, nullable=False)
+
+
+class EvRunItem(Base):
+    """Which statement version each item id of a diligence run (FIN-FG1, M-gross_margin-FY2025,
+    RISK-R1, ...) corresponds to, so any run output can be traced into the store."""
+    __tablename__ = "ev_run_items"
+    __table_args__ = (
+        UniqueConstraint("run_id", "item_id", name="uq_ev_run_items_item"),
+        ForeignKeyConstraint(["workspace_id", "statement_id"], ["ev_statements.workspace_id", "ev_statements.id"],
+                             ondelete="CASCADE", name="fk_ev_run_items_statement"),
+    )
+    id = Column(Integer, primary_key=True)
+    workspace_id = Column(Integer, nullable=False, index=True)
+    run_id = Column(Integer, ForeignKey("diligence_runs.id", ondelete="CASCADE"), nullable=False, index=True)
+    item_id = Column(String(120), nullable=False)
+    statement_id = Column(Integer, nullable=False, index=True)
+    version_id = Column(Integer, ForeignKey("ev_statement_versions.id", ondelete="CASCADE"), nullable=False)
+    created_at = Column(DateTime, nullable=False)
+
+
+class EvEvent(Base):
+    """Append-only audit trail of the evidence store: analyst classification changes,
+    verifications, rejections, comments, added statements and links, link retractions,
+    requirement overrides, and system events (e.g. an extraction changed after review)."""
+    __tablename__ = "ev_events"
+    id = Column(Integer, primary_key=True)
+    workspace_id = Column(Integer, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    decision_id = Column(Integer, ForeignKey("decisions.id", ondelete="CASCADE"), nullable=False, index=True)
+    statement_id = Column(Integer, ForeignKey("ev_statements.id", ondelete="CASCADE"), nullable=True, index=True)
+    version_id = Column(Integer, ForeignKey("ev_statement_versions.id", ondelete="CASCADE"), nullable=True)
+    link_id = Column(Integer, ForeignKey("ev_links.id", ondelete="CASCADE"), nullable=True)
+    requirement_key = Column(String(80), nullable=True)
+    action = Column(String(40), nullable=False)
+    actor = Column(String(80), nullable=False)          # user:<id> | job:<id> | system
+    actor_user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    comment = Column(Text, nullable=True)
+    detail = Column(JSONB, nullable=True)
+    created_at = Column(DateTime, nullable=False)
+
+
+class EvAssessment(Base):
+    """One run of the completeness engine over a deal (insert-only; the latest is current)."""
+    __tablename__ = "ev_assessments"
+    __table_args__ = (UniqueConstraint("workspace_id", "id", name="uq_ev_assessments_ws_id"),
+                      CheckConstraint(_in("status", ("complete", "incomplete")), name="ck_ev_assessments_status"))
+    id = Column(Integer, primary_key=True)
+    public_id = Column(String(36), nullable=False, unique=True)
+    workspace_id = Column(Integer, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    decision_id = Column(Integer, ForeignKey("decisions.id", ondelete="CASCADE"), nullable=False, index=True)
+    run_id = Column(Integer, ForeignKey("diligence_runs.id", ondelete="SET NULL"), nullable=True)
+    playbook = Column(String(60), nullable=False)
+    status = Column(String(20), nullable=False)
+    summary = Column(JSONB, nullable=False)
+    actor = Column(String(80), nullable=False)
+    created_at = Column(DateTime, nullable=False)
+
+
+EV_COVERAGE_STATUS = ("not_started", "evidence_found", "extraction_pending", "verification_pending", "analysed",
+                      "incomplete", "not_applicable")
+
+
+class EvCoverage(Base):
+    """One row of the diligence coverage matrix in one assessment."""
+    __tablename__ = "ev_coverage"
+    __table_args__ = (
+        UniqueConstraint("assessment_id", "requirement_key", name="uq_ev_coverage_requirement"),
+        ForeignKeyConstraint(["workspace_id", "assessment_id"], ["ev_assessments.workspace_id", "ev_assessments.id"],
+                             ondelete="CASCADE", name="fk_ev_coverage_assessment"),
+        CheckConstraint(_in("status", EV_COVERAGE_STATUS), name="ck_ev_coverage_status"),
+        CheckConstraint(_in("impact", ("blocking", "condition", "material", "informational")),
+                        name="ck_ev_coverage_impact"),
+    )
+    id = Column(Integer, primary_key=True)
+    workspace_id = Column(Integer, nullable=False, index=True)
+    assessment_id = Column(Integer, nullable=False, index=True)
+    requirement_key = Column(String(80), nullable=False)
+    workstream = Column(String(40), nullable=False)
+    question = Column(String(400), nullable=False)
+    required = Column(Boolean, nullable=False)
+    materiality = Column(String(10), nullable=False)
+    impact = Column(String(20), nullable=False)
+    status = Column(String(30), nullable=False)
+    evidence_found = Column(Boolean, nullable=False)
+    extracted = Column(Boolean, nullable=False)
+    verified = Column(Boolean, nullable=False)
+    contradicted = Column(Boolean, nullable=False)
+    analysed = Column(Boolean, nullable=False)
+    analyst_action_required = Column(Boolean, nullable=False)
+    reasons = Column(JSONB, nullable=False)
+    answer_statements = Column(JSONB, nullable=False)    # statement public ids answering the question
+    candidate_locations = Column(JSONB, nullable=False)
+    request = Column(JSONB, nullable=True)               # the information request, if any
+    created_at = Column(DateTime, nullable=False)
+
+
+# --------------------------------------------------------------------------- Phase 2 Step 2.1: financial ingestion
+# Append-only (SELECT/INSERT for the runtime role, plus a trigger). A change is a new row (a new fact
+# version, a new mapping or policy version, a new ingestion run); nothing is updated in place.
+from sqlalchemy import Numeric  # noqa: E402
+
+FIN_FACT_STATUS = ("normalised", "incomplete", "unmapped")
+FIN_SEVERITY = ("blocking", "material", "minor", "info")
+
+
+class FinPolicy(Base):
+    """Versioned configuration (Step 2.1: kind = normalisation). status = placeholder (built-in
+    default, never approved policy) or deal_setting (set for this deal by an analyst, with a reason)."""
+    __tablename__ = "fin_policies"
+    __table_args__ = (
+        UniqueConstraint("decision_id", "kind", "version_no", name="uq_fin_policies_version"),
+        CheckConstraint(_in("status", ("placeholder", "deal_setting")), name="ck_fin_policies_status"),
+    )
+    id = Column(Integer, primary_key=True)
+    public_id = Column(String(36), nullable=False, unique=True)
+    workspace_id = Column(Integer, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    decision_id = Column(Integer, ForeignKey("decisions.id", ondelete="CASCADE"), nullable=False, index=True)
+    kind = Column(String(30), nullable=False)
+    version_no = Column(Integer, nullable=False)
+    status = Column(String(20), nullable=False)
+    body = Column(JSONB, nullable=False)
+    sha256 = Column(String(64), nullable=False)
+    actor = Column(String(80), nullable=False)
+    actor_user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    reason = Column(Text, nullable=True)
+    created_at = Column(DateTime, nullable=False)
+
+
+class FinEntity(Base):
+    """A reporting scope of the deal's company (standalone / consolidated / unspecified)."""
+    __tablename__ = "fin_entities"
+    __table_args__ = (
+        UniqueConstraint("decision_id", "consolidation", "name", name="uq_fin_entities_scope"),
+        CheckConstraint(_in("consolidation", ("standalone", "consolidated", "unspecified")),
+                        name="ck_fin_entities_consolidation"),
+    )
+    id = Column(Integer, primary_key=True)
+    public_id = Column(String(36), nullable=False, unique=True)
+    workspace_id = Column(Integer, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    decision_id = Column(Integer, ForeignKey("decisions.id", ondelete="CASCADE"), nullable=False, index=True)
+    name = Column(String(200), nullable=False)
+    consolidation = Column(String(20), nullable=False)
+    created_at = Column(DateTime, nullable=False)
+
+
+class FinLabelMapping(Base):
+    """Analyst mapping of a normalised row label: map to a line item (and channel), ignore, or clear
+    (return to the taxonomy). The latest version per label applies at the next ingestion."""
+    __tablename__ = "fin_label_mappings"
+    __table_args__ = (
+        UniqueConstraint("decision_id", "label_norm", "version_no", name="uq_fin_label_mappings_version"),
+        CheckConstraint(_in("action", ("map", "ignore", "clear")), name="ck_fin_label_mappings_action"),
+    )
+    id = Column(Integer, primary_key=True)
+    public_id = Column(String(36), nullable=False, unique=True)
+    workspace_id = Column(Integer, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    decision_id = Column(Integer, ForeignKey("decisions.id", ondelete="CASCADE"), nullable=False, index=True)
+    label_norm = Column(String(300), nullable=False)
+    version_no = Column(Integer, nullable=False)
+    action = Column(String(10), nullable=False)
+    line_item = Column(String(60), nullable=True)
+    dimension_kind = Column(String(20), nullable=True)
+    dimension_value = Column(String(200), nullable=True)
+    channel_type = Column(String(30), nullable=True)
+    actor_user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    reason = Column(Text, nullable=False)
+    created_at = Column(DateTime, nullable=False)
+
+
+class FinIngestRun(Base):
+    """One distinct ingestion result for a document version (a re-run with an identical result
+    writes nothing). fact_ids lists the fact versions present in that document version."""
+    __tablename__ = "fin_ingest_runs"
+    __table_args__ = (
+        UniqueConstraint("document_version_id", "result_sha256", name="uq_fin_ingest_runs_result"),
+    )
+    id = Column(Integer, primary_key=True)
+    public_id = Column(String(36), nullable=False, unique=True)
+    workspace_id = Column(Integer, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    decision_id = Column(Integer, ForeignKey("decisions.id", ondelete="CASCADE"), nullable=False, index=True)
+    document_id = Column(Integer, ForeignKey("doc_documents.id", ondelete="CASCADE"), nullable=False, index=True)
+    document_version_id = Column(Integer, ForeignKey("doc_versions.id", ondelete="CASCADE"), nullable=False,
+                                 index=True)
+    policy_id = Column(Integer, ForeignKey("fin_policies.id", ondelete="RESTRICT"), nullable=False)
+    mapping_set_sha256 = Column(String(64), nullable=False)
+    engine_version = Column(String(40), nullable=False)
+    taxonomy_version = Column(String(40), nullable=False)
+    result_sha256 = Column(String(64), nullable=False)
+    summary = Column(JSONB, nullable=False)
+    fact_ids = Column(JSONB, nullable=False)
+    actor = Column(String(80), nullable=False)
+    created_at = Column(DateTime, nullable=False)
+
+
+class FinTable(Base):
+    """A table found in a spreadsheet version, with every cell (value, number format, formula)."""
+    __tablename__ = "fin_tables"
+    __table_args__ = (
+        UniqueConstraint("document_version_id", "sheet", "table_index", "content_sha256", name="uq_fin_tables_content"),
+    )
+    id = Column(Integer, primary_key=True)
+    public_id = Column(String(36), nullable=False, unique=True)
+    workspace_id = Column(Integer, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    decision_id = Column(Integer, ForeignKey("decisions.id", ondelete="CASCADE"), nullable=False, index=True)
+    document_version_id = Column(Integer, ForeignKey("doc_versions.id", ondelete="CASCADE"), nullable=False,
+                                 index=True)
+    sheet = Column(String(200), nullable=False)
+    table_index = Column(Integer, nullable=False)
+    ref = Column(String(300), nullable=False)
+    kind = Column(String(20), nullable=False)
+    statement_type = Column(String(30), nullable=False)
+    statement_type_basis = Column(JSONB, nullable=False)
+    header = Column(JSONB, nullable=False)
+    hints = Column(JSONB, nullable=False)
+    cells = Column(JSONB, nullable=False)
+    content_sha256 = Column(String(64), nullable=False)
+    created_at = Column(DateTime, nullable=False)
+
+
+class FinFact(Base):
+    """A reported financial fact version: what the cell stated and how it was normalised.
+    Values are exact (NUMERIC without scale limit). A new version is written only when the fact's
+    normalised content changes (document revision, analyst mapping, policy change)."""
+    __tablename__ = "fin_facts"
+    __table_args__ = (
+        UniqueConstraint("decision_id", "fact_key", "version_no", name="uq_fin_facts_version"),
+        CheckConstraint(_in("status", FIN_FACT_STATUS), name="ck_fin_facts_status"),
+        CheckConstraint("basis = 'reported'", name="ck_fin_facts_basis"),
+        Index("ix_fin_facts_item_period", "decision_id", "line_item", "period_start", "period_end"),
+    )
+    id = Column(Integer, primary_key=True)
+    public_id = Column(String(36), nullable=False, unique=True)
+    workspace_id = Column(Integer, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    decision_id = Column(Integer, ForeignKey("decisions.id", ondelete="CASCADE"), nullable=False, index=True)
+    document_id = Column(Integer, ForeignKey("doc_documents.id", ondelete="CASCADE"), nullable=False, index=True)
+    document_version_id = Column(Integer, ForeignKey("doc_versions.id", ondelete="CASCADE"), nullable=False)
+    table_id = Column(Integer, ForeignKey("fin_tables.id", ondelete="CASCADE"), nullable=False)
+    entity_id = Column(Integer, ForeignKey("fin_entities.id", ondelete="RESTRICT"), nullable=True)
+    policy_id = Column(Integer, ForeignKey("fin_policies.id", ondelete="RESTRICT"), nullable=False)
+    mapping_id = Column(Integer, ForeignKey("fin_label_mappings.id", ondelete="RESTRICT"), nullable=True)
+    fact_key = Column(String(64), nullable=False, index=True)
+    version_no = Column(Integer, nullable=False)
+    prior_fact_id = Column(Integer, ForeignKey("fin_facts.id", ondelete="SET NULL"), nullable=True)
+    content_sha256 = Column(String(64), nullable=False)
+    basis = Column(String(20), nullable=False)
+    status = Column(String(20), nullable=False)
+    line_item = Column(String(60), nullable=True)
+    dimension_kind = Column(String(20), nullable=True)
+    dimension_value = Column(String(200), nullable=True)
+    channel_type = Column(String(30), nullable=True)
+    unit_kind = Column(String(20), nullable=True)
+    nature = Column(String(10), nullable=True)
+    value_stated = Column(Numeric(asdecimal=True), nullable=True)
+    value_normalised = Column(Numeric(asdecimal=True), nullable=True)
+    scale_factor = Column(BigInteger, nullable=True)
+    scale_source = Column(String(20), nullable=True)
+    precision = Column(Numeric(asdecimal=True), nullable=True)
+    precision_source = Column(String(30), nullable=True)
+    currency = Column(String(3), nullable=True)
+    currency_source = Column(String(10), nullable=True)
+    tax_treatment = Column(String(10), nullable=False)
+    sign_convention = Column(String(30), nullable=False)
+    period_type = Column(String(10), nullable=True)
+    period_start = Column(Date, nullable=True)
+    period_end = Column(Date, nullable=True)
+    fiscal_year = Column(Integer, nullable=True)
+    entity_scope = Column(String(20), nullable=False)
+    accounting_basis = Column(String(20), nullable=False)
+    audit_status = Column(String(30), nullable=False)
+    source_tier = Column(String(20), nullable=False)
+    labelled_restated = Column(Boolean, nullable=False)
+    forward_looking = Column(Boolean, nullable=False)
+    sheet = Column(String(200), nullable=False)
+    cell_ref = Column(String(300), nullable=False)
+    row_label = Column(String(500), nullable=False)
+    label_norm = Column(String(300), nullable=False)
+    column_label = Column(String(200), nullable=False)
+    raw_text = Column(String(200), nullable=False)
+    number_format = Column(String(100), nullable=True)
+    formula = Column(String(500), nullable=True)
+    detail = Column(JSONB, nullable=False)       # section, mapping method, missing, issue codes, flags, ...
+    created_at = Column(DateTime, nullable=False)
+
+
+class FinIngestIssue(Base):
+    """An ingestion / normalisation issue found in a document version (deduplicated per version)."""
+    __tablename__ = "fin_ingest_issues"
+    __table_args__ = (
+        UniqueConstraint("document_version_id", "issue_key", name="uq_fin_ingest_issues_key"),
+        CheckConstraint(_in("severity", FIN_SEVERITY), name="ck_fin_ingest_issues_severity"),
+    )
+    id = Column(Integer, primary_key=True)
+    public_id = Column(String(36), nullable=False, unique=True)
+    workspace_id = Column(Integer, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    decision_id = Column(Integer, ForeignKey("decisions.id", ondelete="CASCADE"), nullable=False, index=True)
+    document_version_id = Column(Integer, ForeignKey("doc_versions.id", ondelete="CASCADE"), nullable=False,
+                                 index=True)
+    run_id = Column(Integer, ForeignKey("fin_ingest_runs.id", ondelete="CASCADE"), nullable=False)
+    issue_key = Column(String(64), nullable=False)
+    code = Column(String(40), nullable=False)
+    severity = Column(String(10), nullable=False)
+    sheet = Column(String(200), nullable=True)
+    location = Column(String(300), nullable=True)
+    fact_key = Column(String(64), nullable=True)
+    detail = Column(JSONB, nullable=False)
+    created_at = Column(DateTime, nullable=False)
+
+
+# --------------------------------------------------------------------------- Consumer discovery (sprint)
+# Autonomous brand/source discovery and Apify collection runs, the per-source collection jobs, and the
+# review-specific fields of collected items (the review text itself lives in ci_items, unmodified).
+CI_RUN_MODES = ("live", "mock", "import")
+CI_RUN_STATUS = ("queued", "discovering", "collecting", "analysing", "succeeded", "partial", "failed",
+                 "blocked_config", "cancelled")
+CI_JOB_STATUS = ("planned", "running", "succeeded", "partial", "failed", "unavailable", "skipped",
+                 "blocked_budget", "cancelled")
+CI_COLLECTION_METHODS = ("apify_live", "apify_mock", "csv_import", "manual", "synthetic")
+
+
+class CIDiscoveryRun(Base):
+    __tablename__ = "ci_discovery_runs"
+    __table_args__ = (
+        CheckConstraint(_in("mode", CI_RUN_MODES), name="ck_ci_discovery_runs_mode"),
+        CheckConstraint(_in("status", CI_RUN_STATUS), name="ck_ci_discovery_runs_status"),
+    )
+    id = Column(Integer, primary_key=True)
+    public_id = Column(String(36), nullable=False, unique=True, index=True)
+    workspace_id = Column(Integer, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    decision_id = Column(Integer, ForeignKey("decisions.id", ondelete="CASCADE"), nullable=False, index=True)
+    company_id = Column(Integer, ForeignKey("ci_companies.id", ondelete="CASCADE"), nullable=False, index=True)
+    brand = Column(String(200), nullable=False)
+    inputs = Column(JSONB, nullable=False)          # website, products, category, competitors, geography, dates
+    mode = Column(String(10), nullable=False)
+    status = Column(String(20), nullable=False)
+    stage = Column(String(40), nullable=True)
+    limits = Column(JSONB, nullable=False)
+    discovered = Column(JSONB, nullable=True)       # aliases, products, profiles, listings, competitors, sources
+    spend_cap_usd = Column(Numeric(asdecimal=True), nullable=False)
+    spend_usd = Column(Numeric(asdecimal=True), nullable=False)
+    summary = Column(JSONB, nullable=True)
+    error = Column(Text, nullable=True)
+    created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime, nullable=False)
+    updated_at = Column(DateTime, nullable=False)
+    finished_at = Column(DateTime, nullable=True)
+
+
+class CICollectionJob(Base):
+    __tablename__ = "ci_collection_jobs"
+    __table_args__ = (
+        CheckConstraint(_in("status", CI_JOB_STATUS), name="ck_ci_collection_jobs_status"),
+        CheckConstraint(_in("phase", ("discovery", "collection")), name="ck_ci_collection_jobs_phase"),
+    )
+    id = Column(Integer, primary_key=True)
+    public_id = Column(String(36), nullable=False, unique=True, index=True)
+    workspace_id = Column(Integer, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    run_id = Column(Integer, ForeignKey("ci_discovery_runs.id", ondelete="CASCADE"), nullable=False, index=True)
+    decision_id = Column(Integer, ForeignKey("decisions.id", ondelete="CASCADE"), nullable=False)
+    phase = Column(String(12), nullable=False)
+    source_kind = Column(String(40), nullable=False)
+    platform = Column(String(40), nullable=False)
+    target = Column(String(300), nullable=True)      # product / listing / profile / query subject
+    competitor = Column(String(200), nullable=True)
+    query = Column(String(500), nullable=True)
+    actor_key = Column(String(60), nullable=True)
+    actor_id = Column(String(200), nullable=True)
+    actor_input = Column(JSONB, nullable=True)
+    actor_run_id = Column(String(100), nullable=True)
+    dataset_id = Column(String(100), nullable=True)
+    collection_mode = Column(String(10), nullable=False)
+    status = Column(String(20), nullable=False)
+    attempts = Column(Integer, nullable=False, default=0)
+    records_retrieved = Column(Integer, nullable=False, default=0)
+    records_accepted = Column(Integer, nullable=False, default=0)
+    records_rejected = Column(Integer, nullable=False, default=0)
+    duplicates = Column(Integer, nullable=False, default=0)
+    usage_usd = Column(Numeric(asdecimal=True), nullable=True)
+    failure_reason = Column(Text, nullable=True)
+    batch_id = Column(Integer, ForeignKey("ci_batches.id", ondelete="SET NULL"), nullable=True)
+    started_at = Column(DateTime, nullable=True)
+    finished_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, nullable=False)
+
+
+class CIReviewMeta(Base):
+    """Review-specific fields of a collected item. Never invented: missing source fields are NULL."""
+    __tablename__ = "ci_review_meta"
+    __table_args__ = (
+        CheckConstraint(_in("collection_method", CI_COLLECTION_METHODS), name="ck_ci_review_meta_method"),
+    )
+    item_id = Column(Integer, ForeignKey("ci_items.id", ondelete="CASCADE"), primary_key=True)
+    workspace_id = Column(Integer, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    run_id = Column(Integer, ForeignKey("ci_discovery_runs.id", ondelete="SET NULL"), nullable=True, index=True)
+    job_id = Column(Integer, ForeignKey("ci_collection_jobs.id", ondelete="SET NULL"), nullable=True)
+    platform = Column(String(40), nullable=False)
+    source_url = Column(String(2000), nullable=True)       # the listing / post / thread the review belongs to
+    source_review_id = Column(String(300), nullable=True)
+    brand = Column(String(200), nullable=True)
+    product = Column(String(300), nullable=True)
+    competitor = Column(String(200), nullable=True)
+    rating = Column(Numeric(asdecimal=True), nullable=True)
+    rating_scale = Column(Numeric(asdecimal=True), nullable=True)
+    actor_id = Column(String(200), nullable=True)
+    actor_run_id = Column(String(100), nullable=True)
+    dataset_id = Column(String(100), nullable=True)
+    collection_method = Column(String(20), nullable=False)
+    verification_status = Column(String(20), nullable=False)   # unverified | synthetic
+    raw = Column(JSONB, nullable=True)                       # Actor record; author handles pseudonymised
+    created_at = Column(DateTime, nullable=False)
+
+
+# --------------------------------------------------------------------------- IC report generator (sprint)
+IC_SECTION_STATUS = ("generated", "failed", "edited")
+
+
+class ICReport(Base):
+    __tablename__ = "ic_reports"
+    __table_args__ = (UniqueConstraint("decision_id", "version_no", name="uq_ic_reports_version"),)
+    id = Column(Integer, primary_key=True)
+    public_id = Column(String(36), nullable=False, unique=True, index=True)
+    workspace_id = Column(Integer, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    decision_id = Column(Integer, ForeignKey("decisions.id", ondelete="CASCADE"), nullable=False, index=True)
+    version_no = Column(Integer, nullable=False)
+    generator = Column(String(20), nullable=False)           # llm | evidence_only
+    status = Column(String(20), nullable=False)              # generating | complete | incomplete | failed
+    recommendation = Column(String(40), nullable=True)
+    recommendation_basis = Column(JSONB, nullable=True)
+    pack = Column(JSONB, nullable=False)                     # the evidence pack the report was built from
+    pack_sha256 = Column(String(64), nullable=False)
+    validation = Column(JSONB, nullable=True)
+    created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime, nullable=False)
+    updated_at = Column(DateTime, nullable=False)
+
+
+class ICReportSection(Base):
+    """Append-only: a regenerated or edited section is a new version; earlier versions stay."""
+    __tablename__ = "ic_report_sections"
+    __table_args__ = (
+        UniqueConstraint("report_id", "section_key", "version_no", name="uq_ic_report_sections_version"),
+        CheckConstraint(_in("status", IC_SECTION_STATUS), name="ck_ic_report_sections_status"),
+    )
+    id = Column(Integer, primary_key=True)
+    public_id = Column(String(36), nullable=False, unique=True)
+    workspace_id = Column(Integer, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    report_id = Column(Integer, ForeignKey("ic_reports.id", ondelete="CASCADE"), nullable=False, index=True)
+    section_key = Column(String(40), nullable=False)
+    version_no = Column(Integer, nullable=False)
+    status = Column(String(10), nullable=False)
+    generator = Column(String(20), nullable=False)
+    content = Column(JSONB, nullable=False)                  # blocks: text, classification, citations
+    markdown = Column(Text, nullable=False)
+    validation = Column(JSONB, nullable=False)
+    error = Column(Text, nullable=True)
+    model = Column(String(80), nullable=True)
+    created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime, nullable=False)

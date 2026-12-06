@@ -67,8 +67,8 @@ def _m(name, value, period="FY2025"):
     ("gross_margin", "-0.0100", "FY2025", {"negative_gross_margin": "critical"}),
     ("gross_margin", "0.0000", "FY2025", {}),                                 # boundary: not below 0
     ("revenue_growth", "-0.0500", "FY2025", {"revenue_decline": "critical"}),
-    ("ltv_to_cac", "0.99", "FY2025", {"ltv_cac_below_1": "high"}),
-    ("ltv_to_cac", "1.00", "FY2025", {}),
+    ("period_gp_per_customer_to_cac", "0.99", "FY2025", {"period_gp_below_cac": "high"}),
+    ("period_gp_per_customer_to_cac", "1.00", "FY2025", {}),
     ("contribution_margin", "-0.0001", "FY2025", {"negative_contribution": "high"}),
 ])
 def test_every_metric_rule(metric, value, period, rules):

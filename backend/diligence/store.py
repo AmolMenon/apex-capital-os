@@ -56,7 +56,8 @@ def stage_rows(db, run: DiligenceRun) -> list[DiligenceStageResult]:
             .order_by(DiligenceStageResult.seq).all())
 
 
-def create_run(db, user, decision_id: int, workspace_id: int, playbook_id: str, clock=utcnow) -> DiligenceRun:
+def create_run(db, user, decision_id: int, workspace_id: int, playbook_id: str, clock=utcnow,
+               consumer_snapshot: dict | None = None) -> DiligenceRun:
     from agent_runtime.service import JobService
 
     pb = load_playbook(playbook_id)
@@ -69,7 +70,15 @@ def create_run(db, user, decision_id: int, workspace_id: int, playbook_id: str, 
     job = JobService(db, clock=clock).enqueue(user, WORKFLOW_AGENT, {"run_id": run.public_id},
                                               decision_id=decision_id, idempotency_key=job_key(run, 1), commit=False)
     run.job_id = job.id
-    record(db, run, f"user:{user.id}", "run_started", playbook=f"{pb.id}@{pb.version}", job=job.public_id)
+    if consumer_snapshot is not None:   # frozen in the same transaction, before the worker can start
+        from db.models import CICompany, DiligenceConsumerSnapshot
+
+        co = db.query(CICompany).filter_by(public_id=consumer_snapshot["company"]["id"]).first()
+        db.add(DiligenceConsumerSnapshot(run_id=run.id, workspace_id=workspace_id, ci_company_id=co.id if co else None,
+                                         evidence_document_id=consumer_snapshot.get("evidence_document_id"),
+                                         snapshot=consumer_snapshot, created_at=now))
+    record(db, run, f"user:{user.id}", "run_started", playbook=f"{pb.id}@{pb.version}", job=job.public_id,
+           consumer_snapshot=bool(consumer_snapshot))
     db.commit()
     return run
 

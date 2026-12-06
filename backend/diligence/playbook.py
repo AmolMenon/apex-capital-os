@@ -26,6 +26,16 @@ class Requirement(BaseModel):
     satisfied_by: dict
     records_only: bool = False   # figures from company presentations do not satisfy it
     blocks_investment: bool = False  # missing it limits the recommendation to further diligence
+    # Terms for an exhaustive scan of the data room before the item is declared missing:
+    # "not found in N documents" vs "possible evidence present but not extracted".
+    probe_terms: list[str] = Field(default_factory=list)
+    # Completeness engine (report platform Phase 1): what "analysed" means beyond having the
+    # evidence (e.g. a metric computed from it), what verification is needed, and how old the
+    # latest period may be.
+    analysis: dict = Field(default_factory=dict)
+    needs: Literal["any", "record", "independent"] = "any"
+    max_period_age_years: Optional[int] = None
+    materiality: Optional[Literal["critical", "high", "medium", "low"]] = None
 
 
 class MetricRule(BaseModel):
@@ -39,6 +49,35 @@ class MetricRule(BaseModel):
     figure: Optional[str] = None      # reported figure metric (fraction for percent figures)
     op: Literal["<", ">"]
     threshold: float
+
+
+class CoverageQuestion(BaseModel):
+    """A diligence question for the coverage matrix beyond the stage requirements."""
+    model_config = ConfigDict(extra="forbid")
+    id: str
+    stage: str
+    question: str
+    required: bool = True
+    materiality: Literal["critical", "high", "medium", "low"] = "medium"
+    criteria: dict
+    analysis: dict = Field(default_factory=dict)
+    needs: Literal["any", "record", "independent"] = "any"
+    probe_terms: list[str] = Field(default_factory=list)
+    blocks_investment: bool = False
+    max_period_age_years: Optional[int] = None
+
+
+class DecisionPolicy(BaseModel):
+    """Deterministic limits on how far the drafted recommendation may go. Rules only
+    identify deal-breakers, missing evidence and conditions; they never raise a
+    recommendation and never decide an investment on their own."""
+    model_config = ConfigDict(extra="forbid")
+    # More distinct unresolved high-severity issues than this cannot credibly be handled
+    # as investment conditions: the recommendation is limited to further diligence.
+    max_high_issues_for_conditions: int = 3
+    # Figures whose unresolved source conflicts become mandatory conditions.
+    core_metrics: list[str] = Field(default_factory=lambda: ["revenue", "active_customers", "new_customers",
+                                                             "orders", "gross_profit", "cogs", "cash_balance"])
 
 
 class StageConfig(BaseModel):
@@ -70,6 +109,8 @@ class Playbook(BaseModel):
     stages: list[StageConfig]
     metric_rules: list[MetricRule] = Field(default_factory=list)
     figure_aliases: dict[str, list[str]] = Field(default_factory=dict)   # row labels per figure metric
+    decision_policy: DecisionPolicy = Field(default_factory=DecisionPolicy)
+    coverage_questions: list[CoverageQuestion] = Field(default_factory=list)
 
     def stage(self, stage_id: str) -> StageConfig:
         for s in self.stages:
@@ -81,6 +122,19 @@ class Playbook(BaseModel):
         name = (filename or "").lower()
         return (fmt or "") in self.presentation_sources.formats or any(
             k in name for k in self.presentation_sources.filename_keywords)
+
+
+def classify_source(playbook: "Playbook", filename: str, provenance: Optional[str]) -> str:
+    """data_room | presentation | public_consumer. Provenance tagged at upload wins over the
+    filename heuristic; company narrative counts as presentation (not independent)."""
+    if provenance == "public_consumer":
+        return "public_consumer"
+    if provenance in ("presentation", "company_narrative"):
+        return "presentation"
+    if provenance in ("record", "third_party"):
+        return "data_room"
+    fmt = filename.rsplit(".", 1)[-1].lower() if "." in filename else None
+    return "presentation" if playbook.is_presentation(filename, fmt) else "data_room"
 
 
 class PlaybookError(ValueError):

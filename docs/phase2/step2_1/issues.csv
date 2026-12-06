@@ -1,0 +1,65 @@
+document,code,severity,location,detail
+Tamarind_Trail_MIS_FY2026.xlsx,UNMAPPED_LABEL,minor,Monthly MIS!A22,"{""label"": ""Influencer barter (non-cash)"", ""label_norm"": ""influencer barter non cash"", ""section"": null}"
+Tamarind_Trail_MIS_FY2026.xlsx,UNMAPPED_LABEL,minor,Monthly MIS!A32,"{""label"": ""Orders"", ""label_norm"": ""orders"", ""section"": null}"
+Tamarind_Trail_MIS_FY2026.xlsx,SCOPE_NOT_STATED,info,Sep-25 snapshot!A1:B4,{}
+Tamarind_Trail_MIS_FY2026.xlsx,BASIS_NOT_STATED,info,Sep-25 snapshot!A1:B4,{}
+Tamarind_Trail_MIS_FY2026.xlsx,AUDIT_STATUS_NOT_STATED,info,Sep-25 snapshot!A1:B4,{}
+Tamarind_Trail_MIS_FY2026.xlsx,SCOPE_NOT_STATED,info,Summary!A1:B4,{}
+Tamarind_Trail_MIS_FY2026.xlsx,BASIS_NOT_STATED,info,Summary!A1:B4,{}
+Tamarind_Trail_MIS_FY2026.xlsx,AUDIT_STATUS_NOT_STATED,info,Summary!A1:B4,{}
+Tamarind_Trail_MIS_FY2026.xlsx,SCALE_NOT_STATED,minor,Summary!A1:B4,"{""cells"": 1, ""examples"": [""Summary!B3""]}"
+Tamarind_Trail_MIS_FY2026.xlsx,CURRENCY_UNKNOWN,material,Summary!A1:B4,"{""cells"": 1, ""examples"": [""Summary!B3""]}"
+Tamarind_Trail_MIS_FY2026.xlsx,TAX_TREATMENT_UNKNOWN,minor,Summary!A1:B4,"{""cells"": 1, ""examples"": [""Summary!B3""]}"
+Tamarind_Trail_MIS_FY2026.xlsx,HIDDEN_SHEET,info,Workings,{}
+Tamarind_Trail_MIS_FY2026.xlsx,SCOPE_NOT_STATED,info,Workings!A1:B2,{}
+Tamarind_Trail_MIS_FY2026.xlsx,BASIS_NOT_STATED,info,Workings!A1:B2,{}
+Tamarind_Trail_MIS_FY2026.xlsx,AUDIT_STATUS_NOT_STATED,info,Workings!A1:B2,{}
+Tamarind_Trail_MIS_FY2026.xlsx,UNMAPPED_LABEL,minor,Workings!A2,"{""label"": ""Net revenue check"", ""label_norm"": ""net revenue check"", ""section"": null}"
+Tamarind_Trail_MIS_FY2026.xlsx,FORMULA_NOT_CACHED,material,Workings!B2,"{""formula"": ""='Monthly MIS'!G10""}"
+Tamarind_Trail_orders_Sep25.csv,TABLE_NOT_PERIODIC,info,Tamarind_Trail_orders_Sep25.csv!A1:F5,"{""kind"": ""order_export""}"
+Kesar_Glow_Channel_PnL_Q2FY26.xlsx,SCOPE_NOT_STATED,info,Channel P&L!A1:B18,{}
+Kesar_Glow_Channel_PnL_Q2FY26.xlsx,AUDIT_STATUS_NOT_STATED,info,Channel P&L!A1:B18,{}
+Kesar_Glow_Channel_PnL_Q2FY26.xlsx,UNMAPPED_LABEL,minor,Channel P&L!A15,"{""label"": ""Freight to platform warehouses - Marketplace M2"", ""label_norm"": ""freight to platform warehouses marketplace m2"", ""section"": ""net_revenue""}"
+Kesar_Glow_Channel_PnL_Q2FY26.xlsx,SCOPE_NOT_STATED,info,Settlement M1!A1:D7,{}
+Kesar_Glow_Channel_PnL_Q2FY26.xlsx,AUDIT_STATUS_NOT_STATED,info,Settlement M1!A1:D7,{}
+Kesar_Glow_Channel_PnL_Q2FY26.xlsx,UNMAPPED_LABEL,minor,Settlement M1!A4,"{""label"": ""Commission"", ""label_norm"": ""commission"", ""section"": null}"
+Kesar_Glow_Channel_PnL_Q2FY26.xlsx,UNMAPPED_LABEL,minor,Settlement M1!A5,"{""label"": ""TCS withheld"", ""label_norm"": ""tcs withheld"", ""section"": null}"
+Kesar_Glow_Channel_PnL_Q2FY26.xlsx,UNMAPPED_LABEL,minor,Settlement M1!A6,"{""label"": ""TDS u/s 194-O"", ""label_norm"": ""tds u s 194 o"", ""section"": null}"
+Kesar_Glow_Channel_PnL_Q2FY26.xlsx,UNMAPPED_LABEL,minor,Settlement M1!A7,"{""label"": ""Amount settled"", ""label_norm"": ""amount settled"", ""section"": null}"
+Kesar_Glow_Channel_PnL_Q2FY26.xlsx,TAX_TREATMENT_UNKNOWN,minor,Settlement M1!A1:D7,"{""cells"": 3, ""examples"": [""Settlement M1!B3"", ""Settlement M1!C3"", ""Settlement M1!D3""]}"
+Kesar_Glow_Channel_PnL_Q2FY26.xlsx,SCOPE_NOT_STATED,info,Q2 detail!A1:B3,{}
+Kesar_Glow_Channel_PnL_Q2FY26.xlsx,BASIS_NOT_STATED,info,Q2 detail!A1:B3,{}
+Kesar_Glow_Channel_PnL_Q2FY26.xlsx,AUDIT_STATUS_NOT_STATED,info,Q2 detail!A1:B3,{}
+Kesar_Glow_Channel_PnL_Q2FY26.xlsx,PERIOD_LABEL_MISMATCH,material,Q2 detail!B2,"{""flags"": {""stated_months"": [4, 9]}, ""label"": ""Q2 FY26 (Apr\u2013Sep)""}"
+Kesar_Glow_Channel_PnL_Q2FY26.xlsx,SCOPE_NOT_STATED,info,Calendar view!A1:B3,{}
+Kesar_Glow_Channel_PnL_Q2FY26.xlsx,BASIS_NOT_STATED,info,Calendar view!A1:B3,{}
+Kesar_Glow_Channel_PnL_Q2FY26.xlsx,AUDIT_STATUS_NOT_STATED,info,Calendar view!A1:B3,{}
+Kesar_Glow_Channel_PnL_Q2FY26.xlsx,AMBIGUOUS_PERIOD,material,Calendar view!B2,"{""label"": ""Q1 2025""}"
+Banyan_Brew_MIS_FY25.xlsx,AUDIT_STATUS_NOT_STATED,info,MIS!A1:B5,{}
+Banyan_Brew_MIS_FY25.xlsx,UNMAPPED_LABEL,minor,MIS!A3,"{""label"": ""Revenue (before scheme reclassification)"", ""label_norm"": ""revenue before scheme reclassification"", ""section"": null}"
+Banyan_Brew_MIS_FY25.xlsx,UNMAPPED_LABEL,minor,MIS!A5,"{""label"": ""Intercompany sales"", ""label_norm"": ""intercompany sales"", ""section"": null}"
+Banyan_Brew_MIS_FY25.xlsx,SCOPE_CONFLICT,material,Channel split!A1:B10,"{""scope"": [""consolidated"", ""standalone""]}"
+Banyan_Brew_MIS_FY25.xlsx,BASIS_NOT_STATED,info,Channel split!A1:B10,{}
+Banyan_Brew_MIS_FY25.xlsx,AUDIT_STATUS_NOT_STATED,info,Channel split!A1:B10,{}
+Banyan_Brew_MIS_FY25.xlsx,BASIS_NOT_STATED,info,Quarterly!A1:E3,{}
+Banyan_Brew_MIS_FY25.xlsx,AUDIT_STATUS_NOT_STATED,info,Quarterly!A1:E3,{}
+Banyan_Brew_MIS_FY25.xlsx,POSSIBLE_YTD_COLUMN,material,Quarterly!D3,"{""column"": ""Q3 FY25"", ""row"": ""Net revenue""}"
+Banyan_Brew_MIS_FY25.xlsx,SCALE_CONFLICT,material,GT summary!A1:B5,"{""scales"": [""100000"", ""10000000""]}"
+Banyan_Brew_MIS_FY25.xlsx,SCOPE_NOT_STATED,info,GT summary!A1:B5,{}
+Banyan_Brew_MIS_FY25.xlsx,BASIS_NOT_STATED,info,GT summary!A1:B5,{}
+Banyan_Brew_MIS_FY25.xlsx,AUDIT_STATUS_NOT_STATED,info,GT summary!A1:B5,{}
+Banyan_Brew_MIS_FY25.xlsx,UNMAPPED_LABEL,minor,GT summary!A5,"{""label"": ""Secondary sales"", ""label_norm"": ""secondary sales"", ""section"": null}"
+Banyan_Brew_MIS_FY25.xlsx,TAX_TREATMENT_UNKNOWN,minor,GT summary!A1:B5,"{""cells"": 1, ""examples"": [""GT summary!B4""]}"
+Indigo_Loom_FY25_Financials.xlsx,BASIS_NOT_STATED,info,Balance Sheet!A1:C6,{}
+Indigo_Loom_FY25_Financials.xlsx,BASIS_NOT_STATED,info,Cash Flow!A1:B8,{}
+Indigo_Loom_FY25_Financials.xlsx,BASIS_NOT_STATED,info,Monthly FY26!A1:J4,{}
+Indigo_Loom_FY25_Financials.xlsx,NEGATIVE_IMPOSSIBLE,material,Monthly FY26!J4,"{""role"": ""asset""}"
+Indigo_Loom_FY25_Financials.xlsx,BASIS_NOT_STATED,info,Store metrics!A1:B4,{}
+Indigo_Loom_FY25_Financials.xlsx,AUDIT_STATUS_NOT_STATED,info,Store metrics!A1:B4,{}
+Indigo_Loom_FY25_Financials.xlsx,AMBIGUOUS_PERIOD,material,Store metrics!B2,"{""label"": ""2025""}"
+Indigo_Loom_FY25_Financials.xlsx,UNMAPPED_LABEL,minor,Store metrics!A4,"{""label"": ""Sales per sq ft"", ""label_norm"": ""sales per sq ft"", ""section"": null}"
+Indigo_Loom_FY25_Financials.xlsx,SCALE_NOT_STATED,minor,Store metrics!A1:B4,"{""cells"": 1, ""examples"": [""Store metrics!B4""]}"
+Indigo_Loom_FY25_Financials.xlsx,BASIS_NOT_STATED,info,Budget!A1:B3,{}
+Indigo_Loom_FY25_Financials.xlsx,AUDIT_STATUS_NOT_STATED,info,Budget!A1:B3,{}
+Indigo_Loom_FY25_Financials.xlsx,FORWARD_LOOKING_PERIOD,info,Budget!B2,"{""flags"": {""budget"": true}, ""label"": ""FY27 (Budget)""}"
+Orbit_Pet_Cap_Table.xlsx,TABLE_NOT_PERIODIC,info,Cap table!A1:C5,"{""kind"": ""cap_table""}"

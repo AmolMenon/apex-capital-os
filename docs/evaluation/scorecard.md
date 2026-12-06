@@ -12,7 +12,7 @@
 | Risk identification recall | 100.0% | 100.0% | 100.0% | UNTESTED |
 | Fatal risk recall | 100.0% | 100.0% | 100.0% | UNTESTED |
 | Recommendation in acceptable band | 100.0% | 100.0% | 100.0% | UNTESTED |
-| Hallucination escape rate (injected) | n/a | 6.4% | n/a | UNTESTED |
+| Hallucination escape rate (injected) | n/a | 0.0% | n/a | UNTESTED |
 | Red-team objections with unseen evidence | 0 | 0 | 0 | UNTESTED |
 | Red-team repetitions dropped | 3 | 4 | 3 | UNTESTED |
-| Unsupported rebuttals re-opened | 0 | 10 | 25 | UNTESTED |
+| Unsupported rebuttals re-opened | 0 | 10 | 30 | UNTESTED |

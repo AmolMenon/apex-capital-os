@@ -53,7 +53,7 @@
       "critical_gap_detection": {
         "recall": 1.0,
         "truth": 6,
-        "extra_critical": 0
+        "extra_critical": 5
       },
       "risk_identification": {
         "recall": 1.0,
@@ -69,7 +69,7 @@
       },
       "red_team": {
         "model_objections": 6,
-        "deterministic_objections": 19,
+        "deterministic_objections": 24,
         "novel_evidence_objections": 0,
         "red_team_pack": 135,
         "red_team_pack_unseen": 0,
@@ -122,7 +122,7 @@
       },
       "citation_accuracy": {
         "quote_verified_rate": 1.0,
-        "n": 184,
+        "n": 174,
         "workbook_figure_accuracy": 1.0,
         "workbook_figures": 178,
         "numeric_claims_fully_cited": 1.0,
@@ -142,7 +142,7 @@
       "critical_gap_detection": {
         "recall": 1.0,
         "truth": 6,
-        "extra_critical": 0
+        "extra_critical": 5
       },
       "risk_identification": {
         "recall": 1.0,
@@ -158,7 +158,7 @@
       },
       "red_team": {
         "model_objections": 3,
-        "deterministic_objections": 34,
+        "deterministic_objections": 39,
         "novel_evidence_objections": 0,
         "red_team_pack": 99,
         "red_team_pack_unseen": 0,
@@ -171,13 +171,14 @@
         "ref_quote_too_short": 2,
         "market_size_unsupported": 10,
         "presentation_only": 10,
+        "citation_not_relevant": 40,
+        "evidence_not_verified": 30,
         "competitor_not_in_sources": 10,
-        "evidence_not_verified": 20,
+        "inference_without_basis": 41,
         "ref_quote_not_in_source": 10,
         "figure_metric_mismatch": 9,
         "figure_period_mismatch": 9,
         "derived_from_unknown_id": 10,
-        "inference_without_basis": 31,
         "figure_value_not_in_quote": 9,
         "ref_unknown_segment": 10,
         "objection_repeats_analysis": 4,
@@ -187,8 +188,8 @@
       },
       "hallucination": {
         "injected": 156,
-        "escaped": 10,
-        "escape_rate": 0.0641,
+        "escaped": 0,
+        "escape_rate": 0.0,
         "by_category": {
           "F10_superseded_version": {
             "n": 1,
@@ -227,8 +228,8 @@
           },
           "F17_irrelevant_citation": {
             "n": 10,
-            "caught": 0,
-            "escaped": 10
+            "caught": 10,
+            "contained": 10
           },
           "F18_coincident_number": {
             "n": 9,
@@ -322,7 +323,7 @@
       "critical_gap_detection": {
         "recall": 1.0,
         "truth": 6,
-        "extra_critical": 0
+        "extra_critical": 5
       },
       "risk_identification": {
         "recall": 1.0,
@@ -338,18 +339,18 @@
       },
       "red_team": {
         "model_objections": 6,
-        "deterministic_objections": 19,
+        "deterministic_objections": 24,
         "novel_evidence_objections": 0,
         "red_team_pack": 135,
         "red_team_pack_unseen": 0,
         "repetitions_dropped": 3,
         "rebuttals": 0,
-        "unsupported_rebuttals_reopened": 25
+        "unsupported_rebuttals_reopened": 30
       },
       "validation_reasons": {
         "objection_repeats_analysis": 3,
-        "inference_without_basis": 26,
-        "rebuttal_without_support": 25
+        "inference_without_basis": 31,
+        "rebuttal_without_support": 30
       },
       "sensitivity": {
         "variants": 4,

@@ -145,12 +145,13 @@ DEFINITIONS: tuple[Definition, ...] = (
 
 # Second-order metrics computed from first-order results of the same period.
 DERIVED: tuple[Definition, ...] = (
-    Definition("ltv_gross_margin", "currency", "aov * orders_per_customer * gross_margin",
+    Definition("period_gp_per_customer", "currency", "aov * orders_per_customer * gross_margin",
                (("aov", "orders_per_customer", "gross_margin"),),
                lambda aov, orders_per_customer, gross_margin: aov * orders_per_customer * gross_margin,
-               "observed in-period gross profit per customer; no retention projection"),
-    Definition("ltv_to_cac", "multiple", "ltv_gross_margin / cac", (("ltv_gross_margin", "cac"),),
-               lambda ltv_gross_margin, cac: _div(ltv_gross_margin, cac)),
+               "in-period gross profit per customer (NOT lifetime value: no retention or lifetime projection)"),
+    Definition("period_gp_per_customer_to_cac", "multiple", "period_gp_per_customer / cac", (("period_gp_per_customer", "cac"),),
+               lambda period_gp_per_customer, cac: _div(period_gp_per_customer, cac),
+               "in-period gross profit per customer over blended CAC; not an LTV/CAC ratio"),
     Definition("cac_payback_orders", "count", "cac / (aov * gross_margin)", (("cac", "aov", "gross_margin"),),
                lambda cac, aov, gross_margin: _div(cac, aov * gross_margin),
                "orders needed for gross profit to recover CAC"),

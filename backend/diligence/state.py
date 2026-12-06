@@ -39,6 +39,7 @@ def _stmt_nums(s: Statement | None) -> set[Decimal]:
 class RunState:
     def __init__(self, outputs: list[StageOutput]):
         self.outputs = {o.stage: o for o in outputs}
+        self.consumer: dict | None = None     # consumer-intelligence snapshot frozen at run start
         self.numbers_by_id: dict[str, set[Decimal]] = {}
         self.global_numbers: set[Decimal] = set()
         self.seen_segments: set[int] = set()

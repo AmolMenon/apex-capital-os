@@ -15,10 +15,14 @@ echo "================================================="
 echo "Starting FastAPI Backend..."
 cd backend || exit
 source venv/bin/activate
-# The schema is managed only by Alembic (the app no longer creates tables at
-# start-up). Start Postgres with `docker compose up -d db` and set
-# DATABASE_URL=postgresql://postgres:postgres@localhost:5432/apex_dev
-alembic upgrade head || { echo "alembic upgrade head failed; is the database running?"; exit 1; }
+# The schema is managed only by Alembic and migrations are an explicit step
+# (docs/LOCAL_SETUP.md): this launcher never migrates. It refuses to start if
+# the database is unreachable or not at the latest revision.
+CURRENT=$(alembic current 2>/dev/null) || { echo "Cannot read the migration state; is the database running and DATABASE_URL set in backend/.env?"; exit 1; }
+case "$CURRENT" in
+  *"(head)"*) ;;
+  *) echo "Database is not at the latest migration. Run explicitly: cd backend && alembic upgrade head"; exit 1 ;;
+esac
 # Run backend in the background
 uvicorn main:app --reload --port 8000 &
 BACKEND_PID=$!

@@ -274,9 +274,9 @@ class RuleBasedAnalyst(Provider):
              "objection": S("The workbook shows 140% growth, not the 180% in the deck; traction claims are "
                             "overstated.", "evidence", "FY2025 revenue of $4.2M", "Revenue (USD)", hint=""),
              "requested_action": "Reconcile deck and workbook revenue with management accounts."},
-            {"target_id": "M-ltv_to_cac-FY2025", "severity": "high",
-             "objection": S("Observed in-period LTV/CAC is 0.93x: acquisition does not yet pay back.", "inference",
-                            derived=["M-ltv_to_cac-FY2025"]),
+            {"target_id": "M-period_gp_per_customer_to_cac-FY2025", "severity": "high",
+             "objection": S("In-period gross profit per customer is 0.93x acquisition cost: acquisition does not yet pay back.", "inference",
+                            derived=["M-period_gp_per_customer_to_cac-FY2025"]),
              "requested_action": "Cohort contribution by acquisition channel over 24 months."},
             {"target_id": "thesis", "severity": "medium",
              "objection": S("Price-led demand plus a competitor's 10% price cut threatens retention and margin.",
@@ -314,8 +314,8 @@ class RuleBasedAnalyst(Provider):
                               "response": S("The co-packer relationship is corroborated by a second section "
                                             "describing the COO's role at PackRight Foods.", "evidence",
                                             "Daniel Okafor")})
-        if "M-ltv_to_cac-FY2025" in by_target:
-            responses.append({"objection_id": by_target["M-ltv_to_cac-FY2025"], "stance": "rebut",
+        if "M-period_gp_per_customer_to_cac-FY2025" in by_target:
+            responses.append({"objection_id": by_target["M-period_gp_per_customer_to_cac-FY2025"], "stance": "rebut",
                               "response": S("Retention will improve after the round.", "unverified")})
         return {"thesis": [S("Real demand: the customer base doubled in FY2025.", "inference", "New customers",
                              hint="financials"),

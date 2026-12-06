@@ -16,8 +16,8 @@ from tests.evaluation.reference import close, expected_metrics
 pytestmark = pytest.mark.unit
 
 UNIT = {"gross_margin": "ratio", "contribution_margin": "ratio", "cac": "currency", "aov": "currency",
-        "orders_per_customer": "count", "repeat_rate": "ratio", "ltv_gross_margin": "currency",
-        "ltv_to_cac": "multiple", "revenue_growth": "percent_change", "runway_months": "months",
+        "orders_per_customer": "count", "repeat_rate": "ratio", "period_gp_per_customer": "currency",
+        "period_gp_per_customer_to_cac": "multiple", "revenue_growth": "percent_change", "runway_months": "months",
         "monthly_net_burn": "currency"}
 COUNTS = {"new_customers", "orders", "active_customers", "repeat_customers"}
 
@@ -96,7 +96,7 @@ BRIGHTLEAF = {"FY2024": {"revenue": 1500000, "cogs": 870000, "marketing_spend": 
     ("cac@FY2025", "30.00"),                      # 1.26M / 42,000
     ("aov@FY2025", "30.00"),                      # 3.6M / 120,000
     ("repeat_rate@FY2025", "0.3100"),             # 17,980 / 58,000
-    ("ltv_to_cac@FY2025", "0.93"),                # 30 x (120,000/58,000) x 0.45 / 30 = 0.931
+    ("period_gp_per_customer_to_cac@FY2025", "0.93"),                # 30 x (120,000/58,000) x 0.45 / 30 = 0.931
     ("gross_margin@FY2024", "0.4200"),            # 630k / 1.5M
     ("contribution_margin@FY2024", "-0.0667"),    # (1.5 - 0.87 - 0.21 - 0.52) / 1.5 = -0.1 / 1.5
 ])
@@ -155,11 +155,14 @@ def test_formatted_inputs(quote, value, ok):
     assert N.value_in_quote(value, quote) is ok
 
 
-@pytest.mark.parametrize("quote, value", [("1 200 000", 1200000), ("1.200.000", 1200000), ("3,6 Mio", 3600000)])
-def test_unsupported_formats_fail_closed(quote, value):
-    """Known limitation: space/European thousands and 'Mio' are not parsed. The
-    figure is dropped (an information gap), never misread as a different value."""
-    assert not N.value_in_quote(value, quote)
+@pytest.mark.parametrize("quote, value, misread", [("1 200 000", 1200000, 1200), ("1.200.000", 1200000, 1.2),
+                                                   ("3,6 Mio", 3600000, 3.6), ("₹1.2 Cr", 12000000, 1200000),
+                                                   ("1,20,000", 120000, 120)])
+def test_space_european_and_indian_formats(quote, value, misread):
+    """Phase 4B limitation #12, fixed in the pilot sprint: these formats now parse to the
+    right value, and are never misread as a different one."""
+    assert N.value_in_quote(value, quote)
+    assert not N.value_in_quote(misread, quote)
 
 
 @pytest.mark.parametrize("value, quote, fraction", [(0.8, "repeat rate 0.8%", "0.008"), (31, "31% repeat", "0.31"),

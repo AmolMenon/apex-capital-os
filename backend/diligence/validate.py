@@ -22,6 +22,7 @@ from decimal import Decimal
 from typing import Callable, Optional
 
 from diligence import numbers as N
+from diligence import relevance as R
 from diligence.playbook import Playbook
 from diligence.schemas import DraftRef, DraftStatement, QuoteRef, Source, Statement, ValidationReport
 from services.ingestion_service import IngestionService
@@ -50,8 +51,9 @@ class Validator:
         return self._segments[segment_id]
 
     def source_class(self, seg: dict) -> str:
-        fmt = seg["filename"].rsplit(".", 1)[-1].lower() if "." in seg["filename"] else None
-        return "presentation" if self._playbook.is_presentation(seg["filename"], fmt) else "data_room"
+        from diligence.playbook import classify_source
+
+        return classify_source(self._playbook, seg["filename"], seg.get("provenance"))
 
     def ref(self, r: DraftRef) -> Optional[QuoteRef]:
         self.report.refs_checked += 1
@@ -90,15 +92,27 @@ class Validator:
         if len(derived) != len(d.derived_from):
             self.report.note("derived_from_unknown_id")
         basis, issues = d.basis, []
+        if refs:   # relevance screen (lexical, NOT entailment): a quote sharing nothing with the claim
+            relevant = [q for q in refs if R.relevant(d.text, q.quote)]
+            if len(relevant) < len(refs):
+                self.report.note("citation_not_relevant")
+                if not relevant:
+                    issues.append("citation_not_relevant")
+            refs = relevant
         if basis == "evidence":
             if not refs:
-                basis, issues = "unverified", ["evidence_not_verified"]
+                basis, issues = "unverified", issues + ["evidence_not_verified"]
             elif all(self.ref_class(q) == "presentation" for q in refs):
-                basis, issues = "management_claim", ["presentation_only"]
+                basis, issues = "management_claim", issues + ["presentation_only"]
+            elif all(self.ref_class(q) == "public_consumer" for q in refs):
+                issues = issues + ["public_consumer_source"]   # what consumers said, not a company fact
         elif basis == "management_claim" and not refs:
-            basis, issues = "unverified", ["evidence_not_verified"]
+            basis, issues = "unverified", issues + ["evidence_not_verified"]
         elif basis == "inference" and not refs and not derived:
-            basis, issues = "unverified", ["inference_without_basis"]
+            basis, issues = "unverified", issues + ["inference_without_basis"]
+        elif basis == "inference" and refs and not derived and \
+                all(self.ref_class(q) == "presentation" for q in refs):
+            issues = issues + ["presentation_only"]   # an inference resting only on the company's own pitch
         # Numbers must come from this statement's own verified quotes, or from the items
         # it cites in derived_from; a number borrowed from a cited metric/figure is only
         # accepted if the statement names that item's concept (no "62% churn" taken
@@ -139,7 +153,8 @@ CONCEPTS = {"gross_margin": ("gross margin", "margin"), "contribution_margin": (
             "cac": ("cac", "acquisition cost", "acquisition"), "aov": ("aov", "order value", "basket"),
             "orders_per_customer": ("orders per customer", "order frequency", "orders"),
             "repeat_rate": ("repeat", "retention", "buy again"), "marketing_to_revenue": ("marketing",),
-            "ltv_gross_margin": ("ltv", "lifetime"), "ltv_to_cac": ("ltv", "lifetime", "payback"),
+            "period_gp_per_customer": ("gross profit per customer", "per customer"),
+            "period_gp_per_customer_to_cac": ("gross profit per customer", "per customer", "payback"),
             "cac_payback_orders": ("payback",), "revenue_growth": ("growth", "grew", "grow"),
             "runway_months": ("runway",), "monthly_net_burn": ("burn",),
             "revenue": ("revenue", "sales"), "cogs": ("cogs", "cost of goods", "cost of sales"),

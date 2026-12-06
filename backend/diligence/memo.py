@@ -16,6 +16,11 @@ from diligence.state import RunState
 
 LABEL = {"evidence": "Fact", "management_claim": "Management claim", "inference": "Inference",
          "unverified": "Unverified", "unavailable": "Unavailable"}
+def label(s: Statement) -> str:
+    """Statements resting only on public consumer comments are never shown as company facts."""
+    return "Consumer evidence" if "public_consumer_source" in (s.issues or []) else LABEL[s.basis]
+
+
 REC = {"invest": "Invest", "invest_with_conditions": "Invest, subject to conditions",
        "further_diligence": "Further diligence required before a decision", "pass": "Pass"}
 
@@ -54,13 +59,72 @@ def fmt_value(v: float) -> str:
     return f"{v:,.0f}" if float(v).is_integer() else f"{v:,.4g}"
 
 
+def consumer_section(state: RunState, cite: "_Cites") -> list[str]:
+    """Consumer intelligence frozen at run start (rule-based analysis of public comments).
+    Every example is an exact comment with its source link and its evidence-pack citation."""
+    snap = getattr(state, "consumer", None)
+    L = ["## 9a. Consumer intelligence (public consumer evidence)", ""]
+    if not snap:
+        return L + ["No consumer-intelligence company is linked to this deal; no consumer evidence was used.", ""]
+    ins = snap.get("insights") or {}
+    smp, sen = ins.get("sample") or {}, ins.get("sentiment") or {}
+    scope = next((g for g in state.all("gaps") if g.id == "GAP-consumer-scope"), None)
+    if scope is not None:
+        L += [f"**Scope warning:** {scope.item}. {scope.why_it_matters} The comments below are shown for "
+              "review only and were not used in the risk assessment.", ""]
+    L += [f"*Method: {ins.get('method', '')}* Snapshot taken {snap.get('taken_at', '')}. These are leads for "
+          "diligence, not measurements.", "",
+          f"- Analysed public items: **{smp.get('analysed_items', 0)}** from **{smp.get('independent_authors', 0)}** "
+          f"independent authors; platforms: {', '.join(f'{k} {v}' for k, v in (smp.get('by_platform') or {}).items()) or 'none'}.",
+          f"- Sentiment counts: {', '.join(f'{k} {v}' for k, v in (sen.get('counts') or {}).items()) or 'none'}; "
+          f"net sentiment {sen.get('net_sentiment')}."]
+    for f in ins.get("flags") or []:
+        L.append(f"- **Caveat:** {f}")
+    for g in snap.get("coverage_gaps") or []:
+        L.append(f"- **Coverage gap:** {g}")
+
+    def examples(block: dict) -> None:
+        for e in (block or {}).get("examples") or []:
+            ref = f" [pack S{e['segment_id']}]" if e.get("segment_id") else ""
+            L.append(f"  - \"{e['text'][:280]}\" — {e['platform']}, {e.get('published_at') or 'date unknown'}, "
+                     f"<{e.get('url') or 'no link'}>{ref}")
+    sections = [("Complaints and pain points", ins.get("complaints") or {}),
+                ("Competitor comparisons", ins.get("competitors") or {}),
+                ("Campaign and advertising reactions", ins.get("campaigns") or {}),
+                ("Product-specific feedback", ins.get("products") or {})]
+    for title, blocks in sections:
+        L += ["", f"**{title}**"]
+        if not blocks:
+            L.append("- none found in the collected evidence")
+        for name, b in blocks.items():
+            extra = f"; favours {b['favours']}" if "favours" in b else (
+                f"; sentiment {b['sentiment']}" if "sentiment" in b else "")
+            L.append(f"- {name}: {b.get('items', 0)} items, {b.get('independent_authors', 0)} authors{extra}")
+            examples(b)
+    for title, key in (("Purchase intent", "purchase_intent"), ("Repurchase signals", "repurchase"),
+                       ("Switching or dissatisfaction", "switching")):
+        b = ins.get(key) or {}
+        L += ["", f"**{title}:** {b.get('items', 0)} items from {b.get('independent_authors', 0)} authors"
+                  + (f"; named alternatives {b.get('to')}" if b.get("to") else "")]
+        examples(b)
+    consumer_findings = [f for f in state.all("findings") if "public_consumer_source" in f.statement.issues]
+    if consumer_findings:
+        L += ["", "**Analysis statements resting on consumer evidence**"]
+        for f in consumer_findings:
+            L.append(f"- {f.id}: {f.statement.text} *(Consumer evidence)*{cite(f.statement)}")
+    L += ["", "Consumer-derived signals appear in the risk register as hypotheses (rule codes `ci_*`, at most "
+              "medium severity) and in the information requests; on their own they never limit the "
+              "recommendation.", ""]
+    return L
+
+
 def render_markdown(memo: Memo, state: RunState, own_sources: dict) -> str:
     cite = _Cites()
     L: list[str] = []
 
     def stmt(s: Statement | None, prefix: str = "- ") -> None:
         if s is not None:
-            L.append(f"{prefix}{s.text} *({LABEL[s.basis]})*{cite(s)}")
+            L.append(f"{prefix}{s.text} *({label(s)})*{cite(s)}")
 
     L += [f"# Investment Committee Memo: {memo.company}", "",
           f"Playbook: `{memo.playbook}`. Generated by the Apex diligence workflow from validated, cited outputs. "
@@ -71,8 +135,12 @@ def render_markdown(memo: Memo, state: RunState, own_sources: dict) -> str:
           "*This section is judgement, not fact.*", "",
           f"**Recommendation:** {REC[memo.recommendation]}  ", f"**Conviction:** {memo.conviction}"]
     if memo.recommendation_capped_by:
-        L.append(f"  \nThe drafted recommendation was *{REC[memo.model_recommendation]}*; it was limited by "
-                 f"open issues: {'; '.join(memo.recommendation_capped_by)}.")
+        L += ["", f"The drafted recommendation was *{REC[memo.model_recommendation]}*"
+                  + (f" at {memo.model_conviction} conviction" if memo.model_conviction else "")
+                  + ". It is limited by the decision gates (each issue counted once):", ""]
+        L += [f"- {r}" for r in memo.recommendation_capped_by]
+    elif memo.model_conviction and memo.model_conviction != memo.conviction:
+        L += ["", f"Conviction lowered from {memo.model_conviction} because high-severity issues remain open."]
     L.append("")
     stmt(memo.rationale, "**Rationale:** ")
     if memo.thesis:
@@ -96,7 +164,8 @@ def render_markdown(memo: Memo, state: RunState, own_sources: dict) -> str:
                          ("5. Assumptions and inferences", ("inference",)),
                          ("6. Unverified or unavailable", ("unverified", "unavailable"))):
         L += [f"## {title}", ""]
-        rows = [f for f in findings if f.statement.basis in bases]
+        rows = [f for f in findings if f.statement.basis in bases
+                and "public_consumer_source" not in f.statement.issues]
         for f in rows:
             stmt(f.statement, f"- **{f.id}** ({f.topic}, {f.signal}): ")
         if not rows:
@@ -140,6 +209,7 @@ def render_markdown(memo: Memo, state: RunState, own_sources: dict) -> str:
         L.append("- None found.")
     L.append("")
 
+    L += consumer_section(state, cite)
     L += ["## 10. Risk register", "", "| Id | Risk | Category | Severity | Likelihood | Basis |", "|---|---|---|---|---|---|"]
     for r in state.all("risks"):
         basis = LABEL[r.description.basis] + cite(r.description) + (f"; links {', '.join(r.linked_ids)}"

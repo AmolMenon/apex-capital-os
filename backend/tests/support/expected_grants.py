@@ -37,6 +37,23 @@ TABLE_PRIVILEGES = {
         "ci_apify_actors", "ci_apify_runs")},
     "ci_source_health": frozenset({"SELECT", "INSERT"}),
     "ci_events": frozenset({"SELECT", "INSERT"}),
+    # Pilot: rule-based consumer analysis and per-run consumer snapshots are append-only.
+    "ci_item_analysis": frozenset({"SELECT", "INSERT"}),
+    "diligence_consumer_snapshots": frozenset({"SELECT", "INSERT"}),
+    # Report platform Phase 1: the evidence store is append-only (corrections are new
+    # statement versions or audit events; also enforced by trigger).
+    **{t: frozenset({"SELECT", "INSERT"}) for t in (
+        "ev_sources", "ev_statements", "ev_statement_versions", "ev_evidence", "ev_links", "ev_run_items",
+        "ev_events", "ev_assessments", "ev_coverage")},
+    # Report platform Phase 2 Step 2.1: financial ingestion is append-only (new fact, mapping and
+    # policy versions and new runs; also enforced by trigger).
+    **{t: frozenset({"SELECT", "INSERT"}) for t in (
+        "fin_policies", "fin_entities", "fin_label_mappings", "fin_ingest_runs", "fin_tables", "fin_facts",
+        "fin_ingest_issues")},
+    # Delivery sprint: discovery runs, collection jobs and IC reports carry status (no delete);
+    # review metadata and report sections are append-only (versions).
+    **{t: frozenset({"SELECT", "INSERT", "UPDATE"}) for t in ("ci_discovery_runs", "ci_collection_jobs", "ic_reports")},
+    **{t: frozenset({"SELECT", "INSERT"}) for t in ("ci_review_meta", "ic_report_sections")},
 }
 
 # Privileges that must never be held on any table by the runtime role.
