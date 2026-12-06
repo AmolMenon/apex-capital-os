@@ -54,27 +54,7 @@ def owner_engine() -> Engine:
     return create_engine(owner_url(), poolclass=NullPool)
 
 
-# --------------------------------------------------------------------------- roles & grants
-def runtime_grant_statements(database_name: str) -> list[str]:
-    """Grants for the runtime role, as planned for Stage 1.0b (§J row 1.0b).
-
-    Stage 1.0a applies them in the test harness only; Stage 1.0b moves them into
-    a migration. Kept as a single list so the expected-grants catalog test
-    (tests/migrations/test_expected_grants.py) and this harness cannot diverge.
-    """
-    role = APP_ROLE
-    stmts = [
-        f'REVOKE ALL ON SCHEMA public FROM PUBLIC',
-        f'GRANT CONNECT ON DATABASE "{database_name}" TO {role}',
-        f'GRANT USAGE ON SCHEMA public TO {role}',
-        f'GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO {role}',
-        f'GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO {role}',
-    ]
-    for table in READ_ONLY_TABLES:
-        stmts.append(f'REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON {table} FROM {role}')
-    return stmts
-
-
+# --------------------------------------------------------------------------- roles
 def ensure_app_role(conn) -> None:
     exists = conn.execute(text("SELECT 1 FROM pg_roles WHERE rolname = :r"), {"r": APP_ROLE}).scalar()
     verb = "ALTER" if exists else "CREATE"
@@ -83,13 +63,7 @@ def ensure_app_role(conn) -> None:
         "SELECT format('%s ROLE %I WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE "
         "NOREPLICATION NOBYPASSRLS PASSWORD %L', CAST(:verb AS text), CAST(:role AS text), CAST(:pw AS text))"
     ), {"verb": verb, "role": APP_ROLE, "pw": APP_ROLE_PASSWORD}).scalar()
-    conn.execute(text(stmt))
-
-
-def apply_runtime_grants(conn) -> None:
-    db_name = conn.execute(text("SELECT current_database()")).scalar()
-    for stmt in runtime_grant_statements(db_name):
-        conn.execute(text(stmt))
+    conn.exec_driver_sql(stmt)
 
 
 # --------------------------------------------------------------------------- schema
@@ -119,13 +93,15 @@ def reset_public_schema(engine: Engine) -> None:
 
 
 def rebuild_schema(engine: Engine, revision: str = "head") -> None:
-    """Empty the test database and rebuild it from migrations, then grant."""
+    """Empty the test database and rebuild it from migrations.
+
+    Grants come from the migrations themselves (e3f4a5b6c7d8); the harness only
+    gives the runtime role a test-only LOGIN password, as migrate_runner
+    set-role-passwords does in an approved workflow."""
     reset_public_schema(engine)
     with engine.begin() as conn:
         ensure_app_role(conn)
     run_alembic(engine, "upgrade", revision)
-    with engine.begin() as conn:
-        apply_runtime_grants(conn)
     _snapshot_reference_data(engine)
 
 

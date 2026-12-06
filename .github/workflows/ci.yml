@@ -72,6 +72,21 @@ jobs:
         run: python -m pytest -q
       - name: Unit tier stands alone without PostgreSQL
         run: python -m pytest -q -m unit
+      - name: Privileged workflow lint and Render blueprint lint (current + cutover target)
+        run: |
+          python ../scripts/check_db_workflows.py
+          python ../scripts/check_render_config.py --mode current
+          python ../scripts/check_render_config.py --mode target
+      - name: API refuses to start as the schema owner (DB_ROLE_ENFORCEMENT=enforce)
+        run: |
+          set +e
+          APP_ENV=test APEX_LLM_MODE=test DB_ROLE_ENFORCEMENT=enforce \
+          DATABASE_URL="$PG_OWNER_URL/apex_check_test" timeout 30 uvicorn main:app --port 8766 > owner_start.log 2>&1
+          CODE=$?
+          set -e
+          cat owner_start.log | tail -5
+          test "$CODE" -ne 0 && test "$CODE" -ne 124
+          grep -q "Refusing to start" owner_start.log
       - name: Dev server answers liveness in < 2 s and idles below 10% CPU for 60 s (connector busy-loop regression)
         run: |
           DATABASE_URL=sqlite:///./ci_smoke.db uvicorn main:app --port 8765 > uvicorn.log 2>&1 &
@@ -151,10 +166,10 @@ jobs:
         run: |
           APP_URL=$(python -m tests.support.database provision | tail -n1)
           echo "APP_DATABASE_URL=$APP_URL" >> "$GITHUB_ENV"
-      - name: Start API as apex_app (test LLM mode, auth enabled, no migrations at start)
+      - name: Start API as apex_app (role enforcement on, test LLM mode, auth enabled, no migrations at start)
         working-directory: backend
         run: |
-          APP_ENV=test APEX_LLM_MODE=test ENABLE_AUTH=True CORS_ORIGINS=http://localhost:3000 \
+          DB_ROLE_ENFORCEMENT=enforce APP_ENV=test APEX_LLM_MODE=test ENABLE_AUTH=True CORS_ORIGINS=http://localhost:3000 \
           DATABASE_URL="$APP_DATABASE_URL" uvicorn main:app --port 8000 > ../api.log 2>&1 &
       - name: Build and start web app
         working-directory: frontend
@@ -234,10 +249,10 @@ jobs:
         run: |
           APP_URL=$(python -m tests.support.database provision | tail -n1)
           echo "APP_DATABASE_URL=$APP_URL" >> "$GITHUB_ENV"
-      - name: Start the target API as apex_app (1.0b start command; no migrations)
+      - name: Start the target API as apex_app (1.0b start command; no migrations; enforcement on where supported)
         working-directory: target/backend
         run: |
-          APP_ENV=test APEX_LLM_MODE=test ENABLE_AUTH=True CORS_ORIGINS=http://localhost:3000 \
+          DB_ROLE_ENFORCEMENT=enforce APP_ENV=test APEX_LLM_MODE=test ENABLE_AUTH=True CORS_ORIGINS=http://localhost:3000 \
           DATABASE_URL="$APP_DATABASE_URL" uvicorn main:app --port 8000 > ../../api.log 2>&1 &
           for i in $(seq 1 30); do curl -sf localhost:8000/api/v1/health/readiness > /dev/null && break; sleep 1; done
           curl -sf localhost:8000/api/v1/health/readiness

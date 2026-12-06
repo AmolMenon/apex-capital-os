@@ -105,6 +105,12 @@ def root_health_check():
 
 @app.on_event("startup")
 async def startup_event():
+    if settings.DB_ROLE_ENFORCEMENT == "enforce":
+        from core.db_role_check import enforce_restricted_role
+        from db.database import engine
+
+        enforce_restricted_role(engine)  # raises -> the server does not start
+        logger.info("Database role check passed: connected as the restricted runtime role.")
     # Demo connectors publish fabricated intelligence (mock news, LinkedIn, etc.).
     # They and the intelligence handlers that write their output into deals are
     # opt-in and development-only (enforced in core.config).

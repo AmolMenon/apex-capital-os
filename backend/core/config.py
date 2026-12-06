@@ -81,6 +81,11 @@ class Settings(BaseSettings):
 
     LOG_LEVEL: str = "INFO"
 
+    # Stage 1.0b: "enforce" makes the API refuse to start unless it connects as the
+    # restricted runtime role (core/db_role_check.py). Off until the cutover
+    # blueprint (deploy/render.cutover.yaml) turns it on.
+    DB_ROLE_ENFORCEMENT: str = "off"
+
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
     @model_validator(mode='after')
@@ -88,6 +93,12 @@ class Settings(BaseSettings):
         self.DATABASE_URL = normalize_database_url(self.DATABASE_URL)
         return self
         
+    @model_validator(mode='after')
+    def validate_db_role_enforcement(self) -> 'Settings':
+        if self.DB_ROLE_ENFORCEMENT not in ("off", "enforce"):
+            raise ValueError("DB_ROLE_ENFORCEMENT must be 'off' or 'enforce'")
+        return self
+
     @model_validator(mode='after')
     def validate_llm_mode(self) -> 'Settings':
         # APEX_LLM_MODE is the single LLM mode switch. Reject anything else (e.g. the

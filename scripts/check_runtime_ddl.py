@@ -48,6 +48,8 @@ OFFLINE_ALLOWED = {
     "backend/db/init_db.py": "dev-only reset script (drop_all/create_all); superseded by `alembic upgrade head`",
     "backend/db/seed_demo_data.py": "dev-only destructive demo seeder (drop_all/create_all)",
     "backend/evaluation/pilot_harness.py": "offline evaluation harness; creates tables in TEST_DATABASE_URL",
+    "backend/migrate_runner.py": "privileged fixed-command runner; executed only by the approved db-migrate "
+                                 "workflow as the schema owner (Stage 1.0b, plan §M)",
 }
 
 
