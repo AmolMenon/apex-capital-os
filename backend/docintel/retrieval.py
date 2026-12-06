@@ -135,6 +135,47 @@ def search(db, *, workspace_id: int, decision_id: int, query: str, k: int = 8, m
     return [_evidence(rows[i], round(scores[i], 6), k_rank.get(i), s_rank.get(i)) for i in ranked if i in rows]
 
 
+def scan_terms(db, *, workspace_id: int, decision_id: int, terms: list[str], exclude_provenance=("public_consumer",),
+               limit: int = 20) -> dict:
+    """Exhaustive (not ranked) case-insensitive scan of every segment of the latest ready
+    version of each document. Used before declaring information missing, so that "not
+    found" means "not present in N documents" rather than "not in the top-k results".
+    Returns {"documents_searched", "matches": [{segment_id, filename, anchor_label, term}]}."""
+    terms = [t.strip() for t in terms if t and t.strip()][:30]
+    excl = list(exclude_provenance or ())
+    scope = {"ws": workspace_id, "dec": decision_id, "excl": excl}
+    prov = "AND (d.provenance IS NULL OR NOT (d.provenance = ANY(:excl)))"
+    docs = db.execute(text(f"""
+        SELECT count(DISTINCT s.document_id) FROM doc_segments s JOIN doc_documents d ON d.id = s.document_id
+        WHERE s.workspace_id = :ws AND s.decision_id = :dec AND s.version_id IN ({_LATEST_READY}) {prov}"""),
+        scope).scalar() or 0
+    matches = []
+    for term in terms:
+        rows = db.execute(text(f"""
+            SELECT s.id, d.filename, s.anchor_label FROM doc_segments s JOIN doc_documents d ON d.id = s.document_id
+            WHERE s.workspace_id = :ws AND s.decision_id = :dec AND s.version_id IN ({_LATEST_READY}) {prov}
+              AND s.text ILIKE :pat
+            ORDER BY s.id LIMIT :n"""), {**scope, "pat": "%" + _like_escape(term) + "%", "n": limit}).all()
+        matches += [{"segment_id": r.id, "filename": r.filename, "anchor_label": r.anchor_label, "term": term}
+                    for r in rows]
+    return {"documents_searched": int(docs), "matches": matches[:limit]}
+
+
+def document_segment_ids(db, *, workspace_id: int, decision_id: int, document_id: str, limit: int) -> list[int]:
+    """Segment ids of the latest ready version of one document (by public id), in order;
+    empty if the document has more than `limit` segments."""
+    ids = [r[0] for r in db.execute(text(f"""
+        SELECT s.id FROM doc_segments s JOIN doc_documents d ON d.id = s.document_id
+        WHERE s.workspace_id = :ws AND s.decision_id = :dec AND d.public_id = :doc
+          AND s.version_id IN ({_LATEST_READY}) ORDER BY s.id LIMIT :n"""),
+        {"ws": workspace_id, "dec": decision_id, "doc": document_id, "n": limit + 1})]
+    return [] if len(ids) > limit else ids
+
+
+def _like_escape(term: str) -> str:
+    return term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
 def get_segment(db, *, workspace_id: int, decision_id: int, segment_id: int) -> Evidence:
     rows = _rows(db, workspace_id, decision_id, [segment_id])
     if not rows:

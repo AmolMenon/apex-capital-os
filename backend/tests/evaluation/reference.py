@@ -48,8 +48,8 @@ def expected_metrics(ledger: dict[str, dict[str, float]]) -> dict[str, Optional[
         out[f"cac@{p}"], out[f"aov@{p}"], out[f"orders_per_customer@{p}"] = cac, aov, opc
         out[f"repeat_rate@{p}"] = _ratio(g("repeat_customers"), g("active_customers"))
         ltv = aov * opc * gm if None not in (aov, opc, gm) else None
-        out[f"ltv_gross_margin@{p}"] = ltv
-        out[f"ltv_to_cac@{p}"] = ltv / cac if ltv is not None and cac not in (None, 0) else None
+        out[f"period_gp_per_customer@{p}"] = ltv
+        out[f"period_gp_per_customer_to_cac@{p}"] = ltv / cac if ltv is not None and cac not in (None, 0) else None
     for a, b in zip(years, years[1:]):
         ra, rb = _q(ledger[a].get("revenue")), _q(ledger[b].get("revenue"))
         if int(b[2:]) - int(a[2:]) == 1:

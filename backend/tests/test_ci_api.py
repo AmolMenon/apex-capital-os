@@ -394,3 +394,28 @@ def test_manual_import_threads_comments_and_replies(client, team):
     assert [(i["item_type"], i["parent_external_id"], i["relevance"]) for i in got] == [
         ("post", None, "matched"), ("comment", "p1", "thread_context"), ("reply", "c1", "thread_context")]
     check_capabilities("manual_import", {i["item_type"] for i in got})
+
+
+def test_analyser_version_change_reanalyses_processed_items(client, team, monkeypatch):
+    """Phase 0: complaint polarity shipped as a new analyser version; items analysed by the
+    old version are re-analysed (not silently hidden) and insights use the new rules."""
+    import consumer_intel.analysis as A
+
+    H, (ws, _) = team
+    a = _company(client, H["Analyst"], ws)
+    _terms(client, H["Analyst"], a, brand=["Zentora"])
+    csv_data = ("external_id,url,text,author,published_at,platform,item_type\n"
+                "1,https://forum.example.test/t/1,Zentora tastes great but the jar leaks,u1,,forum,post\n"
+                "2,https://forum.example.test/t/2,Zentora is lovely,u2,,forum,post\n").encode()
+    assert client.post(f"/api/v2/consumer-intel/companies/{a}/imports", headers=H["Analyst"],
+                       files={"file": ("e.csv", csv_data, "text/csv")}, data={"format": "csv"}).status_code == 201
+    current = A.ANALYZER_VERSION
+    monkeypatch.setattr(A, "ANALYZER_VERSION", "ci-rules-old")
+    analyse = lambda: client.post(f"/api/v2/consumer-intel/companies/{a}/analyse", headers=H["Analyst"]).json()
+    assert analyse()["analysed"] == 2
+    monkeypatch.setattr(A, "ANALYZER_VERSION", current)
+    assert analyse() == {"analysed": 2, "skipped_duplicates": 0, "analyzer_version": current}
+    assert analyse()["analysed"] == 0
+    ins = client.get(f"/api/v2/consumer-intel/companies/{a}/insights", headers=H["Analyst"]).json()
+    assert ins["analyzer_version"] == current
+    assert set(ins["complaints"]) == {"packaging"} and ins["complaints"]["packaging"]["items"] == 1

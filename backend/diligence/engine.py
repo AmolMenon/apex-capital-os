@@ -14,7 +14,7 @@ from diligence import figure_checks
 from diligence import financials as FX
 from diligence.playbook import classify_source, Playbook, StageConfig
 from diligence.schemas import (
-    RECOMMENDATION_ORDER, CompetitionDraft, DraftRef, Competitor, Contradiction, Figure, FiguresDraft, Finding, FoundersDraft,
+    CompetitionDraft, DraftRef, Competitor, Contradiction, Figure, FiguresDraft, Finding, FoundersDraft,
     Gap, IntakeDraft, MarketDraft, MarketSize, Memo, MemoDraft, Metric, Objection, ObjectionResponse, Person,
     ProfileField, RedTeamDraft, Risk, RiskDraft, StageDraft, StageOutput, Statement, ValidationReport,
 )
@@ -30,6 +30,7 @@ FIGURE_STAGES = ("intake", "business_model", "commercial", "financial")
 PACK_PER_QUERY = 6
 PACK_MAX_SEGMENTS = 28
 PACK_SEGMENT_CHARS = 1500
+SMALL_DOC_SEGMENTS = 6     # a hit in a document this small brings the whole document into the pack
 
 SYSTEM_RULES = """You are a specialist analyst in an institutional venture-capital diligence workflow.
 Rules (violations are removed automatically by deterministic validation):
@@ -62,7 +63,7 @@ class StageEngine:
         v = Validator(self._segment, self.playbook, known_ids=self.state.known_ids,
                       numbers_by_id=self.state.numbers_by_id, global_numbers=set(self.state.global_numbers),
                       report=report)
-        b = _Builder(cfg, self.playbook, self.state, v)
+        b = _Builder(cfg, self.playbook, self.state, v, tool=self.tool)
         out = b.memo(result.output) if stage_id == "memo" else b.analysis(result.output)
         prior = self.state.sources()
         for q in _all_refs(out):   # deterministic items may reuse evidence validated in earlier stages
@@ -92,6 +93,16 @@ class StageEngine:
             for e in self.tool("search_documents", query=q, k=PACK_PER_QUERY):
                 hits.setdefault(e["segment_id"], e)
         items = list(hits.values())
+        # Small-document expansion: ranked retrieval can return one paragraph of a short
+        # document (e.g. the operations paragraph of a founder-bios file) and miss the rest.
+        # Small documents are read whole so that their content is never silently skipped.
+        for doc_id in dict.fromkeys(e["document_id"] for e in list(items)):
+            for sid in self.tool("document_segments", document_id=doc_id, limit=SMALL_DOC_SEGMENTS):
+                if sid not in hits:
+                    seg = self._segment(sid)
+                    if seg is not None:
+                        hits[sid] = seg
+                        items.append(seg)
         if cfg.id == "red_team":   # independence: look first at evidence the analysis did not use
             items.sort(key=lambda e: e["segment_id"] in self.state.seen_segments)
         return items[:PACK_MAX_SEGMENTS]
@@ -157,9 +168,17 @@ def _citation(q, v: Validator):
     return Citation(source_type="document", source_id=f"segment:{q.segment_id}", quote=q.quote[:2000], verified=True)
 
 
+def _no_tool(name, **kw):
+    """Builders used without a document tool (unit tests): scans report nothing searched."""
+    if name == "scan_documents":
+        return {"documents_searched": 0, "matches": []}
+    raise RuntimeError(f"tool {name} unavailable")
+
+
 class _Builder:
-    def __init__(self, cfg: StageConfig, playbook: Playbook, state: RunState, v: Validator):
+    def __init__(self, cfg: StageConfig, playbook: Playbook, state: RunState, v: Validator, tool=None):
         self.cfg, self.pb, self.state, self.v = cfg, playbook, state, v
+        self.tool = tool or _no_tool
         self.code = cfg.code
         self._n: dict[str, int] = {}
 
@@ -194,6 +213,7 @@ class _Builder:
         out.gaps = self._gaps(d) + self._requirement_gaps(out)
         if isinstance(d, RiskDraft):
             self._register(out)
+            out.gaps += self._check_gaps()
             out.risks = self._risks(d, out)
         if isinstance(d, RedTeamDraft):
             out.objections = self._objections(d, out)
@@ -346,12 +366,32 @@ class _Builder:
         records = {f.metric for f in all_figs if f.source_class == "data_room"}
         gaps = []
         for req in self.cfg.required:
-            if not _satisfied(req.satisfied_by, out, records if req.records_only else figures):
-                gaps.append(Gap(id=f"GAP-{self.cfg.id}-{req.id}", item=req.description,
-                                why_it_matters=f"Required by the {self.pb.name} playbook ({self.cfg.title}).",
-                                request=f"Provide: {req.description.lower()}.", critical=req.critical,
-                                origin="playbook", blocking=req.blocks_investment))
+            if _satisfied(req.satisfied_by, out, records if req.records_only else figures):
+                continue
+            why = f"Required by the {self.pb.name} playbook ({self.cfg.title})."
+            request = f"Provide: {req.description.lower()}."
+            status, searched, where = ("not_searched", None, [])
+            if req.probe_terms:
+                status, searched, where = self._probe(req.probe_terms)
+                if status == "not_found":
+                    why += f" Not found in any of the {searched} data-room documents searched."
+                else:
+                    why += (f" Possible evidence exists ({'; '.join(where[:3])}) but the workflow did not "
+                            "extract a validated item from it.")
+                    request = (f"Analyst review: confirm whether {'; '.join(where[:3])} establishes "
+                               f"{req.description.lower()}; if not, request it from the company.")
+            gaps.append(Gap(id=f"GAP-{self.cfg.id}-{req.id}", item=req.description, why_it_matters=why,
+                            request=request, critical=req.critical, origin="playbook",
+                            blocking=req.blocks_investment, search_status=status, searched_documents=searched,
+                            candidate_locations=where[:5]))
         return gaps
+
+    def _probe(self, terms: list[str]) -> tuple[str, int, list[str]]:
+        """Exhaustive scan of the company's documents (not ranked retrieval) before an item is
+        declared missing. Consumer evidence packs are excluded."""
+        res = self.tool("scan_documents", terms=list(terms), limit=20)
+        where = list(dict.fromkeys(f"{m['filename']} {m['anchor_label']}".strip() for m in res["matches"]))
+        return ("found_unextracted" if where else "not_found"), res["documents_searched"], where
 
     def _risks(self, d: RiskDraft, out: StageOutput) -> list[Risk]:
         risks = []
@@ -369,7 +409,9 @@ class _Builder:
                               likelihood=r.likelihood, description=s, linked_ids=links, mitigants=mitigants,
                               origin="analysis"))
         risks += self._rule_risks()
-        risks += self._consumer_risks()
+        consumer_risks, consumer_gaps = self._consumer_risks()
+        risks += consumer_risks
+        out.gaps += consumer_gaps
         covered = {i for r in risks for i in r.linked_ids}
         for c in [*self.state.all("contradictions"), *out.contradictions]:
             if c.id not in covered:
@@ -387,22 +429,89 @@ class _Builder:
                                                         basis="unavailable")))
         return risks
 
-    def _consumer_risks(self) -> list[Risk]:
-        """Risks from the consumer-intelligence snapshot frozen at run start. Each must cite
-        comments in the Apex consumer evidence pack; every quote is re-verified here."""
+    def _check_gaps(self) -> list[Gap]:
+        """A critical playbook check that cannot be performed (inputs missing) must not pass
+        silently: missing data would otherwise be safer for a company than bad data."""
+        computed = {m.name for m in self.state.latest_metrics() if m.status == "computed"}
+        unavailable = {m.name: m for m in self.state.latest_metrics() if m.status != "computed"}
+        figures = {f.metric for f in self.state.figures()}
+        out, seen = [], set()
+        for rule in self.pb.metric_rules:
+            key = rule.metric or rule.figure
+            if rule.severity != "critical" or key in seen:
+                continue
+            seen.add(key)
+            if (rule.metric and rule.metric in computed) or (rule.figure and rule.figure in figures):
+                continue
+            m = unavailable.get(rule.metric or "")
+            missing = ", ".join(m.missing) if m and m.missing else "the required figures are not in the data room"
+            out.append(Gap(id=f"GAP-check-{rule.id}", item=f"Deal-breaker check not possible: {rule.title.lower()}",
+                           why_it_matters=f"The playbook check '{rule.title}' ({key} {rule.op} {rule.threshold:g}) "
+                                          f"could not be performed; missing: {missing}.",
+                           request=f"Provide the inputs for {key} so that the '{rule.title}' check can be run.",
+                           critical=True, blocking=True, origin="deterministic", search_status="not_searched"))
+        return out
+
+    def _consumer_risks(self) -> tuple[list[Risk], list[Gap]]:
+        """Consumer signals from the snapshot frozen at run start.
+
+        1. Scope reconciliation: the consumer-intelligence configuration must describe this
+           company. If its products or competitors appear nowhere in the data room, the
+           comments may be about another business; no consumer risk is raised and the scope
+           question becomes an information request.
+        2. Proportionality: public comments are leads, not measurements. Each signal becomes a
+           hypothesis to verify (at most medium severity) with a specific diligence request;
+           it never limits the recommendation by itself.
+        Every quote is re-verified against the evidence pack."""
         snap = getattr(self.state, "consumer", None) or {}
-        out = []
-        for r in snap.get("risks") or []:
+        if not snap.get("risks"):
+            return [], []
+        problems = self._consumer_scope_problems(snap)
+        if problems:
+            return [], [Gap(id="GAP-consumer-scope", item="Consumer evidence may not describe this company",
+                            why_it_matters="Consumer-derived risks were withheld: " + "; ".join(problems) + ".",
+                            request="Confirm the consumer-intelligence products and competitors match the company "
+                                    "in the data room, correct the configuration and re-run.",
+                            origin="consumer", search_status="not_found")]
+        risks, gaps = [], []
+        for r in snap["risks"]:
             refs = [q for q in (self.v.ref(DraftRef(segment_id=int(x["segment_id"]), quote=x["quote"][:600]))
                                 for x in r.get("quotes") or []) if q is not None]
             if not refs or r.get("category") not in self.pb.risk_categories:
                 self.v.drop("consumer_risk_without_verified_quote")
                 continue
-            out.append(Risk(id=self.nid("R"), title=r["title"][:200], category=r["category"], severity=r["severity"],
-                            likelihood=r.get("likelihood", "medium"), origin="deterministic", rule=r["code"],
-                            description=Statement(text=r["text"], basis="inference", evidence=refs,
-                                                  issues=["public_consumer_source"])))
-        return out
+            severity = "medium" if r["severity"] in ("high", "critical") else r["severity"]
+            risk_id = self.nid("R")
+            risks.append(Risk(id=risk_id, title=r["title"][:200], category=r["category"], severity=severity,
+                              likelihood=r.get("likelihood", "medium"), origin="deterministic", rule=r["code"],
+                              description=Statement(text="Hypothesis to verify (public consumer comments, not a "
+                                                         "measurement): " + r["text"], basis="inference",
+                                                    evidence=refs, issues=["public_consumer_source", "hypothesis"])))
+            request = r.get("request") or f"Obtain company records that confirm or refute: {r['title'].lower()}."
+            gaps.append(Gap(id=f"GAP-consumer-{r['code']}", item=f"Verify consumer hypothesis: {r['title']}",
+                            why_it_matters=f"Raised from public comments only ({risk_id}); not yet tested against "
+                                           "company records.", request=request, origin="consumer"))
+        return risks, gaps
+
+    def _consumer_scope_problems(self, snap: dict) -> list[str]:
+        terms = snap.get("terms")
+        if terms is None:      # snapshot taken before scope reconciliation existed
+            return []
+        problems = []
+        products = [t for t in terms.get("product") or [] if t.strip()]
+        if products:
+            res = self.tool("scan_documents", terms=products, limit=5)
+            if res["documents_searched"] and not res["matches"]:
+                problems.append(f"none of its products ({', '.join(products)}) appear in the "
+                                f"{res['documents_searched']} data-room documents")
+        competitors = [t for t in terms.get("competitor") or [] if t.strip()]
+        named = {c.name.lower() for c in self.state.all("competitors")}
+        if competitors and named and not {c.lower() for c in competitors} & named:
+            res = self.tool("scan_documents", terms=competitors, limit=5)
+            if res["documents_searched"] and not res["matches"]:
+                problems.append(f"its competitors ({', '.join(competitors)}) differ from those named in the data "
+                                f"room ({', '.join(sorted(c.name for c in self.state.all('competitors')))})")
+        return problems
 
     def _rule_risks(self) -> list[Risk]:
         """Playbook threshold rules on the latest computed metrics / reported figures.
@@ -544,48 +653,31 @@ class _Builder:
                 stance = "open"      # a rebuttal needs support; otherwise the objection stays open
                 self.v.report.note("rebuttal_without_support")
             responses.append(ObjectionResponse(objection_id=r.objection_id, stance=stance, response=s))
-        recommendation, capped_by = cap_recommendation(d.recommendation, self.state, responses)
+        from diligence.decision import decide
+
+        decision = decide(d.recommendation, d.conviction, self.state, responses, self.pb.decision_policy)
+        recommendation, capped_by = decision.recommendation, decision.reasons
         clean = [c for c in d.conditions if not N.unsupported_numbers(c, self.v.global_numbers)]
+        clean += [c for c in decision.conditions if c not in clean]
         questions = [q for q in d.open_questions if not N.unsupported_numbers(q, self.v.global_numbers)]
+        questions += [q for q in decision.questions if q not in questions]
         out.memo = Memo(company=self.state.company_name(), playbook=f"{self.pb.id}@{self.pb.version}",
                         recommendation=recommendation, model_recommendation=d.recommendation,
-                        recommendation_capped_by=capped_by, conviction=d.conviction, rationale=rationale,
+                        recommendation_capped_by=capped_by, conviction=decision.conviction,
+                        model_conviction=d.conviction, rationale=rationale,
                         thesis=thesis, conditions=clean, open_questions=questions, responses=responses)
         out.summary = rationale
         out.memo_markdown = render_markdown(out.memo, self.state, self.v.sources)
         return out
 
 
-def cap_recommendation(proposed: str, state: RunState, responses: list[ObjectionResponse]) -> tuple[str, list[str]]:
-    """The model proposes; open high-severity issues limit how far it can go."""
-    rebutted = {r.objection_id for r in responses if r.stance == "rebut"}
-    open_obj = [o for o in state.all("objections") if o.id not in rebutted]
-    limit, reasons = "invest", []
+def cap_recommendation(proposed: str, state: RunState, responses: list[ObjectionResponse],
+                       policy=None) -> tuple[str, list[str]]:
+    """Compatibility wrapper: (recommendation, plain-language reasons). See diligence.decision."""
+    from diligence.decision import decide
 
-    def lower(to, why):
-        nonlocal limit
-        if RECOMMENDATION_ORDER.index(to) < RECOMMENDATION_ORDER.index(limit):
-            limit = to
-        reasons.append(why)
-
-    for o in open_obj:
-        if o.severity == "critical":
-            lower("further_diligence", f"open critical objection {o.id}")
-        elif o.severity == "high":
-            lower("invest_with_conditions", f"open high objection {o.id}")
-    for r in state.all("risks"):
-        if r.severity == "critical":
-            lower("further_diligence", f"critical risk {r.id}")
-        elif r.severity == "high" and (r.origin == "deterministic" or r.description.evidence):
-            lower("invest_with_conditions", f"high risk {r.id}")   # evidence-backed or rule-based
-    for g in state.all("gaps"):
-        if g.blocking:
-            lower("further_diligence", f"blocking gap {g.id}")
-        elif g.critical:
-            lower("invest_with_conditions", f"critical gap {g.id}")
-    if RECOMMENDATION_ORDER.index(proposed) <= RECOMMENDATION_ORDER.index(limit):
-        return proposed, []
-    return limit, reasons
+    d = decide(proposed, "medium", state, responses, policy)
+    return d.recommendation, d.reasons
 
 
 _STOP = {"the", "a", "an", "of", "and", "or", "in", "on", "to", "is", "are", "was", "were", "for", "with", "by",

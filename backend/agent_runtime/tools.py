@@ -38,6 +38,24 @@ def search_documents(ctx, query: str, k: int = 8, mode: str = "hybrid") -> list[
         raise ToolError(str(exc)) from None
 
 
+def scan_documents(ctx, terms: list, limit: int = 20) -> dict:
+    """Exhaustive term scan over the job's own decision documents (company and analyst
+    documents; the Apex consumer evidence pack is excluded)."""
+    from docintel.retrieval import scan_terms
+
+    if not isinstance(terms, list) or not all(isinstance(t, str) and 0 < len(t) <= 100 for t in terms):
+        raise ToolError("terms must be a list of 1-100 character strings")
+    return scan_terms(ctx.db, terms=terms, limit=max(1, min(int(limit), 50)), **_scope(ctx))
+
+
+def document_segments(ctx, document_id: str, limit: int = 8) -> list[int]:
+    """Segment ids of one small document of the job's own decision (empty if larger than limit)."""
+    from docintel.retrieval import document_segment_ids
+
+    return document_segment_ids(ctx.db, document_id=str(document_id), limit=max(1, min(int(limit), 20)),
+                                **_scope(ctx))
+
+
 def get_segment(ctx, segment_id: int) -> dict:
     from docintel.retrieval import SegmentNotFound, get_segment as _get
 
@@ -118,4 +136,5 @@ TOOLS: dict[str, Callable] = {"diligence_run": diligence_run, "diligence_save_st
                               "diligence_update_run": diligence_update_run,
 "document_chunks": document_chunks, "search_documents": search_documents,
                               "get_segment": get_segment, "verify_quote": verify_quote,
+                              "scan_documents": scan_documents, "document_segments": document_segments,
                               "ingest_document_version": ingest_document_version}

@@ -273,8 +273,14 @@ class Gap(_Strict):
     why_it_matters: str
     request: str
     critical: bool = False
-    origin: Literal["analysis", "playbook"]
+    origin: Literal["analysis", "playbook", "deterministic", "consumer"]
     blocking: bool = False          # playbook: no investment decision without it
+    # Result of the exhaustive data-room scan done before declaring the item missing:
+    # not_found = absent from every searched document; found_unextracted = possible
+    # evidence exists but the workflow did not extract it (analyst review needed).
+    search_status: Optional[Literal["not_found", "found_unextracted", "not_searched"]] = None
+    searched_documents: Optional[int] = None
+    candidate_locations: list[str] = Field(default_factory=list)
 
 
 class Risk(_Strict):
@@ -322,8 +328,9 @@ class Memo(_Strict):
     playbook: str
     recommendation: Recommendation
     model_recommendation: Recommendation
-    recommendation_capped_by: list[str] = Field(default_factory=list)
+    recommendation_capped_by: list[str] = Field(default_factory=list)   # plain-language reasons
     conviction: Level
+    model_conviction: Optional[Level] = None
     rationale: Optional[Statement] = None
     thesis: list[Statement] = Field(default_factory=list)
     conditions: list[str] = Field(default_factory=list)

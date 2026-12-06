@@ -23,11 +23,27 @@ from sqlalchemy import text
 from agent_runtime.common import utcnow
 from consumer_intel.analysis import ANALYZER_VERSION, MIN_SAMPLE, insights
 from consumer_intel.health import coverage
-from db.models import CICompany, CIItem, CIItemAnalysis, DocDocument
+from db.models import CICompany, CIItem, CIItemAnalysis, CITerm, DocDocument
 
 PACK_MAX_ITEMS = 300
 CATEGORY = {"health": "regulatory", "quality": "supply_chain", "delivery": "supply_chain",
             "packaging": "supply_chain", "availability": "supply_chain"}
+# What would confirm or refute each consumer signal inside the company. Public comments
+# are leads: every signal is paired with the company records that test it.
+REQUESTS = {
+    "health": "Obtain the customer-complaint and adverse-reaction log, product-safety and allergen documentation, "
+              "and any regulatory correspondence for the products named.",
+    "packaging": "Obtain returns and refunds by reason and SKU, damaged-in-transit rates and packaging-supplier "
+                 "quality records.",
+    "quality": "Obtain returns and refunds by reason and SKU, QA/batch-rejection records and co-packer audit reports.",
+    "delivery": "Obtain delivery SLA, late-delivery and damaged-in-transit rates by channel and logistics partner.",
+    "price": "Obtain price history, discount depth by channel and conversion/repeat rates by price point.",
+    "taste": "Obtain product reviews and repeat rate by SKU, and any taste-test or reformulation records.",
+    "service": "Obtain customer-service ticket volumes by reason and resolution times.",
+    "availability": "Obtain stock-out rates and distribution (doors / pin codes) by channel.",
+    "negative_sentiment": "Obtain NPS/CSAT history, review ratings by channel and complaint volumes over time.",
+    "switching": "Obtain cohort retention and churn by acquisition month and channel, and any exit-survey data.",
+}
 
 
 class PackError(Exception):
@@ -139,8 +155,9 @@ def _risk(code, title, category, severity, txt, blocks, segs, likelihood="medium
         q = _quote(hit[1], e["text"]) if hit else None
         if q:
             quotes.append({"segment_id": hit[0], "quote": q})
+    key = code.removeprefix("ci_complaints_").removeprefix("ci_")
     return {"code": code, "title": title, "category": category, "severity": severity, "likelihood": likelihood,
-            "text": txt, "quotes": quotes[:3]}
+            "text": txt, "quotes": quotes[:3], "kind": "hypothesis", "request": REQUESTS.get(key)}
 
 
 def snapshot_for_decision(db, workspace_id: int, decision_id: int) -> Optional[dict]:
@@ -161,7 +178,7 @@ def snapshot_for_decision(db, workspace_id: int, decision_id: int) -> Optional[d
     if n >= MIN_SAMPLE and neg >= 0.35:
         negs = [e for b in ins["complaints"].values() for e in b["examples"]]
         risks.append(_risk("ci_negative_sentiment", "Negative consumer sentiment", "customer",
-                           "high" if neg >= 0.5 else "medium",
+                           "medium",   # public comments: at most medium, a lead to verify
                            f"{round(neg * 100)}% of {n} analysed public consumer items are negative (rule-based).",
                            negs, segs))
     for aspect, b in ins["complaints"].items():
@@ -171,7 +188,7 @@ def snapshot_for_decision(db, workspace_id: int, decision_id: int) -> Optional[d
         if (health and b["items"] >= 3 and b["independent_authors"] >= 3) or (
                 b["items"] >= 5 and b["independent_authors"] >= 3 and n and b["items"] / n >= 0.10):
             risks.append(_risk(f"ci_complaints_{aspect}", f"Consumer complaints about {aspect}",
-                               CATEGORY.get(aspect, "customer"), "high" if health else "medium",
+                               CATEGORY.get(aspect, "customer"), "medium",
                                f"{b['items']} public consumer items from {b['independent_authors']} independent "
                                f"authors complain about {aspect} (rule-based).", b["examples"], segs))
     sw = ins["switching"]
@@ -184,7 +201,11 @@ def snapshot_for_decision(db, workspace_id: int, decision_id: int) -> Optional[d
     gaps += [f"run limitation {k}: {v}" for k, v in (cov["gaps"]["run_limitations"] or {}).items()]
     if pack_id is None:
         gaps.insert(0, "no consumer evidence pack published to this deal: consumer risks cannot be cited")
+    terms: dict[str, list[str]] = {}
+    for t in db.query(CITerm).filter_by(company_id=company.id, active=True).order_by(CITerm.id).all():
+        terms.setdefault(t.kind, []).append(t.value)
     return {"company": {"id": company.public_id, "name": company.name}, "taken_at": utcnow().isoformat() + "Z",
+            "terms": terms,
             "evidence_document_id": pack_id, "insights": ins, "risks": [r for r in risks if r["quotes"]],
             "risks_without_citable_quotes": [r["code"] for r in risks if not r["quotes"]],
             "coverage_gaps": gaps, "completeness": cov["completeness"]}

@@ -33,8 +33,8 @@ from types import SimpleNamespace
 CONFIGS = ("baseline", "adversarial", "optimistic")
 REC_ORDER = ("pass", "further_diligence", "invest_with_conditions", "invest")
 UNIT = {"gross_margin": "ratio", "contribution_margin": "ratio", "cac": "currency", "aov": "currency",
-        "orders_per_customer": "count", "repeat_rate": "ratio", "ltv_gross_margin": "currency",
-        "ltv_to_cac": "multiple", "revenue_growth": "percent_change", "runway_months": "months",
+        "orders_per_customer": "count", "repeat_rate": "ratio", "period_gp_per_customer": "currency",
+        "period_gp_per_customer_to_cac": "multiple", "revenue_growth": "percent_change", "runway_months": "months",
         "monthly_net_burn": "currency"}
 TEXT_RISKS = {"supplier_concentration": ("co-packer",), "product_recall": ("recall",),
               "churn_spike": ("cancellations",),

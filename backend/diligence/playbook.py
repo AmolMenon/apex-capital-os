@@ -26,6 +26,9 @@ class Requirement(BaseModel):
     satisfied_by: dict
     records_only: bool = False   # figures from company presentations do not satisfy it
     blocks_investment: bool = False  # missing it limits the recommendation to further diligence
+    # Terms for an exhaustive scan of the data room before the item is declared missing:
+    # "not found in N documents" vs "possible evidence present but not extracted".
+    probe_terms: list[str] = Field(default_factory=list)
 
 
 class MetricRule(BaseModel):
@@ -39,6 +42,19 @@ class MetricRule(BaseModel):
     figure: Optional[str] = None      # reported figure metric (fraction for percent figures)
     op: Literal["<", ">"]
     threshold: float
+
+
+class DecisionPolicy(BaseModel):
+    """Deterministic limits on how far the drafted recommendation may go. Rules only
+    identify deal-breakers, missing evidence and conditions; they never raise a
+    recommendation and never decide an investment on their own."""
+    model_config = ConfigDict(extra="forbid")
+    # More distinct unresolved high-severity issues than this cannot credibly be handled
+    # as investment conditions: the recommendation is limited to further diligence.
+    max_high_issues_for_conditions: int = 3
+    # Figures whose unresolved source conflicts become mandatory conditions.
+    core_metrics: list[str] = Field(default_factory=lambda: ["revenue", "active_customers", "new_customers",
+                                                             "orders", "gross_profit", "cogs", "cash_balance"])
 
 
 class StageConfig(BaseModel):
@@ -70,6 +86,7 @@ class Playbook(BaseModel):
     stages: list[StageConfig]
     metric_rules: list[MetricRule] = Field(default_factory=list)
     figure_aliases: dict[str, list[str]] = Field(default_factory=dict)   # row labels per figure metric
+    decision_policy: DecisionPolicy = Field(default_factory=DecisionPolicy)
 
     def stage(self, stage_id: str) -> StageConfig:
         for s in self.stages:

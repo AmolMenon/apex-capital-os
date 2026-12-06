@@ -23,7 +23,8 @@ from diligence.playbook import STAGE_ORDER, load_playbook
 from diligence.schemas import StageInput, StageOutput
 from diligence.state import RunState
 
-READ_TOOLS = frozenset({"search_documents", "get_segment", "diligence_run"})
+READ_TOOLS = frozenset({"search_documents", "get_segment", "diligence_run", "scan_documents",
+                        "document_segments"})
 
 
 class DiligenceSpecialist(Agent):

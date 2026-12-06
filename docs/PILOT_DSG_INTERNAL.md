@@ -48,13 +48,13 @@ The demo runs through these steps:
 4. An evidence pack is published.
 5. The snapshot yields three cited consumer risks: packaging complaints, health complaints and switching.
 6. The ten-stage run succeeds.
-7. The memo includes §9a and the `ci_*` risks. The recommendation is capped at *Invest, subject to conditions* by open issues, including the consumer health risk.
+7. The memo includes §9a and the `ci_*` signals as medium-severity hypotheses with information requests. Since Phase 0 (`docs/PHASE0_RESULTS.md`) the recommendation is limited to *Further diligence required* at low conviction: the cash balance is missing (a blocking, decision-critical gap) and seven distinct high-severity issues remain open. Consumer signals do not limit it on their own.
 
 **The LLM in the demo is the rule-based test stand-in.** The demo proves the mechanics, not model judgement.
 
 ## 3. Consumer intelligence: what exists and what does not
 
-**Exists (rule-based v1, `consumer_intel/analysis.py`):**
+**Exists (rule-based v2, `consumer_intel/analysis.py`; clause-level complaint polarity since Phase 0):**
 - sentiment, using English and Hinglish cue phrases with negation handling;
 - complaint aspects: taste, price, quality, delivery, packaging, health, service, availability;
 - purchase intent, repurchase, switching or dissatisfaction (with the named alternative);

@@ -255,11 +255,11 @@ class BaselineAnalyst(Provider):
                     covered += key
                     break
         m = self.metric_values()
-        if "ltv_to_cac" in m and m["ltv_to_cac"][0] < 1:
-            objections.append({"target_id": m["ltv_to_cac"][1], "severity": "high",
+        if "period_gp_per_customer_to_cac" in m and m["period_gp_per_customer_to_cac"][0] < 1:
+            objections.append({"target_id": m["period_gp_per_customer_to_cac"][1], "severity": "high",
                                "objection": self.stmt("Lifetime gross profit per customer does not recover "
                                                       "acquisition cost.", basis="inference",
-                                                      derived=[m["ltv_to_cac"][1]]),
+                                                      derived=[m["period_gp_per_customer_to_cac"][1]]),
                                "requested_action": "Cohort payback analysis by channel."})
         return {**self.common(self.stmt("Independent challenge of the analysis.", basis="inference")),
                 "objections": objections}
@@ -273,7 +273,7 @@ class BaselineAnalyst(Provider):
             return "pass"
         if "CONTRADICTION" in self.ctx or "GAP (critical)" in self.ctx:
             return "further_diligence"
-        if v.get("ltv_to_cac", 9) < 1 or v.get("contribution_margin", 1) < 0 or "RISK high/" in self.ctx:
+        if v.get("period_gp_per_customer_to_cac", 9) < 1 or v.get("contribution_margin", 1) < 0 or "RISK high/" in self.ctx:
             return "invest_with_conditions"
         return "invest"
 

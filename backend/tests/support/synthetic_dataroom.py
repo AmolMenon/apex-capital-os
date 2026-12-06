@@ -31,6 +31,8 @@ DECK_SLIDES = [
               "Daniel Okafor, COO: six years running operations at PackRight Foods."]),
     ("The round", ["Raising $6M Series A at a $24M pre-money valuation.",
                    "Use of funds: grocery expansion and performance marketing."]),
+    ("Product range", ["Oat snacks, plus two oat drinks launched in 2025: Brightleaf Barista and Oat Milk Original.",
+                       "In oat drinks we compete with Avenly and PureGrain."]),
 ]
 
 PNL = [("Metric", "FY2024", "FY2025"),

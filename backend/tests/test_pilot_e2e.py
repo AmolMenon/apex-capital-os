@@ -52,20 +52,21 @@ def test_consumer_intelligence_is_generated_with_exact_quotes(pilot):
     assert ins["method"].startswith("Rule-based")
 
 
-def test_consumer_findings_enter_diligence_as_cited_risks_and_cap_the_recommendation(pilot):
+def test_consumer_findings_enter_diligence_as_cited_hypotheses_that_never_cap_alone(pilot):
     assert pilot["run"]["status"] == "succeeded"
     assert {"ci_complaints_packaging", "ci_complaints_health", "ci_switching"} <= set(pilot["snapshot_risks"])
     ci_risks = [r for r in pilot["risks"] if (r.get("rule") or "").startswith("ci_")]
     assert {r["rule"] for r in ci_risks} >= {"ci_complaints_packaging", "ci_complaints_health"}
     for r in ci_risks:
         assert r["description"]["evidence"], r                              # re-verified quotes from the pack
-        assert "public_consumer_source" in r["description"]["issues"]
-    health = next(r for r in ci_risks if r["rule"] == "ci_complaints_health")
-    assert health["severity"] == "high"
+        assert {"public_consumer_source", "hypothesis"} <= set(r["description"]["issues"])
+        assert r["description"]["text"].startswith("Hypothesis to verify")
+        assert r["severity"] in ("low", "medium")                           # leads, not measurements
     memo = pilot["memo"]
-    assert memo["recommendation"] != "invest"
-    assert any(r in " ".join(memo["recommendation_capped_by"]) for r in (health["id"],)) or \
-        memo["recommendation"] in ("further_diligence", "pass", "invest_with_conditions")
+    reasons = " ".join(memo["recommendation_capped_by"])
+    assert not any(f"({r['id']})" in reasons for r in ci_risks)           # never a gate on their own
+    assert any("Verify consumer hypothesis: Consumer complaints about health" in q and "adverse-reaction" in q
+               for q in memo["open_questions"])
 
 
 def test_ic_memo_is_evidence_linked_and_labels_consumer_evidence(pilot):
@@ -73,7 +74,7 @@ def test_ic_memo_is_evidence_linked_and_labels_consumer_evidence(pilot):
     assert "## 9a. Consumer intelligence (public consumer evidence)" in md
     assert "apex-consumer-evidence-brightleaf.docx" in md                  # consumer quotes cite the pack
     assert "https://www.youtube.com/watch?v=" in md
-    assert "Rule-based lexicon v1" in md and "Coverage gap" in md
+    assert "Rule-based lexicon v2" in md and "Coverage gap" in md
     assert SYNTHETIC_TOKEN not in md
 
 

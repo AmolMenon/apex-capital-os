@@ -1,6 +1,6 @@
 {
   "collection": {
-    "batch": "7ef46c09-fa4d-4d6c-970c-604d3e1d02b0",
+    "batch": "beb1283f-0102-44a1-b99c-e325c992f209",
     "status": "partial",
     "error": null,
     "health": "healthy",
@@ -13,11 +13,11 @@
   "analysis": {
     "analysed": 36,
     "skipped_duplicates": 0,
-    "analyzer_version": "ci-rules-1"
+    "analyzer_version": "ci-rules-2"
   },
   "evidence_pack": {
-    "document_id": "1e6b9be5-7bad-47d2-961d-d529d5daa05d",
-    "version_id": "37b96f39-fc51-422a-b090-2aed1566f3e8",
+    "document_id": "bfaee7ca-7645-4f03-97d9-0f8c6d9135e8",
+    "version_id": "2bc016dc-e8e1-4300-abb9-c81b9c5f6754",
     "status": "ready",
     "items_included": 36
   },
@@ -31,12 +31,12 @@
   ],
   "insights": {
     "company": {
-      "id": "92136873-7159-4a35-91af-ef9552f6c104",
+      "id": "37ba1eb5-9f57-4313-b79a-15e6313f261b",
       "name": "Brightleaf Oat Co."
     },
-    "analyzer_version": "ci-rules-1",
-    "method": "Rule-based lexicon v1 (English + common Hinglish cue phrases, negation-aware). No sarcasm or irony detection, no paraphrase understanding, not calibrated against labelled data. Collected items are not a representative sample of customers.",
-    "generated_at": "2026-12-05T10:09:13.693852Z",
+    "analyzer_version": "ci-rules-2",
+    "method": "Rule-based lexicon v2 (English + common Hinglish cue phrases, negation-aware, clause-level complaint polarity). No sarcasm or irony detection, no paraphrase understanding, not calibrated against labelled data. Collected items are not a representative sample of customers.",
+    "generated_at": "2026-12-06T06:55:33.359611Z",
     "sample": {
       "analysed_items": 36,
       "independent_authors": 34,
@@ -77,7 +77,6 @@
         },
         "complaint_aspects": {
           "packaging": 1,
-          "taste": 1,
           "health": 1
         },
         "items": 7,
@@ -254,22 +253,6 @@
             "published_at": "2026-10-05T10:00:00Z",
             "text": "Brightleaf box arrived damaged and leaking again",
             "sentiment": "negative",
-            "source_id": "apify_actor"
-          }
-        ]
-      },
-      "taste": {
-        "items": 1,
-        "independent_authors": 1,
-        "examples": [
-          {
-            "item_id": 5,
-            "platform": "youtube",
-            "item_type": "comment",
-            "url": "https://www.youtube.com/watch?v=bl1&lc=c12",
-            "published_at": "2026-10-03T10:00:00Z",
-            "text": "Brightleaf Barista tastes great but the packaging leaks every time",
-            "sentiment": "mixed",
             "source_id": "apify_actor"
           }
         ]
@@ -583,9 +566,9 @@
     "ci_switching"
   ],
   "run": {
-    "id": "774e4376-a8f4-4859-820e-92e13b7400c4",
+    "id": "92179288-0405-4f7d-86d1-266407f5fc98",
     "status": "succeeded",
-    "recommendation": "invest_with_conditions"
+    "recommendation": "further_diligence"
   },
   "risks": [
     {
@@ -605,7 +588,7 @@
         "evidence": [
           {
             "quote": "All Brightleaf products are manufactured by a single co-packer, PackRight Foods, under a contract that renews annually.",
-            "segment_id": 10
+            "segment_id": 11
           }
         ],
         "derived_from": []
@@ -628,6 +611,10 @@
         "evidence": [
           {
             "quote": "Oatful cut prices by 10% in Q3 2025 in its two largest grocery accounts.",
+            "segment_id": 13
+          },
+          {
+            "quote": "38% of respondents cite price as the main reason they buy Brightleaf.",
             "segment_id": 12
           }
         ],
@@ -658,23 +645,23 @@
     },
     {
       "id": "RISK-R4",
-      "rule": "ltv_cac_below_1",
-      "title": "Customer lifetime gross profit below acquisition cost",
+      "rule": "period_gp_below_cac",
+      "title": "In-period gross profit per customer below acquisition cost",
       "origin": "deterministic",
       "category": "unit_economics",
       "severity": "high",
       "mitigants": [],
       "likelihood": "high",
       "linked_ids": [
-        "M-ltv_to_cac-FY2025"
+        "M-period_gp_per_customer_to_cac-FY2025"
       ],
       "description": {
-        "text": "Customer lifetime gross profit below acquisition cost: ltv_to_cac for FY2025 is 0.93.",
+        "text": "In-period gross profit per customer below acquisition cost: period_gp_per_customer_to_cac for FY2025 is 0.93.",
         "basis": "inference",
         "issues": [],
         "evidence": [],
         "derived_from": [
-          "M-ltv_to_cac-FY2025"
+          "M-period_gp_per_customer_to_cac-FY2025"
         ]
       }
     },
@@ -711,23 +698,24 @@
       "likelihood": "medium",
       "linked_ids": [],
       "description": {
-        "text": "7 public consumer items from 6 independent authors complain about packaging (rule-based).",
+        "text": "Hypothesis to verify (public consumer comments, not a measurement): 7 public consumer items from 6 independent authors complain about packaging (rule-based).",
         "basis": "inference",
         "issues": [
-          "public_consumer_source"
+          "public_consumer_source",
+          "hypothesis"
         ],
         "evidence": [
           {
             "quote": "The Brightleaf carton leaked all over my bag, packaging is terrible",
-            "segment_id": 35
+            "segment_id": 36
           },
           {
             "quote": "Second Brightleaf pack that arrived leaking, the seal is broken",
-            "segment_id": 34
+            "segment_id": 35
           },
           {
             "quote": "Brightleaf Barista tastes great but the packaging leaks every time",
-            "segment_id": 33
+            "segment_id": 34
           }
         ],
         "derived_from": []
@@ -739,28 +727,29 @@
       "title": "Consumer complaints about health",
       "origin": "deterministic",
       "category": "regulatory",
-      "severity": "high",
+      "severity": "medium",
       "mitigants": [],
       "likelihood": "medium",
       "linked_ids": [],
       "description": {
-        "text": "3 public consumer items from 3 independent authors complain about health (rule-based).",
+        "text": "Hypothesis to verify (public consumer comments, not a measurement): 3 public consumer items from 3 independent authors complain about health (rule-based).",
         "basis": "inference",
         "issues": [
-          "public_consumer_source"
+          "public_consumer_source",
+          "hypothesis"
         ],
         "evidence": [
           {
             "quote": "Got a rash after drinking Brightleaf Oat Milk Original, anyone else?",
-            "segment_id": 29
+            "segment_id": 30
           },
           {
             "quote": "Brightleaf made my stomach upset, felt sick after two glasses",
-            "segment_id": 28
+            "segment_id": 29
           },
           {
             "quote": "My kid was allergic to Brightleaf Barista, had to stop",
-            "segment_id": 27
+            "segment_id": 28
           }
         ],
         "derived_from": []
@@ -777,23 +766,24 @@
       "likelihood": "medium",
       "linked_ids": [],
       "description": {
-        "text": "5 public consumer items from 4 independent authors report switching or stopping (rule-based).",
+        "text": "Hypothesis to verify (public consumer comments, not a measurement): 5 public consumer items from 4 independent authors report switching or stopping (rule-based).",
         "basis": "inference",
         "issues": [
-          "public_consumer_source"
+          "public_consumer_source",
+          "hypothesis"
         ],
         "evidence": [
           {
             "quote": "Switched to Avenly after the Brightleaf leaks, never again",
-            "segment_id": 26
+            "segment_id": 27
           },
           {
             "quote": "stopped buying Brightleaf, switched to PureGrain",
-            "segment_id": 25
+            "segment_id": 26
           },
           {
             "quote": "Moved to Avenly, Brightleaf got too expensive",
-            "segment_id": 24
+            "segment_id": 25
           }
         ],
         "derived_from": []
@@ -822,7 +812,7 @@
           },
           {
             "quote": "Northfield Research (third-party category study, 2025): US oat-based snack sales were $5.1B in 2024, growing 9% a year.",
-            "segment_id": 12
+            "segment_id": 13
           }
         ],
         "derived_from": []
@@ -851,7 +841,7 @@
           },
           {
             "quote": "4: Repeat customers | 8400 | 17980",
-            "segment_id": 8
+            "segment_id": 9
           }
         ],
         "derived_from": []
@@ -876,7 +866,7 @@
         "evidence": [
           {
             "quote": "3: Active customers | 30000 | 58000",
-            "segment_id": 8
+            "segment_id": 9
           },
           {
             "quote": "62,000 active customers in FY2025.",
@@ -909,17 +899,17 @@
     {
       "id": "RISK-R13",
       "rule": null,
-      "title": "Critical information missing: Named founders with backgrounds",
+      "title": "Critical information missing: Deal-breaker check not possible: less than six months of cash runway",
       "origin": "deterministic",
       "category": "data_integrity",
       "severity": "high",
       "mitigants": [],
       "likelihood": "medium",
       "linked_ids": [
-        "GAP-founders-founders_identified"
+        "GAP-check-short_runway"
       ],
       "description": {
-        "text": "The data room does not provide: Named founders with backgrounds.",
+        "text": "The data room does not provide: Deal-breaker check not possible: less than six months of cash runway.",
         "basis": "unavailable",
         "issues": [],
         "evidence": [],
@@ -936,7 +926,7 @@
         "evidence": [
           {
             "quote": "2: New customers | 21000 | 42000",
-            "segment_id": 8
+            "segment_id": 9
           }
         ],
         "derived_from": []
@@ -952,7 +942,7 @@
       }
     ],
     "company": "Brightleaf Oat Co.",
-    "playbook": "consumer@1.1.0",
+    "playbook": "consumer@1.2.0",
     "rationale": {
       "text": "Growing brand with healthy gross margin, but unit economics after marketing are negative and the deck overstates traction.",
       "basis": "inference",
@@ -973,23 +963,28 @@
           "evidence": [
             {
               "quote": "Northfield Research (third-party category study, 2025): US oat-based snack sales were $5.1B in 2024, growing 9% a year.",
-              "segment_id": 12
+              "segment_id": 13
             }
           ],
           "derived_from": []
         },
-        "objection_id": "RED-O13"
+        "objection_id": "RED-O14"
       },
       {
-        "stance": "open",
+        "stance": "rebut",
         "response": {
           "text": "The co-packer relationship is corroborated by a second section describing the COO's role at PackRight Foods.",
-          "basis": "unavailable",
+          "basis": "evidence",
           "issues": [],
-          "evidence": [],
+          "evidence": [
+            {
+              "quote": "Daniel Okafor (COO) spent six years running operations at PackRight Foods, a contract manufacturer.",
+              "segment_id": 10
+            }
+          ],
           "derived_from": []
         },
-        "objection_id": "RED-O3"
+        "objection_id": "RED-O4"
       },
       {
         "stance": "open",
@@ -1006,33 +1001,33 @@
     "conditions": [
       "Reconciled FY2025 revenue and customer counts",
       "Bank-verified cash balance and 12-month cash forecast before closing",
-      "Qualification of a second co-packer"
+      "Qualification of a second co-packer",
+      "Reconcile the conflicting figures before closing: Sources disagree on active_customers for FY2025: 58000 (data_room, COM-FG4), 62000 (presentation, COM-FG5). (COM-C2)",
+      "Reconcile the conflicting figures before closing: Sources disagree on revenue for FY2025: 4200000 (presentation, FIN-FG13), 3600000 (data_room, FIN-FG2). (FIN-C1)",
+      "Provide: current cash balance. (GAP-financial-cash)",
+      "Provide the inputs for runway_months so that the 'Less than six months of cash runway' check can be run. (GAP-check-short_runway)"
     ],
-    "conviction": "medium",
+    "conviction": "low",
     "open_questions": [
-      "What is retention by acquisition channel?"
+      "What is retention by acquisition channel?",
+      "Verify consumer hypothesis: Consumer complaints about packaging: Obtain returns and refunds by reason and SKU, damaged-in-transit rates and packaging-supplier quality records. (GAP-consumer-ci_complaints_packaging)",
+      "Verify consumer hypothesis: Consumer complaints about health: Obtain the customer-complaint and adverse-reaction log, product-safety and allergen documentation, and any regulatory correspondence for the products named. (GAP-consumer-ci_complaints_health)",
+      "Verify consumer hypothesis: Consumers report switching away: Obtain cohort retention and churn by acquisition month and channel, and any exit-survey data. (GAP-consumer-ci_switching)"
     ],
-    "recommendation": "invest_with_conditions",
+    "recommendation": "further_diligence",
+    "model_conviction": "medium",
     "model_recommendation": "invest",
     "recommendation_capped_by": [
-      "open high objection RED-O1",
-      "open high objection RED-O6",
-      "open high objection RED-O7",
-      "open high objection RED-O8",
-      "open high objection RED-O9",
-      "open high objection RED-O10",
-      "open high objection RED-O11",
-      "high risk RISK-R1",
-      "high risk RISK-R4",
-      "high risk RISK-R5",
-      "high risk RISK-R7",
-      "high risk RISK-R9",
-      "high risk RISK-R10",
-      "high risk RISK-R11",
-      "high risk RISK-R12",
-      "high risk RISK-R13",
-      "critical gap GAP-financial-cash",
-      "critical gap GAP-founders-founders_identified"
+      "Decision-critical information missing: Current cash balance (GAP-financial-cash)",
+      "Decision-critical information missing: Deal-breaker check not possible: less than six months of cash runway (GAP-check-short_runway)",
+      "7 distinct unresolved high-severity issues; more than 3 cannot credibly be handled as investment conditions",
+      "High-severity issue: Single co-packer dependency: All production depends on PackRight Foods under an annually renewing contract. (RISK-R1)",
+      "High-severity issue: In-period gross profit per customer below acquisition cost: period_gp_per_customer_to_cac for FY2025 is 0.93. (M-period_gp_per_customer_to_cac-FY2025)",
+      "High-severity issue: Negative contribution after marketing and fulfilment: contribution_margin for FY2025 is -0.0300. (M-contribution_margin-FY2025)",
+      "High-severity issue: Unresolved source conflict: Management's oat-snack SAM ($6.5B) exceeds the third-party estimate of category sales ($5.1B). (MKT-C1)",
+      "High-severity issue: Unresolved source conflict: The deck claims 45% of customers buy again within 90 days; the workbook shows 17,980 repeat customers out of 58,000 active in FY2025. (COM-C1)",
+      "High-severity issue: Unresolved source conflict: Sources disagree on active_customers for FY2025: 58000 (data_room, COM-FG4), 62000 (presentation, COM-FG5). (COM-C2)",
+      "High-severity issue: Unresolved source conflict: Sources disagree on revenue for FY2025: 4200000 (presentation, FIN-FG13), 3600000 (data_room, FIN-FG2). (FIN-C1)"
     ]
   }
 }

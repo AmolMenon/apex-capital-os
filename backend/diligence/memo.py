@@ -68,6 +68,10 @@ def consumer_section(state: RunState, cite: "_Cites") -> list[str]:
         return L + ["No consumer-intelligence company is linked to this deal; no consumer evidence was used.", ""]
     ins = snap.get("insights") or {}
     smp, sen = ins.get("sample") or {}, ins.get("sentiment") or {}
+    scope = next((g for g in state.all("gaps") if g.id == "GAP-consumer-scope"), None)
+    if scope is not None:
+        L += [f"**Scope warning:** {scope.item}. {scope.why_it_matters} The comments below are shown for "
+              "review only and were not used in the risk assessment.", ""]
     L += [f"*Method: {ins.get('method', '')}* Snapshot taken {snap.get('taken_at', '')}. These are leads for "
           "diligence, not measurements.", "",
           f"- Analysed public items: **{smp.get('analysed_items', 0)}** from **{smp.get('independent_authors', 0)}** "
@@ -108,7 +112,9 @@ def consumer_section(state: RunState, cite: "_Cites") -> list[str]:
         L += ["", "**Analysis statements resting on consumer evidence**"]
         for f in consumer_findings:
             L.append(f"- {f.id}: {f.statement.text} *(Consumer evidence)*{cite(f.statement)}")
-    L += ["", "Consumer-derived risks (if any) appear in the risk register with rule codes `ci_*`.", ""]
+    L += ["", "Consumer-derived signals appear in the risk register as hypotheses (rule codes `ci_*`, at most "
+              "medium severity) and in the information requests; on their own they never limit the "
+              "recommendation.", ""]
     return L
 
 
@@ -129,8 +135,12 @@ def render_markdown(memo: Memo, state: RunState, own_sources: dict) -> str:
           "*This section is judgement, not fact.*", "",
           f"**Recommendation:** {REC[memo.recommendation]}  ", f"**Conviction:** {memo.conviction}"]
     if memo.recommendation_capped_by:
-        L.append(f"  \nThe drafted recommendation was *{REC[memo.model_recommendation]}*; it was limited by "
-                 f"open issues: {'; '.join(memo.recommendation_capped_by)}.")
+        L += ["", f"The drafted recommendation was *{REC[memo.model_recommendation]}*"
+                  + (f" at {memo.model_conviction} conviction" if memo.model_conviction else "")
+                  + ". It is limited by the decision gates (each issue counted once):", ""]
+        L += [f"- {r}" for r in memo.recommendation_capped_by]
+    elif memo.model_conviction and memo.model_conviction != memo.conviction:
+        L += ["", f"Conviction lowered from {memo.model_conviction} because high-severity issues remain open."]
     L.append("")
     stmt(memo.rationale, "**Rationale:** ")
     if memo.thesis:

@@ -31,8 +31,8 @@ from agent_runtime.common import utcnow
 from consumer_intel.pipeline import normalize
 from db.models import CIItem, CIItemAnalysis, CITerm
 
-ANALYZER_VERSION = "ci-rules-1"
-METHOD = ("Rule-based lexicon v1 (English + common Hinglish cue phrases, negation-aware). No sarcasm or irony "
+ANALYZER_VERSION = "ci-rules-2"   # v2: complaint aspects are clause-level and polarity-aware
+METHOD = ("Rule-based lexicon v2 (English + common Hinglish cue phrases, negation-aware, clause-level complaint polarity). No sarcasm or irony "
           "detection, no paraphrase understanding, not calibrated against labelled data. Collected items are not a "
           "representative sample of customers.")
 MIN_SAMPLE = 30
@@ -93,6 +93,44 @@ def _negated(text: str, pos: int) -> bool:
     return any(w.strip(".,!?") in NEGATORS for w in window)
 
 
+# Aspect words that only name a topic ("the taste", "the packaging") and are a complaint
+# only in a negative clause. All other aspect words are complaints in themselves
+# ("bland", "leaking", "rash", "overpriced") unless negated.
+NEUTRAL_ASPECT_WORDS = {"taste", "tastes", "flavour", "flavor", "price", "pricing", "cheaper", "discount",
+                        "value for money", "quality", "delivery", "courier", "shipping", "dispatch", "packaging",
+                        "package", "seal", "carton", "box", "jar", "pouch", "customer service", "customer care",
+                        "support", "refund", "return", "helpline"}
+_CLAUSE = re.compile(r"\b(?:but|however|although|though|whereas|except|yet)\b|[.;!?]")
+
+
+def _clause_polarity(c: str) -> int:
+    score = 0
+    for p, i in _hits(c, POSITIVE):
+        score += -1 if _negated(c, i) else 1
+    for p, i in _hits(c, NEGATIVE):
+        score += 1 if _negated(c, i) and p != "never again" else -1
+    return score
+
+
+def complaint_aspects(t: str) -> list[str]:
+    """Complaint categories, assessed per clause: "tastes great but the packaging leaks"
+    is a packaging complaint, not a taste complaint."""
+    found = set()
+    for clause in (c.strip() for c in _CLAUSE.split(t)):
+        if not clause:
+            continue
+        polarity = None
+        for aspect, words in ASPECTS.items():
+            for w, i in _hits(clause, words):
+                if w in NEUTRAL_ASPECT_WORDS:
+                    polarity = _clause_polarity(clause) if polarity is None else polarity
+                    if polarity < 0:
+                        found.add(aspect)
+                elif not _negated(clause, i):
+                    found.add(aspect)
+    return sorted(found)
+
+
 def analyse_text(text: str, terms: list[CITerm]) -> dict:
     t = normalize(text)
     pos = [(p, i) for p, i in _hits(t, POSITIVE) if not (p == "good" and "no good" in t)]
@@ -121,7 +159,7 @@ def analyse_text(text: str, terms: list[CITerm]) -> dict:
         sentiment = "negative"
     else:
         sentiment = "neutral"
-    aspects = sorted({a for a, words in ASPECTS.items() if _hits(t, words)})
+    aspects = complaint_aspects(t)
     active = [x for x in terms if x.active]
     competitors = [x.value for x in active if x.kind == "competitor" and _rx(x.normalized).search(t)]
     own = [x for x in active if x.kind in ("brand", "alias", "misspelling", "product") and _rx(x.normalized).search(t)]
@@ -158,7 +196,12 @@ def analyse_pending(db, company, *, limit: int = 5000, clock=utcnow) -> dict:
     """Analyse the company's pending items (the processing hand-off). Duplicate copies are
     marked skipped (their original is analysed once)."""
     terms = db.query(CITerm).filter_by(company_id=company.id).all()
-    rows = (db.query(CIItem).filter(CIItem.company_id == company.id, CIItem.processing_status == "pending")
+    current = db.query(CIItemAnalysis.item_id).filter(CIItemAnalysis.company_id == company.id,
+                                                      CIItemAnalysis.analyzer_version == ANALYZER_VERSION)
+    # pending items, plus processed items not yet analysed by the current analyser version
+    rows = (db.query(CIItem).filter(CIItem.company_id == company.id,
+                                    (CIItem.processing_status == "pending") |
+                                    ((CIItem.processing_status == "processed") & ~CIItem.id.in_(current)))
             .order_by(CIItem.id).limit(limit).all())
     done = skipped = 0
     for it in rows:
@@ -233,12 +276,13 @@ def insights(db, company, *, since: Optional[datetime] = None, until: Optional[d
         for p in a.products or []:
             products[p]["sentiment"][a.sentiment] += 1
             for asp in a.aspects or []:
-                if a.sentiment in ("negative", "mixed"):
-                    products[p]["aspects"][asp] += 1
+                products[p]["aspects"][asp] += 1
             _add(products[p], it, a)
-        if a.sentiment in ("negative", "mixed"):
-            for asp in (a.aspects or ["general"]):
+        if a.aspects:                       # clause-level complaints, whatever the overall tone
+            for asp in a.aspects:
                 _add(complaints[asp], it, a)
+        elif a.sentiment in ("negative", "mixed"):
+            _add(complaints["general"], it, a)
         sig = a.signals or {}
         if sig.get("purchase_intent"):
             _add(intent, it, a)

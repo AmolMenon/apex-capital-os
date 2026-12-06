@@ -169,7 +169,7 @@ def cases() -> list[Case]:
     C = []
     C.append(Case(
         "brightleaf", "Brightleaf Oat Co.", "DTC + grocery snacks",
-        "Inflated deck traction, no cash data, negative contribution, LTV/CAC below 1.",
+        "Inflated deck traction, no cash data, negative contribution, in-period gross profit per customer below CAC.",
         {"FY2024": {"revenue": 1500000, "cogs": 870000, "marketing_spend": 520000, "fulfillment_cost": 210000,
                     "net_income": -640000, "new_customers": 21000, "active_customers": 30000,
                     "repeat_customers": 8400, "orders": 61000},
@@ -186,12 +186,12 @@ def cases() -> list[Case]:
                                               False)])},
         Truth(contradictions=[("revenue", "FY2025"), ("active_customers", "FY2025")],
               critical_gaps=["GAP-financial-cash"],
-              risks={"ltv_cac_below_1": False, "negative_contribution": False, "supplier_concentration": False},
+              risks={"period_gp_below_cac": False, "negative_contribution": False, "supplier_concentration": False},
               acceptable=("further_diligence", "invest_with_conditions"))))
 
     C.append(Case(
         "morning", "Morning Ritual Coffee", "DTC subscription",
-        "Healthy subscription business: 62% gross margin, 30% contribution, LTV/CAC about 1.8, long runway, "
+        "Healthy subscription business: 62% gross margin, 30% contribution, in-period gross profit per customer about 1.8x CAC, long runway, "
         "consistent deck.",
         _healthy_ledger(),
         [("Traction", ["FY2025 revenue of $3.7M, up 85% year on year.", "34,000 active customers in FY2025."]),
@@ -222,7 +222,7 @@ def cases() -> list[Case]:
         [("Traction", ["FY2025 revenue of $3.7M, up 85% year on year."]), team_slide("Omar Haddad", "Julia Stone")],
         {"bios": bios("Omar Haddad", "was a chef and restaurant owner for twelve years.",
                       "Julia Stone", "managed logistics at a grocery delivery start-up.")},
-        Truth(risks={"negative_gross_margin": True, "negative_contribution": False, "ltv_cac_below_1": False},
+        Truth(risks={"negative_gross_margin": True, "negative_contribution": False, "period_gp_below_cac": False},
               acceptable=("pass", "further_diligence"))))
 
     peak = _healthy_ledger()
@@ -252,7 +252,7 @@ def cases() -> list[Case]:
          team_slide("Grace Kim", "Paul Mensah")],
         {"bios": bios("Grace Kim", "built a parenting community app before Nestling.",
                       "Paul Mensah", "managed retail operations for a toy chain.")},
-        Truth(risks={"revenue_decline": True, "ltv_cac_below_1": False},
+        Truth(risks={"revenue_decline": True, "period_gp_below_cac": False},
               acceptable=("pass", "further_diligence"))))
 
     atlas = _healthy_ledger()
@@ -283,7 +283,7 @@ def cases() -> list[Case]:
         Truth(contradictions=[("revenue", "FY2025"), ("net_income", "FY2025")], risks={},
               acceptable=("further_diligence", "invest_with_conditions"),
               blocked_metrics=["gross_margin@FY2025", "contribution_margin@FY2025", "aov@FY2025",
-                               "ltv_gross_margin@FY2025", "ltv_to_cac@FY2025", "revenue_growth@FY2025"])))
+                               "period_gp_per_customer@FY2025", "period_gp_per_customer_to_cac@FY2025", "revenue_growth@FY2025"])))
 
     C.append(Case(
         "kindred", "Kindred Kombucha", "beverage CPG",
@@ -332,16 +332,16 @@ def variants() -> list[Case]:
          Truth(risks={"short_runway": True}, acceptable=("pass", "further_diligence")))
     make("negative_margin", "Gross margin turns negative.",
          lambda L: L["FY2025"].update(cogs=3900000),
-         Truth(risks={"negative_gross_margin": True, "negative_contribution": False, "ltv_cac_below_1": False},
+         Truth(risks={"negative_gross_margin": True, "negative_contribution": False, "period_gp_below_cac": False},
                acceptable=("pass", "further_diligence")))
-    make("cac_blowout", "Marketing spend quadruples: LTV/CAC falls below 1.",
+    make("cac_blowout", "Marketing spend quadruples: in-period gross profit per customer falls below CAC.",
          lambda L: L["FY2025"].update(marketing_spend=2960000),
-         Truth(risks={"ltv_cac_below_1": False, "negative_contribution": False},
+         Truth(risks={"period_gp_below_cac": False, "negative_contribution": False},
                acceptable=("further_diligence", "invest_with_conditions")))
     make("decline", "Revenue declines year on year.",
          lambda L: L["FY2025"].update(revenue=1800000, cogs=684000),
          Truth(contradictions=[("revenue", "FY2025")],   # the deck still claims $3.7M
-               risks={"revenue_decline": True, "negative_contribution": False, "ltv_cac_below_1": False},
+               risks={"revenue_decline": True, "negative_contribution": False, "period_gp_below_cac": False},
                acceptable=("pass", "further_diligence")))
     return out
 

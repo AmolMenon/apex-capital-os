@@ -83,7 +83,8 @@ def completed(deal):
 # --------------------------------------------------------------------------- end to end
 def test_workflow_completes_all_ten_stages(completed):
     assert list(completed.rows) == list(STAGE_ORDER)
-    assert completed.status == ("succeeded", "invest_with_conditions", None)
+    # cash balance is missing from the synthetic data room: a blocking, decision-critical gap
+    assert completed.status == ("succeeded", "further_diligence", None)
     assert [c[0] for c in completed.provider.calls] == list(STAGE_ORDER)
 
 
@@ -151,7 +152,7 @@ def test_financial_metrics_are_deterministic_and_traceable(completed):
     figs = {f["id"]: f for o in completed.rows.values() for f in o["figures"]}
     expect = {"M-gross_margin-FY2025": "0.4500", "M-revenue_growth-FY2025": "1.4000", "M-cac-FY2025": "30.00",
               "M-aov-FY2025": "30.00", "M-contribution_margin-FY2025": "-0.0300",
-              "M-repeat_rate-FY2025": "0.3100", "M-ltv_to_cac-FY2025": "0.93"}
+              "M-repeat_rate-FY2025": "0.3100", "M-period_gp_per_customer_to_cac-FY2025": "0.93"}
     for mid, value in expect.items():
         assert metrics[mid]["status"] == "computed" and metrics[mid]["value"] == value, mid
         for fid in metrics[mid]["inputs"]:
@@ -183,7 +184,7 @@ def test_red_team_is_independent_and_challenges_the_analysis(completed):
     assert calls["red_team"] == GRADER_MODEL and calls["financial"] != GRADER_MODEL   # separate model route
     objs = completed.rows["red_team"]["objections"]
     assert {o["origin"] for o in objs} == {"red_team_model", "deterministic"}
-    assert any(o["target_id"] == "M-ltv_to_cac-FY2025" and o["severity"] == "high" for o in objs)
+    assert any(o["target_id"] == "M-period_gp_per_customer_to_cac-FY2025" and o["severity"] == "high" for o in objs)
     assert any(o["target_id"] == "GAP-financial-cash" for o in objs)
     s = TestingSessionLocal()
     purposes = {c.purpose for c in s.query(m.LLMCall).all()}
@@ -194,8 +195,13 @@ def test_red_team_is_independent_and_challenges_the_analysis(completed):
 def test_memo_separates_facts_claims_inferences_risks_and_judgement(completed):
     memo = completed.rows["memo"]["memo"]
     md = completed.rows["memo"]["memo_markdown"]
-    assert memo["model_recommendation"] == "invest" and memo["recommendation"] == "invest_with_conditions"
-    assert memo["recommendation_capped_by"]
+    assert memo["model_recommendation"] == "invest" and memo["recommendation"] == "further_diligence"
+    reasons = " ".join(memo["recommendation_capped_by"])
+    assert "Decision-critical information missing: Current cash balance" in reasons   # plain language
+    assert "Deal-breaker check not possible" in reasons                 # runway check could not be run
+    assert memo["conviction"] == "low" and memo["model_conviction"] == "medium"
+    assert any(c.startswith("Reconcile the conflicting figures") and "revenue" in c for c in memo["conditions"])
+    assert "It is limited by the decision gates" in md
     stances = {r["stance"] for r in memo["responses"]}
     assert "accept" in stances and "rebut" in stances
     ltv = [r for r in memo["responses"] if r["response"]["text"].startswith("Retention will improve")]
@@ -360,7 +366,7 @@ def test_api_runs_the_workflow_and_serves_the_memo(client, api):
     work(gw)
     view = client.get(f"/api/v2/diligence-runs/{run_id}", headers=h).json()
     assert view["status"] == "succeeded" and all(st["status"] == "completed" for st in view["stages"])
-    assert view["recommendation"] == "invest_with_conditions"
+    assert view["recommendation"] == "further_diligence"
     fin = client.get(f"/api/v2/diligence-runs/{run_id}/stages/financial", headers=h).json()
     assert any(mt["name"] == "gross_margin" for mt in fin["metrics"])
     md = client.get(f"/api/v2/diligence-runs/{run_id}/memo?format=markdown", headers=h)
