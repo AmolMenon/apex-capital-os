@@ -1,0 +1,60 @@
+{
+  "_comment": "Apify Actor registry for consumer discovery. Actor IDs live ONLY here (override any entry with APEX_APIFY_ACTOR_<KEY>=username/actor-name, or point APEX_APIFY_ACTORS_FILE at your own copy). Candidates were chosen from public Apify Store listings known at build time; availability, pricing and output schemas are UNVERIFIED from the build environment (api.apify.com unreachable). Verify each with: python -m scripts.apify_live_test --inspect-actors. Adapters read several candidate field names and never invent missing fields.",
+  "actors": {
+    "google_search": {
+      "actor_id": "apify/google-search-scraper",
+      "purpose": "discovery: organic results for brand, product, review, marketplace, social and competitor queries",
+      "platform": "web_search", "input_builder": "google_search", "adapter": "google_search",
+      "max_items": 10, "timeout_s": 240, "memory_mb": 1024, "max_charge_usd": 0.50, "enabled": true
+    },
+    "website_crawler": {
+      "actor_id": "apify/website-content-crawler",
+      "purpose": "discovery: product pages and names on the official website",
+      "platform": "website", "input_builder": "website_crawler", "adapter": "website_pages",
+      "max_items": 15, "timeout_s": 300, "memory_mb": 2048, "max_charge_usd": 0.50, "enabled": true
+    },
+    "reddit": {
+      "actor_id": "trudax/reddit-scraper-lite",
+      "purpose": "collection: Reddit posts and comments matching brand/product queries",
+      "platform": "reddit", "input_builder": "reddit_search", "adapter": "reddit",
+      "max_items": 50, "timeout_s": 300, "memory_mb": 1024, "max_charge_usd": 0.50, "enabled": true
+    },
+    "amazon_reviews": {
+      "actor_id": "junglee/amazon-reviews-scraper",
+      "purpose": "collection: product reviews on discovered Amazon listings (brand and competitors)",
+      "platform": "amazon", "input_builder": "amazon_reviews", "adapter": "amazon_reviews",
+      "max_items": 50, "timeout_s": 300, "memory_mb": 1024, "max_charge_usd": 0.75, "enabled": true
+    },
+    "instagram_posts": {
+      "actor_id": "apify/instagram-scraper",
+      "purpose": "discovery: recent public posts on the brand's public Instagram profile",
+      "platform": "instagram", "input_builder": "instagram_posts", "adapter": "instagram_posts",
+      "max_items": 6, "timeout_s": 240, "memory_mb": 1024, "max_charge_usd": 0.30, "enabled": true
+    },
+    "instagram_comments": {
+      "actor_id": "apify/instagram-comment-scraper",
+      "purpose": "collection: public comments on the brand's public posts",
+      "platform": "instagram", "input_builder": "instagram_comments", "adapter": "instagram_comments",
+      "max_items": 50, "timeout_s": 300, "memory_mb": 1024, "max_charge_usd": 0.50, "enabled": true
+    },
+    "youtube_comments": {
+      "actor_id": "streamers/youtube-comments-scraper",
+      "purpose": "collection: public comments on discovered review videos",
+      "platform": "youtube", "input_builder": "youtube_comments", "adapter": "youtube_comments",
+      "max_items": 50, "timeout_s": 300, "memory_mb": 1024, "max_charge_usd": 0.50, "enabled": true
+    },
+    "google_maps_reviews": {
+      "actor_id": "compass/google-maps-reviews-scraper",
+      "purpose": "collection: Google Maps reviews for store-led categories (disabled unless the category is offline-retail)",
+      "platform": "google_maps", "input_builder": "google_maps_reviews", "adapter": "google_maps_reviews",
+      "max_items": 50, "timeout_s": 300, "memory_mb": 1024, "max_charge_usd": 0.50, "enabled": false
+    }
+  },
+  "unsupported_sources": {
+    "flipkart": "no Apify Actor configured for Flipkart reviews",
+    "nykaa": "no Apify Actor configured for Nykaa reviews",
+    "instagram_ads": "comments on paid ads are not exposed by public post scrapers; only organic public posts are collected",
+    "brand_website_reviews": "no generic adapter for on-site review widgets (Judge.me, Yotpo, ...)",
+    "facebook": "no Actor configured; public page comments only with an approved Actor"
+  }
+}

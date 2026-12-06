@@ -50,6 +50,10 @@ TABLE_PRIVILEGES = {
     **{t: frozenset({"SELECT", "INSERT"}) for t in (
         "fin_policies", "fin_entities", "fin_label_mappings", "fin_ingest_runs", "fin_tables", "fin_facts",
         "fin_ingest_issues")},
+    # Delivery sprint: discovery runs, collection jobs and IC reports carry status (no delete);
+    # review metadata and report sections are append-only (versions).
+    **{t: frozenset({"SELECT", "INSERT", "UPDATE"}) for t in ("ci_discovery_runs", "ci_collection_jobs", "ic_reports")},
+    **{t: frozenset({"SELECT", "INSERT"}) for t in ("ci_review_meta", "ic_report_sections")},
 }
 
 # Privileges that must never be held on any table by the runtime role.

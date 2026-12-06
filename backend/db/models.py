@@ -1724,3 +1724,154 @@ class FinIngestIssue(Base):
     fact_key = Column(String(64), nullable=True)
     detail = Column(JSONB, nullable=False)
     created_at = Column(DateTime, nullable=False)
+
+
+# --------------------------------------------------------------------------- Consumer discovery (sprint)
+# Autonomous brand/source discovery and Apify collection runs, the per-source collection jobs, and the
+# review-specific fields of collected items (the review text itself lives in ci_items, unmodified).
+CI_RUN_MODES = ("live", "mock", "import")
+CI_RUN_STATUS = ("queued", "discovering", "collecting", "analysing", "succeeded", "partial", "failed",
+                 "blocked_config", "cancelled")
+CI_JOB_STATUS = ("planned", "running", "succeeded", "partial", "failed", "unavailable", "skipped",
+                 "blocked_budget", "cancelled")
+CI_COLLECTION_METHODS = ("apify_live", "apify_mock", "csv_import", "manual", "synthetic")
+
+
+class CIDiscoveryRun(Base):
+    __tablename__ = "ci_discovery_runs"
+    __table_args__ = (
+        CheckConstraint(_in("mode", CI_RUN_MODES), name="ck_ci_discovery_runs_mode"),
+        CheckConstraint(_in("status", CI_RUN_STATUS), name="ck_ci_discovery_runs_status"),
+    )
+    id = Column(Integer, primary_key=True)
+    public_id = Column(String(36), nullable=False, unique=True, index=True)
+    workspace_id = Column(Integer, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    decision_id = Column(Integer, ForeignKey("decisions.id", ondelete="CASCADE"), nullable=False, index=True)
+    company_id = Column(Integer, ForeignKey("ci_companies.id", ondelete="CASCADE"), nullable=False, index=True)
+    brand = Column(String(200), nullable=False)
+    inputs = Column(JSONB, nullable=False)          # website, products, category, competitors, geography, dates
+    mode = Column(String(10), nullable=False)
+    status = Column(String(20), nullable=False)
+    stage = Column(String(40), nullable=True)
+    limits = Column(JSONB, nullable=False)
+    discovered = Column(JSONB, nullable=True)       # aliases, products, profiles, listings, competitors, sources
+    spend_cap_usd = Column(Numeric(asdecimal=True), nullable=False)
+    spend_usd = Column(Numeric(asdecimal=True), nullable=False)
+    summary = Column(JSONB, nullable=True)
+    error = Column(Text, nullable=True)
+    created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime, nullable=False)
+    updated_at = Column(DateTime, nullable=False)
+    finished_at = Column(DateTime, nullable=True)
+
+
+class CICollectionJob(Base):
+    __tablename__ = "ci_collection_jobs"
+    __table_args__ = (
+        CheckConstraint(_in("status", CI_JOB_STATUS), name="ck_ci_collection_jobs_status"),
+        CheckConstraint(_in("phase", ("discovery", "collection")), name="ck_ci_collection_jobs_phase"),
+    )
+    id = Column(Integer, primary_key=True)
+    public_id = Column(String(36), nullable=False, unique=True, index=True)
+    workspace_id = Column(Integer, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    run_id = Column(Integer, ForeignKey("ci_discovery_runs.id", ondelete="CASCADE"), nullable=False, index=True)
+    decision_id = Column(Integer, ForeignKey("decisions.id", ondelete="CASCADE"), nullable=False)
+    phase = Column(String(12), nullable=False)
+    source_kind = Column(String(40), nullable=False)
+    platform = Column(String(40), nullable=False)
+    target = Column(String(300), nullable=True)      # product / listing / profile / query subject
+    competitor = Column(String(200), nullable=True)
+    query = Column(String(500), nullable=True)
+    actor_key = Column(String(60), nullable=True)
+    actor_id = Column(String(200), nullable=True)
+    actor_input = Column(JSONB, nullable=True)
+    actor_run_id = Column(String(100), nullable=True)
+    dataset_id = Column(String(100), nullable=True)
+    collection_mode = Column(String(10), nullable=False)
+    status = Column(String(20), nullable=False)
+    attempts = Column(Integer, nullable=False, default=0)
+    records_retrieved = Column(Integer, nullable=False, default=0)
+    records_accepted = Column(Integer, nullable=False, default=0)
+    records_rejected = Column(Integer, nullable=False, default=0)
+    duplicates = Column(Integer, nullable=False, default=0)
+    usage_usd = Column(Numeric(asdecimal=True), nullable=True)
+    failure_reason = Column(Text, nullable=True)
+    batch_id = Column(Integer, ForeignKey("ci_batches.id", ondelete="SET NULL"), nullable=True)
+    started_at = Column(DateTime, nullable=True)
+    finished_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, nullable=False)
+
+
+class CIReviewMeta(Base):
+    """Review-specific fields of a collected item. Never invented: missing source fields are NULL."""
+    __tablename__ = "ci_review_meta"
+    __table_args__ = (
+        CheckConstraint(_in("collection_method", CI_COLLECTION_METHODS), name="ck_ci_review_meta_method"),
+    )
+    item_id = Column(Integer, ForeignKey("ci_items.id", ondelete="CASCADE"), primary_key=True)
+    workspace_id = Column(Integer, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    run_id = Column(Integer, ForeignKey("ci_discovery_runs.id", ondelete="SET NULL"), nullable=True, index=True)
+    job_id = Column(Integer, ForeignKey("ci_collection_jobs.id", ondelete="SET NULL"), nullable=True)
+    platform = Column(String(40), nullable=False)
+    source_url = Column(String(2000), nullable=True)       # the listing / post / thread the review belongs to
+    source_review_id = Column(String(300), nullable=True)
+    brand = Column(String(200), nullable=True)
+    product = Column(String(300), nullable=True)
+    competitor = Column(String(200), nullable=True)
+    rating = Column(Numeric(asdecimal=True), nullable=True)
+    rating_scale = Column(Numeric(asdecimal=True), nullable=True)
+    actor_id = Column(String(200), nullable=True)
+    actor_run_id = Column(String(100), nullable=True)
+    dataset_id = Column(String(100), nullable=True)
+    collection_method = Column(String(20), nullable=False)
+    verification_status = Column(String(20), nullable=False)   # unverified | synthetic
+    raw = Column(JSONB, nullable=True)                       # Actor record; author handles pseudonymised
+    created_at = Column(DateTime, nullable=False)
+
+
+# --------------------------------------------------------------------------- IC report generator (sprint)
+IC_SECTION_STATUS = ("generated", "failed", "edited")
+
+
+class ICReport(Base):
+    __tablename__ = "ic_reports"
+    __table_args__ = (UniqueConstraint("decision_id", "version_no", name="uq_ic_reports_version"),)
+    id = Column(Integer, primary_key=True)
+    public_id = Column(String(36), nullable=False, unique=True, index=True)
+    workspace_id = Column(Integer, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    decision_id = Column(Integer, ForeignKey("decisions.id", ondelete="CASCADE"), nullable=False, index=True)
+    version_no = Column(Integer, nullable=False)
+    generator = Column(String(20), nullable=False)           # llm | evidence_only
+    status = Column(String(20), nullable=False)              # generating | complete | incomplete | failed
+    recommendation = Column(String(40), nullable=True)
+    recommendation_basis = Column(JSONB, nullable=True)
+    pack = Column(JSONB, nullable=False)                     # the evidence pack the report was built from
+    pack_sha256 = Column(String(64), nullable=False)
+    validation = Column(JSONB, nullable=True)
+    created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime, nullable=False)
+    updated_at = Column(DateTime, nullable=False)
+
+
+class ICReportSection(Base):
+    """Append-only: a regenerated or edited section is a new version; earlier versions stay."""
+    __tablename__ = "ic_report_sections"
+    __table_args__ = (
+        UniqueConstraint("report_id", "section_key", "version_no", name="uq_ic_report_sections_version"),
+        CheckConstraint(_in("status", IC_SECTION_STATUS), name="ck_ic_report_sections_status"),
+    )
+    id = Column(Integer, primary_key=True)
+    public_id = Column(String(36), nullable=False, unique=True)
+    workspace_id = Column(Integer, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    report_id = Column(Integer, ForeignKey("ic_reports.id", ondelete="CASCADE"), nullable=False, index=True)
+    section_key = Column(String(40), nullable=False)
+    version_no = Column(Integer, nullable=False)
+    status = Column(String(10), nullable=False)
+    generator = Column(String(20), nullable=False)
+    content = Column(JSONB, nullable=False)                  # blocks: text, classification, citations
+    markdown = Column(Text, nullable=False)
+    validation = Column(JSONB, nullable=False)
+    error = Column(Text, nullable=True)
+    model = Column(String(80), nullable=True)
+    created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime, nullable=False)
