@@ -1285,6 +1285,8 @@ class EvSource(Base):
     kind = Column(String(30), nullable=False)
     document_id = Column(Integer, ForeignKey("doc_documents.id", ondelete="CASCADE"), nullable=True)
     document_version_id = Column(Integer, ForeignKey("doc_versions.id", ondelete="CASCADE"), nullable=True)
+    # the source record of the previous version of the same document (document revision chain)
+    supersedes_source_id = Column(Integer, ForeignKey("ev_sources.id", ondelete="SET NULL"), nullable=True)
     title = Column(String(300), nullable=False)
     publisher = Column(String(200), nullable=True)
     url = Column(String(2000), nullable=True)

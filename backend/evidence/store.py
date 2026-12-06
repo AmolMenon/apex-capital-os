@@ -37,6 +37,14 @@ def _num(v) -> Optional[str]:
 
 
 class EvidenceStore:
+    def lock(self) -> None:
+        """Serialise writers of one deal's evidence (projection, coverage) for the rest of the
+        transaction, so concurrent or retried jobs see each other's committed work and become
+        no-ops instead of racing. Released at commit/rollback."""
+        if self.db.bind.dialect.name == "postgresql":
+            self.db.execute(text("SELECT pg_advisory_xact_lock(hashtext('apex-evidence'), :d)"),
+                            {"d": self.decision_id})
+
     def __init__(self, db, workspace_id: int, decision_id: int, clock=utcnow):
         self.db, self.ws, self.decision_id, self.clock = db, workspace_id, decision_id, clock
         self._sources: dict[str, EvSource] = {}
@@ -56,12 +64,17 @@ class EvidenceStore:
                                                 document_version_id=v.id).first()
         if src is None:
             doc = self.db.get(DocDocument, v.document_id)
+            prev = (self.db.query(EvSource).join(DocVersion, DocVersion.id == EvSource.document_version_id)
+                    .filter(EvSource.workspace_id == self.ws, EvSource.document_id == doc.id,
+                            DocVersion.version_no < v.version_no)
+                    .order_by(DocVersion.version_no.desc()).first())
             prov = doc.provenance
             reliability, basis = C.RELIABILITY[C.effective_provenance(prov, source_class or "data_room")]
             src = EvSource(public_id=str(uuid.uuid4()), workspace_id=self.ws, decision_id=self.decision_id,
                            kind="consumer_pack" if prov == "public_consumer" else "document_version",
                            document_id=doc.id, document_version_id=v.id,
                            title=f"{doc.filename} (version {v.version_no})", provenance=prov,
+                           supersedes_source_id=prev.id if prev else None,
                            reliability=reliability, reliability_basis=basis, source_date=None,
                            retrieved_at=v.created_at, content_sha256=v.content_sha256, created_at=self.clock())
             self.db.add(src)
@@ -128,11 +141,14 @@ class EvidenceStore:
     @staticmethod
     def content_hash(text_: str, value, unit, period, classification, verification, lifecycle, evidence: list[dict],
                      attributes: dict) -> str:
-        # Evidence identity is WHAT was quoted, from WHICH bytes, WHERE: the source document's content
-        # hash (not its row id), the location label and the verbatim quote. Re-processing identical
-        # bytes or replaying an extraction yields the same identity; changed bytes do not.
-        ev = sorted((e["source"].content_sha256 or e["source"].public_id, e.get("anchor_label") or "",
-                     e.get("quote") or "", e.get("role", "supports")) for e in evidence)
+        # Evidence identity is WHAT was quoted, from WHICH logical document, WHERE: the document (not
+        # one of its versions or rows), the location label and the verbatim quote. Reprocessing or
+        # re-saving a document with unchanged text yields the same identity, so unchanged evidence is
+        # not re-versioned (it stays traceable to the version it was first quoted from; see
+        # evidence/revisions.py). A changed quote or location is a new version citing the new document
+        # version; the previous version and its evidence are kept.
+        ev = sorted((f"doc:{e['source'].document_id}" if e["source"].document_id else e["source"].public_id,
+                     e.get("anchor_label") or "", e.get("quote") or "", e.get("role", "supports")) for e in evidence)
         payload = {"t": text_, "v": _num(value), "u": unit, "p": period, "c": classification, "ver": verification,
                    "l": lifecycle, "e": ev, "a": {k: attributes[k] for k in sorted(attributes)
                                                     if k not in ("based_on_sha256", "analyst_review_required")}}

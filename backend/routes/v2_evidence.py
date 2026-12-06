@@ -401,3 +401,20 @@ def information_requests(decision_id: int, db: Session = Depends(get_db), user=D
     if a is None:
         return {"assessment": None, "items": []}
     return {"assessment": a.public_id, "deal_status": a.status, "items": COV.information_requests(db, a)}
+
+
+# ------------------------------------------------------------------ document revisions
+@router.get("/decisions/{decision_id}/documents/{document_id}/evidence-comparison")
+def evidence_comparison(decision_id: int, document_id: str, from_version: int = Query(ge=1),
+                        to_version: int = Query(ge=1), db: Session = Depends(get_db),
+                        user=Depends(get_current_active_user)):
+    """What happened to every piece of evidence quoted from one version of a document when the
+    next version arrived: unchanged (with its location in the new version), changed (old and new
+    quote and value) or missing."""
+    from evidence.revisions import RevisionNotFound, compare
+
+    store = _deal(db, user, decision_id)
+    try:
+        return compare(db, store.ws, decision_id, document_id, from_version, to_version)
+    except RevisionNotFound:
+        raise NOT_FOUND

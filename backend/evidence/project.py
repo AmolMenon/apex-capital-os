@@ -33,6 +33,10 @@ from evidence.store import EvidenceStore, sha
 MODULE = {"intake": "company", "business_model": "business", "market": "market", "competition": "competition",
           "commercial": "commercial", "financial": "financial", "founders": "founders", "risks": "risk",
           "red_team": "red_team", "memo": "thesis"}
+# statements that state something about the world (sides of a contradiction), as opposed to
+# judgements about it (risks, objections, responses, thesis, rationale, recommendation)
+FACT_KINDS = ("figure", "market_size", "finding", "profile", "competitor", "person")
+METRICS_FINAL_STAGE = "financial"
 EXTRACTED_ORIGINS = ("extraction", "rule", "calculation", "consumer")
 FIGURE_TOLERANCE = Decimal("0.01")
 REC = {"invest": "Invest", "invest_with_conditions": "Invest, subject to conditions",
@@ -45,6 +49,7 @@ def slug(s: str) -> str:
 
 def project_stage(db, run, stage: str, output: dict) -> dict:
     p = _Projector(db, run, stage, StageOutput.model_validate(output))
+    p.store.lock()
     counts = p.run()
     if counts["new_versions"] or counts["links"]:   # audit genuine changes only
         p.store.event("stage_projected", f"run:{run.public_id}", detail={"stage": stage, **counts})
@@ -71,7 +76,7 @@ class _Projector:
             out.append({"source": source, "segment_id": q.segment_id, "anchor": anchor,
                         "anchor_label": label or src.anchor_label, "quote": q.quote, "quote_verified": True,
                         "role": role, "_prov": C.effective_provenance(source.provenance, src.source_class),
-                        "_doc": src.document_id})
+                        "_doc": src.document_id, "_file": src.filename})
         return out
 
     @staticmethod
@@ -139,11 +144,17 @@ class _Projector:
             evs = self.ev([f.evidence])
             doc = evs[0]["_doc"] if evs else "unknown"
             self.put(f.id, f"figure:{f.metric}:{f.period}:{doc}", kind="figure", metric=f.metric, period=f.period,
-                     text_=f"{f.metric} {f.period}: {f.value:g} ({evs[0]['source'].title if evs else 'unknown source'})",
+                     text_=f"{f.metric} {f.period}: {f.value:g} ({evs[0]['_file'] if evs else 'unknown source'})",
                      classification=C.classify("evidence", self.provs(evs)), evidence=evs, value=f.value, unit=f.unit,
                      attributes={"source_class": f.source_class})
-        for m in o.metrics:
-            self._metric(m)
+        if self.stage == METRICS_FINAL_STAGE:
+            # Earlier stages compute provisional metrics over the figures extracted so far (e.g. CAC is
+            # "unavailable" in the commercial stage because marketing spend is extracted later). The
+            # financial stage recomputes every metric over the complete figure set; only those are
+            # analyst calculations of record.
+            for m in o.metrics:
+                self._metric(m)
+            self._backfill_metric_references()
         for s in o.market_sizes:
             evs = self.ev([s.evidence])
             doc = evs[0]["_doc"] if evs else "unknown"
@@ -229,6 +240,22 @@ class _Projector:
         for i in inputs:
             self.link(st.id, i, "derived_from", origin="calculation")
 
+    def _backfill_metric_references(self):
+        """Earlier stages of this run may cite provisional metric ids (e.g. a commercial finding derived
+        from M-repeat_rate-FY2025) before metrics are recorded here. Link them now, so the result does
+        not depend on projection order (a replay finds the links already present)."""
+        from db.models import DiligenceStageResult
+
+        rows = (self.db.query(DiligenceStageResult).filter_by(run_id=self.run_.id)
+                .filter(DiligenceStageResult.stage.in_(STAGE_ORDER[:STAGE_ORDER.index(self.stage)])).all())
+        for row in rows:
+            out = StageOutput.model_validate(row.output)
+            for item_id, stmt in [(f.id, f.statement) for f in out.findings] + \
+                                 [(f"profile:{p.field}", p.statement) for p in out.profile]:
+                for ref in stmt.derived_from:
+                    if ref.startswith("M-"):
+                        self.link(self.items.get(item_id), self.items.get(ref), "derived_from")
+
     def _contradiction(self, c):
         evs = self.ev(c.evidence, role="context")
         cls = "analyst_calculation" if c.origin == "deterministic" else "analyst_interpretation"
@@ -238,8 +265,9 @@ class _Projector:
                       attributes={"origin": c.origin, "related": c.related})
         sides = [self.items.get(i) for i in c.related if self.items.get(i)]
         if not sides:   # analysis contradiction: FACTUAL statements whose own quote overlaps a side's quote
+            kinds = {st.id: st.kind for st in self.store.statements()}
             facts = {sid for sid, v in self.store.latest_many().items()
-                     if v.classification in C.FACT_CLASSES}
+                     if v.classification in C.FACT_CLASSES and kinds.get(sid) in FACT_KINDS}
             per_side = [(self.store.citing_quote(q.segment_id, q.quote) & facts) - {st.id} for q in c.evidence]
             sides = sorted(set().union(*per_side)) if per_side else []
             pairs = {(a, b) for i, j in combinations(range(len(per_side)), 2)

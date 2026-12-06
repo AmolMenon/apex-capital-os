@@ -122,6 +122,7 @@ def upgrade() -> None:
     sa.Column('kind', sa.String(length=30), nullable=False),
     sa.Column('document_id', sa.Integer(), nullable=True),
     sa.Column('document_version_id', sa.Integer(), nullable=True),
+    sa.Column('supersedes_source_id', sa.Integer(), nullable=True),
     sa.Column('title', sa.String(length=300), nullable=False),
     sa.Column('publisher', sa.String(length=200), nullable=True),
     sa.Column('url', sa.String(length=2000), nullable=True),
@@ -138,6 +139,7 @@ def upgrade() -> None:
     sa.ForeignKeyConstraint(['document_id'], ['doc_documents.id'], ondelete='CASCADE'),
     sa.ForeignKeyConstraint(['document_version_id'], ['doc_versions.id'], ondelete='CASCADE'),
     sa.ForeignKeyConstraint(['workspace_id'], ['workspaces.id'], ondelete='CASCADE'),
+    sa.ForeignKeyConstraint(['supersedes_source_id'], ['ev_sources.id'], ondelete='SET NULL'),
     sa.PrimaryKeyConstraint('id'),
     sa.UniqueConstraint('public_id'),
     sa.UniqueConstraint('workspace_id', 'id', name='uq_ev_sources_ws_id')

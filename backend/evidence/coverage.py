@@ -201,6 +201,7 @@ def assess(db, workspace_id: int, decision_id: int, playbook_id: str, *, run: Di
 
     pb = load_playbook(playbook_id)
     store = EvidenceStore(db, workspace_id, decision_id, clock=clock)
+    store.lock()
     deal = _Deal(store)
     if run is None:
         run = (db.query(DiligenceRun).filter_by(workspace_id=workspace_id, decision_id=decision_id)
@@ -276,9 +277,14 @@ def _row(q: CoverageQuestion, deal: _Deal, stages_done: set[str], override, toda
     # A disputed answer blocks only if nothing undisputed answers the same thing (same kind,
     # metric and period): a disputed deck figure next to a sound company record is a
     # discrepancy to explain, not a gap in the evidence.
+    # A disputed answer blocks the requirement when nothing more reliable stands against it: every
+    # statement contradicting it is itself disputed (two sources of equal reliability disagree), or an
+    # analyst disputed it. A deck figure disputed by a sound company record does not block: the record
+    # answers the question and the deck's discrepancy becomes a reconciliation request.
     all_disputed = [i for i in answers if deal.cur[i].verification == "disputed"]
-    sound_ok = bool(all_disputed) and _criteria(deal.without(all_disputed), q.criteria, q.stage)[0]
-    disputed = [] if sound_ok else all_disputed
+    disputed = [i for i in all_disputed
+                if not deal.contra.get(i) or all(deal.cur.get(j) is None or deal.cur[j].verification == "disputed"
+                                                 for j in deal.contra[i])]
     lower_conflict = [i for i in answers if i not in disputed and
                       (i in deal.contra or deal.cur[i].verification == "disputed")]
     r["contradicted"] = bool(disputed or lower_conflict)

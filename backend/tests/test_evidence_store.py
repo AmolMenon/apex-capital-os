@@ -284,9 +284,12 @@ def _financial(s, did, *, restated=False, with_deck=True):
     seg_fin, src_fin = _seg(s, did, "Corvana_financials.xlsx", rev_quote)
     seg_deck, src_deck = _seg(s, did, "Corvana_deck.docx", "FY2023 revenue")
     seg_upd, src_upd = _seg(s, did, "Corvana_investor_update.docx", "FY2023 revenue")
+    cogs_quote = "COGS (USD) | 700000 | 990000"          # unchanged in the restated workbook
+    seg_cogs, src_cogs = _seg(s, did, "Corvana_financials.xlsx", cogs_quote)
     figs = [_fig("FIN-FG1", "revenue", "FY2022", 1200000, seg_fin, rev_quote),
-            _fig("FIN-FG2", "revenue", "FY2023", 1750000 if restated else 1800000, seg_fin, rev_quote)]
-    sources = {str(seg_fin): src_fin}
+            _fig("FIN-FG2", "revenue", "FY2023", 1750000 if restated else 1800000, seg_fin, rev_quote),
+            _fig("FIN-FG9", "cogs", "FY2023", 990000, seg_cogs, cogs_quote)]
+    sources = {str(seg_fin): src_fin, str(seg_cogs): src_cogs}
     if with_deck:
         figs += [_fig("FIN-FG3", "revenue", "FY2023", 2000000, seg_deck, "FY2023 revenue of $2.0M", "presentation"),
                  _fig("FIN-FG4", "revenue", "FY2023", 2000000, seg_upd, "FY2023 revenue of $2.0M", "presentation")]
