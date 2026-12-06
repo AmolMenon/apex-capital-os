@@ -91,6 +91,33 @@ Rules on `POST /decisions/{id}/statements`:
 
 IDEMPOTENCY_TABLE
 
+### How the re-saved-document test proves "new bytes, same text → no new statement versions"
+
+The test is `test_resaved_documents_with_unchanged_text_create_no_new_statement_versions` (scenario `4b` in the table above). It runs these steps and assertions:
+
+1. **First run.** The complete ten-stage workflow runs on the four synthetic Brightleaf documents (document version 1 each). The store counts are recorded (*before*).
+2. **Re-save each file** with changed metadata only (`_resave`): the author and revision for `.docx`/`.pptx`, and creator / last-modified-by for `.xlsx`.
+   - The helper **asserts the new bytes differ** from the original (`assert out.getvalue() != data`).
+   - The text is untouched, because only document properties are edited.
+3. **Upload each re-saved file.** The test **asserts that every upload became document version 2** (`versions == [2, 2, 2, 2]`). The bytes really are new, so document intelligence did not deduplicate them, and each new version was parsed and segmented afresh.
+4. **Second run.** A second complete workflow runs. It retrieves and quotes the **version 2** segments, because retrieval only searches the latest ready version of each document.
+5. **Counts compared.** The test **asserts zero change** in statements, statement versions, evidence rows, links, audit events and coverage snapshots between *before* and *after*.
+6. **The new versions were really used.** The test **asserts** two things:
+   - **Sources grew by one per new document version.** A source record is only created when a projection quotes that document version, so this proves run 2's evidence came from the version 2 files.
+   - **Every new source is linked to its predecessor** (`supersedes_source_id`), which is the document revision chain.
+7. **Run mappings.** The test asserts the run-item mappings doubled: run 2's item ids were mapped onto the *existing* statements rather than new ones.
+
+Together, steps 3–7 show that changed document bytes with unchanged extracted text created no new statement versions, while the new document versions were processed, quoted and chained to their predecessors.
+
+The earlier version of this test regenerated the files instead of re-saving them. Regenerated Office files can be byte-identical within the same second, because their embedded timestamps have one-second resolution. On a fast CI runner that made the step-3 assertion fail, even though the behaviour under test (no new statement versions) held either way. Re-saving with changed metadata makes the bytes differ every time.
+
+**Changed text** is covered by scenario `6`:
+- The restated revenue row produces new versions of exactly the statements whose quoted text or value changed.
+- Each new version supersedes its predecessor; the old version and its evidence stay readable.
+- The unchanged COGS row produces **no** new version.
+- `GET …/evidence-comparison` reports COGS as **unchanged**, with its location in version 2, and revenue as **changed**, with old and new values and quotes.
+- The version 2 source links to the version 1 source.
+
 ## 3. Evidence integrity
 
 | Check | Result | Test |
