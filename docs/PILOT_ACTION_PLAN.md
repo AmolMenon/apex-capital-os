@@ -1,5 +1,11 @@
 # DSG internal pilot: shortest safe path from `4459172`
 
+> **Deployment decision (2026-12-06): LOCAL-FIRST.** Apex runs on one machine for internal DSG use.
+> - **Railway and Vercel are removed** from this plan. No configuration or deployment work is required for either.
+> - **Render is not configured.** Render steps below (Auto-Deploy, Blueprint cutover, Render secrets, pgvector on Render) are **not applicable** while the pilot is local. They are kept only for a future hosted decision.
+> - The local run procedure, services, ports, environment variables and remaining blockers are in **`docs/LOCAL_SETUP.md`**. §4A and §5 below are the local versions.
+> - One residual hosted risk: if a Render or Railway service is still connected to this repository with auto-deploy on, a merge to `main` could still deploy. This is UNVERIFIED (no Render or Railway access from this session); see `docs/LOCAL_SETUP.md` §9.
+
 Prepared 2026-12-06 from read-only inspection.
 - Nothing has been merged, deployed, activated or charged.
 - No PR has been opened (the drafts are in §1.3).
@@ -109,28 +115,14 @@ Merge order: **PR A (1.0b) → PR B (Phases 2–4B) → PR C (consumer intellige
 
 ## 4. Infrastructure: minimum exact steps
 
-### A. Mandatory before synthetic demonstrations
-1. Turn off Render Auto-Deploy on `apex-backend` and `apex-frontend` (§1.2).
-2. Merge PRs A–D (§1).
-3. **Stage 1.0b cutover**, following `docs/runbooks/stage-1.0b-setup.md`. It is required even for the demo, because:
-   - the current blueprint has **no worker**, so diligence runs never execute;
-   - the API currently holds owner credentials.
+### A. Mandatory before synthetic demonstrations (local-first)
+1. Follow `docs/LOCAL_SETUP.md`: local Postgres 16 with pgvector, an explicit `alembic upgrade head`, API, worker and frontend on one machine.
+2. Run the worker as `python -m scripts.local_mock_worker`, so diligence runs use the rule-based stand-in and no live model.
+3. Keep `CI_LIVE_COLLECTION=disabled`, `APIFY_TOTAL_BUDGET_USD=0`, and no `APIFY_TOKEN` or LLM keys in the environment.
+4. Synthetic data only: the Brightleaf data room and the synthetic consumer dataset (import route, not Apify).
+5. Merging PRs A–D is **not required** for a local pilot. Run it from the `claude/cool-franklin-fot8zk-pilot` branch.
 
-   The steps:
-   - set up the GitHub environments `staging-migrate` and `staging-ops` (required reviewers, prevent self-review, main only);
-   - add CODEOWNERS and branch protection;
-   - run the bootstrap `db-migrate` (roles), then `set-role-passwords`;
-   - switch the Blueprint to `deploy/render.cutover.yaml`, which adds `apex-agent-worker`, removes `fromDatabase` from the API and enforces the API role;
-   - put the `apex_app` URL on the API and the worker.
-4. Enable pgvector on the Postgres instance (`docs/runbooks/pgvector-render.md`).
-5. Environment for API and worker:
-   - `APP_ENV=staging`, `ENABLE_AUTH=True`;
-   - a unique `JWT_SECRET_KEY` of at least 32 characters, and `CORS_ORIGINS` set to the frontend URL;
-   - `CI_AUTHOR_HMAC_KEY`: a unique key of at least 32 characters, or ingestion refuses to run;
-   - `APEX_LLM_MODE=test` for the first demo;
-   - `CI_LIVE_COLLECTION=disabled`, `APIFY_TOTAL_BUDGET_USD=0`.
-6. Pilot accounts: named investment-team users with the right role (Partner/Principal/Analyst; no Founder or Viewer unless intended), all in one workspace.
-7. A demo dry run with the synthetic Brightleaf data room (`tests/support/synthetic_dataroom.py`) through the UI.
+The previous hosted items (Render Auto-Deploy, Stage 1.0b cutover on Render, a Render worker, pgvector on Render, Render secrets) are **not applicable** under the local-first decision.
 
 ### B. Additionally mandatory before real DSG deal data
 1. Paid Postgres with PITR, and a rehearsed restore (D1, D2).
@@ -143,28 +135,17 @@ Merge order: **PR A (1.0b) → PR B (Phases 2–4B) → PR C (consumer intellige
 
 These Phase 1 stages are **not built** and are outside a 48-hour window.
 
-## 5. 48-hour sequenced checklist
+## 5. Local pilot checklist (replaces the hosted 48-hour sequence)
 
-| # | Task | Exact action | Depends on | Est. time | Risk if skipped | Approval |
-|---|---|---|---|---|---|---|
-| 1 | Freeze deploys | Render dashboard → `apex-backend` and `apex-frontend` → Settings → Auto-Deploy: **Off** | — | 10 min | A merge auto-deploys and migrates as owner on the free database | **Yes** (your action) |
-| 2 | Open PRs | Open draft PRs A–D as in §1.3 (I do this) | 1 | 15 min | — | **Yes** |
-| 3 | Review and merge PR A | Review; merge; CI on `main` | 2 | 1–2 h | — | **Yes** |
-| 4 | Review and merge PRs B, C, D | Re-target each to `main` after its predecessor; merge; CI each time | 3 | 4–6 h | Pilot code absent | **Yes** |
-| 5 | Database plan | Upgrade Postgres to a paid plan with PITR (or accept free tier, synthetic only, 30-day expiry); enable pgvector | — | 30 min | Data loss; instance expiry | **Yes** (cost) |
-| 6 | Privileged-execution setup | GitHub environments, reviewers, main-only branch policy, CODEOWNERS, branch protection; name operators (D17); network path (D18) | 4 | 1 h | Cutover cannot run safely | **Yes** (repository settings) |
-| 7 | Stage 1.0b cutover | Take a verified backup or PITR point first (the chain includes the transformative migration `d0e1f2a3b4c5`). Then the runbook steps: bootstrap roles, set passwords, cutover Blueprint (worker included), API as `apex_app`, `DB_ROLE_ENFORCEMENT=enforce`, verify the role self-check and P0 e2e | 5, 6 | 2–3 h | **No worker: diligence never runs**; API keeps owner credentials | **Yes** |
-| 8 | Pilot environment | Set the §4A.5 variables; generate the secrets yourself in Render | 7 | 30 min | Auth off or ingestion refused | **Yes** (secrets) |
-| 9 | Pilot users | Create accounts and assign roles via the ops path (no self-service roles) | 7 | 30 min | Wrong role exposes deal material | **Yes** (who gets which role) |
-| 10 | Synthetic demo dry run | Create the deal, upload the synthetic Brightleaf files with provenance, run diligence (test model), read the memo; link a CI company and ingest the synthetic consumer dataset via import | 8, 9 | 1–2 h | Demo fails live | No |
-| 11 | Live-LLM pre-flight | Set `LLM_PRICES_JSON` (verified prices), `BUDGET_DEFAULT_MONTHLY_COST_USD`, `APEX_GRADER_MODEL`; create the `diligence-eval` environment with reviewers and the `ANTHROPIC_API_KEY` secret; set `APEX_DILIGENCE_EVAL_ENABLED=true` | 4 | 30 min | Costs unrecorded; no cap | **Yes** |
-| 12 | Live evaluation (smoke) | Dispatch `diligence-eval` with `cases=smoke` (about USD 2–5) | 11 | 30–60 min | Live quality unknown | **Yes** (cost, live calls) |
-| 13 | Live model on staging | If the scorecard is acceptable, set `APEX_LLM_MODE=live` on API and worker | 12 | 15 min | — | **Yes** |
-| 14 | Apify secret check | Dispatch `Apify secret existence check` (or check the name in Settings) | 4 | 5 min | — | **Yes** |
-| 15 | Apify account verification | Console checks in §2 (limit ≤ USD 15, Actor pricing, builds, proxies) | — | 1 h | Untracked or unexpected spend | **Yes** (your account) |
-| 16 | Apify activation (optional for pilot) | Only if §2 finds a compliant Actor with added value: register and two-person approve it; `APIFY_TOKEN` as a secret on a dedicated collection worker; `APIFY_TOTAL_BUDGET_USD=15` and `APIFY_BUDGET_APPROVED_AT`; live-collection approval; first run in dataset mode | 7, 14, 15 | 1–2 h | — | **Yes** (each step) |
-| 17 | Go/no-go | Review dry run and live scorecard; confirm synthetic-only use; confirm the §4B list is accepted as outstanding | 10, 13 | 30 min | Pilot on unclear footing | **Yes** |
+| # | Task | Exact action | Depends on | Est. time | Approval |
+|---|---|---|---|---|---|
+| 1 | Prerequisites | Docker, Python 3.13, Node 22 (`docs/LOCAL_SETUP.md` §2) | — | 30 min | No |
+| 2 | Database | `docker compose up -d db`, then an explicit `alembic upgrade head` | 1 | 10 min | No |
+| 3 | Configuration | Create `backend/.env` from §4 of the guide, with locally generated secrets | 1 | 10 min | No |
+| 4 | Start the services | API on 8000, mock worker, frontend on 3000 | 2, 3 | 5 min | No |
+| 5 | Pilot accounts | Register in the UI; set roles with `scripts/set_user_role.py` (local only) | 4 | 15 min | Who gets which role |
+| 6 | Synthetic dry run | Deal → upload the Brightleaf files with provenance → run diligence → memo; consumer evidence through the import route | 5 | 1 h | No |
+| 7 | Live LLM (later) | §3 of this plan, unchanged: protected evaluation first, then `APEX_LLM_MODE=live` with the normal worker | — | — | **Yes** (cost, live calls) |
+| 8 | Apify (later) | §2 of this plan, unchanged | — | — | **Yes** (each step) |
 
-**Critical path:** 1 → 2 → 3 → 4 → 6 → 7 → 8 → 9 → 10, about 12–16 working hours including review. Steps 11–13 (live model) and 14–16 (Apify) run in parallel after step 4.
-
-**Real deal data is not reachable within 48 hours.** It requires §4B, which includes unbuilt Phase 1 stages.
+**Real deal data is not reachable** on the local setup either. §4B still applies; for a single machine, read it as: an encrypted disk, backups of the local database and document store, and the unbuilt Phase 1 stages.
