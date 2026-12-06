@@ -22,7 +22,7 @@ All tables are tenant-scoped (`workspace_id`, composite foreign keys) and deal-s
 
 | Table | Holds |
 |---|---|
-| `ev_sources` | A source of evidence. Fields: `kind` (`document_version`, `consumer_pack`, `web_snapshot`, `analyst_upload`, `structured_import`, `interview`, `reference_call`, `analyst_note`), provenance, `reliability` (high/medium/low/unknown) with its basis, `source_date` (as stated by the source), `retrieved_at`, content hash, URL or document version. |
+| `ev_sources` | A source of evidence. Each new version of a document has its own source record, linked to the previous version's through `supersedes_source_id` (the document revision chain). Fields: `kind` (`document_version`, `consumer_pack`, `web_snapshot`, `analyst_upload`, `structured_import`, `interview`, `reference_call`, `analyst_note`), provenance, `reliability` (high/medium/low/unknown) with its basis, `source_date` (as stated by the source), `retrieved_at`, content hash, URL or document version. |
 | `ev_statements` | Stable identity of a statement about the deal. Fields: `stmt_key`, `kind`, `module`, `subject` (company, `competitor:<name>`, `person:<name>`, …), `metric`, `period`. |
 | `ev_statement_versions` | **Immutable content.** Fields: text, value/unit/currency/period, **classification**, **verification**, **confidence**, `lifecycle` (active/withdrawn), `origin` (extraction/rule/calculation/analyst/consumer), producing run/stage/item, content hash, `supersedes_id`, `change_reason`, `attributes`, `created_by`, `created_at` (extraction timestamp), `source_date`. The latest version is current. |
 | `ev_evidence` | Where a version comes from. Fields: source, segment, **anchor** (page / paragraph / slide / sheet + cell range), anchor label, **verbatim quote** and its hash, `quote_verified`, `role` (supports / contradicts / context). |
@@ -116,7 +116,7 @@ Requirements are the playbook's stage requirements plus its `coverage_questions`
 | Status | When |
 |---|---|
 | Not applicable | An analyst marked it N/A, with a reason (audited, reversible) |
-| Verification pending | Answered, but an answer is disputed and the requirement **cannot be satisfied without it**, or not verified to the level required (record / independent) |
+| Verification pending | Answered, but an answer is disputed and nothing more reliable stands against it (every source contradicting it is itself disputed, i.e. sources of equal reliability disagree, or an analyst disputed it), or not verified to the level required (record / independent) |
 | Incomplete | Answered but outdated (latest period too old), or the required analysis could not be done (a metric missing inputs, with the missing inputs listed), or partly answered, or **not found** in any of the N documents searched |
 | Analysed | Answered, verified to the required level, current, analysis done. A conflict with a *less reliable* source keeps it analysed but raises `contradicted` and a reconciliation request |
 | Extraction pending | Not answered; the workstream has run; an exhaustive scan finds possible evidence that was not extracted. Analyst review required |
@@ -147,6 +147,25 @@ Requests are ranked by impact, then materiality, and deduplicated.
 
 ## 5. Versioning, idempotency and analyst control
 
+### Evidence identity and document revisions
+
+- **Identity.** A statement version's content hash covers its text, value, unit, period, classification, verification, lifecycle, attributes and its evidence identity. Evidence identity is (logical document, location label, verbatim quote, role); it is never the file bytes or an internal row id.
+- **Re-saved or reprocessed documents with unchanged text** create no new statement versions. The unchanged evidence stays tied to the version it was first quoted from, and the comparison below gives its location in the new version.
+- **Changed text in a new document version** creates a new statement version whose evidence cites the new document version. The previous version and its evidence are kept, linked through `supersedes_id`.
+- **Comparing two document versions.** `evidence/revisions.py` and `GET /decisions/{id}/documents/{doc}/evidence-comparison?from_version=&to_version=` list every evidence item quoted from the old version as:
+  - **unchanged**, with its location in the new version;
+  - **changed**, with old and new quote and value;
+  - **missing**.
+
+  The response also gives segment-level counts and the source revision chain.
+
+### Concurrency and replay
+
+- **Per-deal lock.** Projection and coverage take a per-deal, transaction-scoped advisory lock (`EvidenceStore.lock`). Concurrent or retried jobs therefore run one after the other, and the later one finds the work done (a no-op).
+- **Unique constraints** guard every identity: statement key, (statement, version number), link edge, (run, item), (deal, document version) source.
+- **Metrics are recorded only from the financial stage**, which computes all of them over the complete figure set. Earlier-stage provisional metrics, computed before later figures exist, are not analyst calculations of record. References to metrics from earlier stages are back-filled when the metrics are recorded, so the result does not depend on projection order.
+- **No change, no record.** An audit event ("stage projected"), a link or a coverage snapshot is written only when something actually changed. Analyst no-ops are not recorded either, e.g. verifying with the same status or re-adding an existing link.
+
 - **Never overwritten.** A changed statement gets a new version with `supersedes_id` and `change_reason`. A re-uploaded document produces a new version of the same statement, whose evidence points at the new document version; the old version and its evidence remain.
 - **Idempotent.** Identical content is not re-recorded. A version derived by a rule (dispute) or an analyst remembers the extraction it was based on, so re-extracting that same content changes nothing.
 - **Later stage wins within a run.** E.g. metrics recomputed by the financial stage with complete inputs.
@@ -170,6 +189,7 @@ All endpoints are authenticated and workspace-scoped (another tenant's data retu
 | POST | `/decisions/{id}/coverage/assess` | Recompute the coverage matrix |
 | POST | `/decisions/{id}/coverage/{req}/not-applicable`, `…/reinstate` | Analyst override (audited) |
 | GET | `/decisions/{id}/information-requests` | Prioritised information requests |
+| GET | `/decisions/{id}/documents/{doc}/evidence-comparison` | What happened to each evidence item between two versions of a document |
 
 ### Integration
 
