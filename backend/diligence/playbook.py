@@ -29,6 +29,13 @@ class Requirement(BaseModel):
     # Terms for an exhaustive scan of the data room before the item is declared missing:
     # "not found in N documents" vs "possible evidence present but not extracted".
     probe_terms: list[str] = Field(default_factory=list)
+    # Completeness engine (report platform Phase 1): what "analysed" means beyond having the
+    # evidence (e.g. a metric computed from it), what verification is needed, and how old the
+    # latest period may be.
+    analysis: dict = Field(default_factory=dict)
+    needs: Literal["any", "record", "independent"] = "any"
+    max_period_age_years: Optional[int] = None
+    materiality: Optional[Literal["critical", "high", "medium", "low"]] = None
 
 
 class MetricRule(BaseModel):
@@ -42,6 +49,22 @@ class MetricRule(BaseModel):
     figure: Optional[str] = None      # reported figure metric (fraction for percent figures)
     op: Literal["<", ">"]
     threshold: float
+
+
+class CoverageQuestion(BaseModel):
+    """A diligence question for the coverage matrix beyond the stage requirements."""
+    model_config = ConfigDict(extra="forbid")
+    id: str
+    stage: str
+    question: str
+    required: bool = True
+    materiality: Literal["critical", "high", "medium", "low"] = "medium"
+    criteria: dict
+    analysis: dict = Field(default_factory=dict)
+    needs: Literal["any", "record", "independent"] = "any"
+    probe_terms: list[str] = Field(default_factory=list)
+    blocks_investment: bool = False
+    max_period_age_years: Optional[int] = None
 
 
 class DecisionPolicy(BaseModel):
@@ -87,6 +110,7 @@ class Playbook(BaseModel):
     metric_rules: list[MetricRule] = Field(default_factory=list)
     figure_aliases: dict[str, list[str]] = Field(default_factory=dict)   # row labels per figure metric
     decision_policy: DecisionPolicy = Field(default_factory=DecisionPolicy)
+    coverage_questions: list[CoverageQuestion] = Field(default_factory=list)
 
     def stage(self, stage_id: str) -> StageConfig:
         for s in self.stages:

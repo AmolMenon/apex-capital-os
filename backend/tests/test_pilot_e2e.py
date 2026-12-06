@@ -95,3 +95,26 @@ def test_consumer_comments_never_become_financial_figures_or_facts(pilot):
     snap = s.query(m.DiligenceConsumerSnapshot).one()
     assert snap.run_id == run.id and snap.snapshot["evidence_document_id"]
     s.close()
+
+
+def test_consumer_signals_enter_the_evidence_store_as_hypotheses_from_a_low_reliability_source(pilot):
+    """Report platform Phase 1: public consumer comments are third-party, low-reliability
+    evidence; the risks drawn from them are hypotheses, never facts."""
+    s = TestingSessionLocal()
+    try:
+        from evidence.store import EvidenceStore
+
+        run = s.query(m.DiligenceRun).one()
+        store = EvidenceStore(s, run.workspace_id, run.decision_id)
+        cur = store.latest_many()
+        health = next(st for st in store.statements() if st.stmt_key == "risk:ci_complaints_health")
+        v = cur[health.id]
+        assert v.classification == "hypothesis" and v.origin == "consumer"
+        (e, *_) = store.evidence_of([v.id])[v.id]
+        src = s.get(m.EvSource, e.source_id)
+        assert (src.kind, src.provenance, src.reliability) == ("consumer_pack", "public_consumer", "low")
+        assert not any(cur[st.id].classification == "verified_fact" for st in store.statements()
+                       for ev in store.evidence_of([cur[st.id].id]).get(cur[st.id].id, [])
+                       if s.get(m.EvSource, ev.source_id).kind == "consumer_pack")
+    finally:
+        s.close()

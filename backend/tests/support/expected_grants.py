@@ -40,6 +40,11 @@ TABLE_PRIVILEGES = {
     # Pilot: rule-based consumer analysis and per-run consumer snapshots are append-only.
     "ci_item_analysis": frozenset({"SELECT", "INSERT"}),
     "diligence_consumer_snapshots": frozenset({"SELECT", "INSERT"}),
+    # Report platform Phase 1: the evidence store is append-only (corrections are new
+    # statement versions or audit events; also enforced by trigger).
+    **{t: frozenset({"SELECT", "INSERT"}) for t in (
+        "ev_sources", "ev_statements", "ev_statement_versions", "ev_evidence", "ev_links", "ev_run_items",
+        "ev_events", "ev_assessments", "ev_coverage")},
 }
 
 # Privileges that must never be held on any table by the runtime role.

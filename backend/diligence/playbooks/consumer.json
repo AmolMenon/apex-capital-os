@@ -77,7 +77,8 @@
             "profile": [
               "company_name"
             ]
-          }
+          },
+          "materiality": "critical"
         },
         {
           "id": "round_terms",
@@ -230,7 +231,16 @@
           "blocks_investment": true,
           "probe_terms": [
             "customers"
-          ]
+          ],
+          "analysis": {
+            "metrics_any": [
+              "repeat_rate",
+              "orders_per_customer",
+              "cac"
+            ]
+          },
+          "needs": "record",
+          "materiality": "high"
         },
         {
           "id": "retention",
@@ -248,7 +258,13 @@
             "retention",
             "cohort",
             "buy again"
-          ]
+          ],
+          "analysis": {
+            "metrics": [
+              "repeat_rate"
+            ]
+          },
+          "materiality": "high"
         },
         {
           "id": "orders",
@@ -262,7 +278,13 @@
           "records_only": true,
           "probe_terms": [
             "orders"
-          ]
+          ],
+          "analysis": {
+            "metrics": [
+              "aov"
+            ]
+          },
+          "materiality": "medium"
         }
       ]
     },
@@ -296,7 +318,15 @@
             "revenue",
             "net sales",
             "turnover"
-          ]
+          ],
+          "analysis": {
+            "metrics": [
+              "revenue_growth"
+            ]
+          },
+          "needs": "record",
+          "max_period_age_years": 1,
+          "materiality": "critical"
         },
         {
           "id": "cogs",
@@ -313,7 +343,14 @@
             "COGS",
             "cost of goods",
             "cost of sales"
-          ]
+          ],
+          "analysis": {
+            "metrics": [
+              "gross_margin"
+            ]
+          },
+          "needs": "record",
+          "materiality": "high"
         },
         {
           "id": "cash",
@@ -331,7 +368,14 @@
             "bank balance",
             "cash and cash equivalents"
           ],
-          "blocks_investment": true
+          "blocks_investment": true,
+          "analysis": {
+            "metrics": [
+              "runway_months"
+            ]
+          },
+          "needs": "record",
+          "materiality": "critical"
         },
         {
           "id": "burn",
@@ -346,7 +390,13 @@
           "probe_terms": [
             "burn",
             "cash flow"
-          ]
+          ],
+          "analysis": {
+            "metrics": [
+              "runway_months"
+            ]
+          },
+          "materiality": "high"
         }
       ]
     },
@@ -376,7 +426,8 @@
             "chief executive",
             "co-founder"
           ],
-          "blocks_investment": true
+          "blocks_investment": true,
+          "materiality": "critical"
         }
       ]
     },
@@ -536,5 +587,74 @@
       "net burn",
       "burn"
     ]
-  }
+  },
+  "coverage_questions": [
+    {
+      "id": "unit_economics",
+      "stage": "financial",
+      "question": "Contribution economics and customer acquisition cost computed from records",
+      "materiality": "high",
+      "criteria": {
+        "metrics": [
+          "contribution_margin",
+          "cac"
+        ]
+      },
+      "needs": "any"
+    },
+    {
+      "id": "founder_backgrounds_verified",
+      "stage": "founders",
+      "question": "Founder backgrounds verified independently (not only self-reported)",
+      "materiality": "high",
+      "criteria": {
+        "people": 1
+      },
+      "needs": "independent",
+      "probe_terms": [
+        "founder",
+        "CEO",
+        "co-founder"
+      ]
+    },
+    {
+      "id": "competitive_landscape",
+      "stage": "competition",
+      "question": "At least two named competitors with documented positioning",
+      "materiality": "medium",
+      "criteria": {
+        "competitors": 2
+      },
+      "probe_terms": [
+        "competitor",
+        "compete"
+      ]
+    },
+    {
+      "id": "risk_register",
+      "stage": "risks",
+      "question": "Risk register built from evidence",
+      "materiality": "high",
+      "criteria": {
+        "kinds": {
+          "risk": 1
+        }
+      }
+    },
+    {
+      "id": "thesis_challenged",
+      "stage": "memo",
+      "question": "Every thesis pillar challenged by the red team",
+      "required": false,
+      "materiality": "medium",
+      "criteria": {
+        "kinds": {
+          "thesis_pillar": 1
+        }
+      },
+      "analysis": {
+        "pillars_challenged": true
+      }
+    }
+  ]
 }

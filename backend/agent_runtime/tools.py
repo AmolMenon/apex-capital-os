@@ -116,7 +116,17 @@ def diligence_save_stage(ctx, run_id: str, stage: str, seq: int, output: dict, m
 
     if stage not in STAGE_ORDER:
         raise ToolError("unknown diligence stage")
-    store.save_stage(ctx.db, _run(ctx, run_id), stage, int(seq), output, model, actor=f"job:{ctx.job_id}")
+    run = _run(ctx, run_id)
+    row = store.save_stage(ctx.db, run, stage, int(seq), output, model, actor=f"job:{ctx.job_id}")
+    # Report platform Phase 1: the evidence store is the system of record. Projection is
+    # idempotent and runs in the same transaction as the stage record.
+    from evidence.project import project_stage
+
+    project_stage(ctx.db, run, stage, row.output)
+    if stage == STAGE_ORDER[-1]:
+        from evidence.coverage import assess
+
+        assess(ctx.db, run.workspace_id, run.decision_id, run.playbook_id, run=run, actor=f"job:{ctx.job_id}")
     ctx.db.commit()
 
 
