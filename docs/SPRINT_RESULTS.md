@@ -247,6 +247,7 @@ Follow `docs/LOCAL_SETUP.md`, plus:
 | Variable | Purpose | Default |
 |---|---|---|
 | `APIFY_API_TOKEN` | Live Apify collection (environment only) | unset → live runs `blocked_config` |
+| `APIFY_AUTH_MODE` | `token` (default: use `APIFY_API_TOKEN`) or `proxy` (an HTTPS egress proxy injects the credential; needs `HTTPS_PROXY`, no token in the process; verified with `/v2/users/me` before the first run) | `token` |
 | `APEX_APIFY_ACTOR_<KEY>` / `APEX_APIFY_ACTORS_FILE` | Actor IDs | `actors.json` |
 | `APEX_APIFY_MAX_RECORDS_PER_ACTOR`, `…_MAX_CONCURRENT_RUNS`, `…_MAX_RUNTIME_S_PER_RUN`, `…_MAX_SPEND_PER_COLLECTION_USD`, `…_MAX_SPEND_PER_COMPANY_USD`, `…_MAX_COLLECTION_JOBS` | Safeguards (clamped) | 50 / 2 / 300 / 2.00 / 5.00 / 12 |
 | `APEX_LLM_MODE=live` + a provider key | LLM-written IC sections (needs separate approval) | `test` → LLM sections fail visibly; use evidence-only |

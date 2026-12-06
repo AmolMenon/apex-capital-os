@@ -1,7 +1,7 @@
 """v2 autonomous consumer discovery API: start / monitor / cancel / re-run collection, browse the review
 database, read and export the Consumer Intelligence Report.
 
-Live runs need APIFY_API_TOKEN in the backend environment and an explicit spend confirmation equal to the
+Live runs need APIFY_API_TOKEN (or APIFY_AUTH_MODE=proxy behind a credential-injecting HTTPS proxy) in the backend environment and an explicit spend confirmation equal to the
 run's spend cap; without the token the run is recorded as blocked_config and no Actor is started. Mock
 runs (development/test only) use the same code path against a synthetic Apify transport and every record
 is labelled synthetic. Tenant-scoped; Viewer read-only, Founder no access (diligence/policy.py).
@@ -20,7 +20,7 @@ from consumer_intel.discovery import config as CF
 from consumer_intel.discovery import orchestrator as OR
 from consumer_intel.discovery import report as RP
 from consumer_intel.discovery import runner
-from consumer_intel.discovery.apify_api import token_configured
+from consumer_intel.discovery.apify_api import auth_status
 from core.problems import Problem
 from db.database import get_db
 from db.models import CICollectionJob, CICompany, CIDiscoveryRun, CIItem, CIItemAnalysis, CIReviewMeta
@@ -77,7 +77,9 @@ def status(db: Session = Depends(get_db), user=Depends(get_current_active_user))
                                                    CICollectionJob.collection_mode == "live",
                                                    CICollectionJob.status.in_(("succeeded", "partial")),
                                                    CICollectionJob.records_retrieved > 0).first() is not None
-    return {"apify_token_configured": token_configured(), "live_collection_verified": verified,
+    auth = auth_status()
+    return {"apify_token_configured": auth["configured"], "apify_auth_mode": auth["mode"],
+            "live_collection_verified": verified,
             "live_status_note": "Live Apify integration is verified only after a live Actor run has succeeded and its "
                                 "dataset was retrieved." if not verified else "A live Actor run and dataset retrieval have "
                                                                                "succeeded in this workspace.",

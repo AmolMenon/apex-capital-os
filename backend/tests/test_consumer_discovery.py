@@ -30,6 +30,12 @@ REG, _ = load_registry()
 A = {k: v.actor_id for k, v in REG.items()}
 
 
+@pytest.fixture(autouse=True)
+def _token_auth_mode(monkeypatch):
+    # these tests exercise token mode; a host that runs in proxy mode must not change them
+    monkeypatch.delenv("APIFY_AUTH_MODE", raising=False)
+
+
 def client(scripts, **kw):
     t = FakeApifyTransport(scripts, token=TOKEN)
     return ApifyApi(TOKEN, transport=t, sleep=lambda s: None, **kw), t

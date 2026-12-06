@@ -12,9 +12,18 @@ Endpoints used (Apify API v2):
 LIVE STATUS: implemented against the documented API; NOT yet verified against the live service from this
 build environment (api.apify.com is unreachable from it). `python -m scripts.apify_live_test` verifies it.
 
-The token is read from APIFY_API_TOKEN (APIFY_TOKEN accepted for compatibility), sent only in the
-Authorization header, and never logged, returned or stored. Transient failures (connection errors, 408,
-429, 5xx) are retried with exponential backoff; every response is shape-checked and a mismatch raises
+Authentication has two modes, chosen by APIFY_AUTH_MODE (default "token"):
+
+  token  The token is read from APIFY_API_TOKEN (APIFY_TOKEN accepted for compatibility), sent only in the
+         Authorization header, and never logged, returned or stored. This is local execution.
+  proxy  The credential is held by an HTTPS egress proxy that adds the Authorization header to requests for
+         api.apify.com (e.g. a managed cloud sandbox). The process holds no token and sends no Authorization
+         header. Proxy mode requires HTTPS_PROXY to be configured, refuses to start if APIFY_API_TOKEN is
+         also set, and verifies authentication with GET /v2/users/me (which must return an account id)
+         before the first Actor run is started. If the proxy does not inject a valid credential, Apify answers
+         401 and no Actor run is started.
+
+Transient failures (connection errors, 408, 429, 5xx) are retried with exponential backoff; every response is shape-checked and a mismatch raises
 ApifyContractError rather than being treated as success.
 """
 from __future__ import annotations
@@ -28,6 +37,9 @@ from urllib.parse import quote
 
 logger = logging.getLogger("apex.apify")
 TOKEN_ENVS = ("APIFY_API_TOKEN", "APIFY_TOKEN")
+AUTH_MODE_ENV = "APIFY_AUTH_MODE"
+AUTH_MODES = ("token", "proxy")
+PROXY_ENVS = ("HTTPS_PROXY", "https_proxy")
 DEFAULT_BASE = "https://api.apify.com"
 TERMINAL = {"SUCCEEDED", "FAILED", "TIMED-OUT", "ABORTED"}
 RETRYABLE_HTTP = {408, 425, 429, 500, 502, 503, 504}
@@ -55,8 +67,57 @@ def token_from_env() -> Optional[str]:
     return None
 
 
-def token_configured() -> bool:
-    return token_from_env() is not None
+@dataclass(frozen=True)
+class ApifyAuth:
+    """How requests are authenticated. The token (token mode only) is excluded from repr."""
+    mode: str
+    token: Optional[str] = field(default=None, repr=False)
+
+    def headers(self) -> dict:
+        return {"Authorization": f"Bearer {self.token}"} if self.mode == "token" else {}
+
+
+def auth_mode() -> str:
+    mode = (os.environ.get(AUTH_MODE_ENV) or "token").strip().lower()
+    if mode not in AUTH_MODES:
+        raise ApifyConfigError(f"{AUTH_MODE_ENV} must be one of {', '.join(AUTH_MODES)}")
+    return mode
+
+
+def resolve_auth() -> ApifyAuth:
+    """The configured authentication. Raises ApifyConfigError (with a message that never contains a credential)."""
+    mode = auth_mode()
+    tok = token_from_env()
+    if mode == "proxy":
+        if tok:
+            raise ApifyConfigError(f"{AUTH_MODE_ENV}=proxy and APIFY_API_TOKEN are both set: use one credential source")
+        if not any((os.environ.get(k) or "").strip() for k in PROXY_ENVS):
+            raise ApifyConfigError(f"{AUTH_MODE_ENV}=proxy but no HTTPS proxy is configured (HTTPS_PROXY)")
+        return ApifyAuth("proxy")
+    if not tok:
+        raise ApifyConfigError("No Apify credential is configured: set APIFY_API_TOKEN, or "
+                               f"{AUTH_MODE_ENV}=proxy when an HTTPS proxy injects the credential")
+    return ApifyAuth("token", tok)
+
+
+def auth_status() -> dict:
+    """Mode and whether a credential source is configured. Never the token, its length or any part of it.
+    'configured' is a preflight only: proxy mode is verified against Apify before the first run."""
+    try:
+        return {"mode": resolve_auth().mode, "configured": True, "problem": None}
+    except ApifyConfigError as e:
+        try:
+            mode = auth_mode()
+        except ApifyConfigError:
+            mode = None
+        return {"mode": mode, "configured": False, "problem": str(e)}
+
+
+def credential_configured() -> bool:
+    return auth_status()["configured"]
+
+
+token_configured = credential_configured   # backwards-compatible name
 
 
 def actor_path_id(actor_id: str) -> str:
@@ -125,10 +186,13 @@ class ApifyApi:
     def __init__(self, token: Optional[str] = None, *, transport: Optional[Transport] = None, base: str = DEFAULT_BASE,
                  max_retries: int = 3, backoff_s: float = 1.0, timeout_s: float = 60.0,
                  sleep: Callable[[float], None] = time.sleep, monotonic: Callable[[], float] = time.monotonic):
-        tok = token if token is not None else token_from_env()
-        if not tok:
-            raise ApifyConfigError("APIFY_API_TOKEN is not set: live Apify collection is unavailable")
-        self._token = tok
+        if token is not None:                         # explicit token (tests, mock transport)
+            if not token:
+                raise ApifyConfigError("an empty Apify token was given")
+            self._auth = ApifyAuth("token", token)
+        else:
+            self._auth = resolve_auth()
+        self._verified = False
         self.t = transport or RequestsTransport()
         self.base = base.rstrip("/")
         self.max_retries, self.backoff_s, self.timeout_s = max_retries, backoff_s, timeout_s
@@ -136,11 +200,28 @@ class ApifyApi:
         self.calls = 0
 
     def __repr__(self) -> str:
-        return f"ApifyApi(base={self.base!r}, token=<redacted>)"
+        return f"ApifyApi(base={self.base!r}, auth_mode={self.auth_mode!r}, token=<redacted>)"
+
+    @property
+    def auth_mode(self) -> str:
+        return self._auth.mode
+
+    def verify_authentication(self) -> dict:
+        """GET /v2/users/me; the response must identify an account. Raises ApifyHTTPError(401) otherwise."""
+        me = self.me()
+        if not me.get("id"):
+            raise ApifyHTTPError(401, "authentication_failed", "Apify did not identify an authenticated account", False)
+        self._verified = True
+        return me
+
+    def _require_authenticated(self) -> None:
+        # In proxy mode the process cannot see the credential, so prove it works before anything that spends.
+        if self._auth.mode == "proxy" and not self._verified:
+            self.verify_authentication()
 
     # ------------------------------------------------------------------ transport with retries
     def _request(self, method: str, path: str, *, params: Optional[dict] = None, json_body=None):
-        headers = {"Authorization": f"Bearer {self._token}", "Accept": "application/json"}
+        headers = {**self._auth.headers(), "Accept": "application/json"}
         last: Optional[ApifyHTTPError] = None
         for attempt in range(self.max_retries + 1):
             self.calls += 1
@@ -168,7 +249,7 @@ class ApifyApi:
     # ------------------------------------------------------------------ API
     def me(self) -> dict:
         d = _data(self._request("GET", "/v2/users/me"))
-        return {"username": d.get("username"), "plan": (d.get("plan") or {}).get("id") if isinstance(d.get("plan"), dict) else None}
+        return {"id": d.get("id") if isinstance(d.get("id"), str) else None, "username": d.get("username"), "plan": (d.get("plan") or {}).get("id") if isinstance(d.get("plan"), dict) else None}
 
     def store_search(self, query: str, limit: int = 10) -> list[dict]:
         d = _data(self._request("GET", "/v2/store", params={"search": query, "limit": int(limit)}))
@@ -189,6 +270,7 @@ class ApifyApi:
 
     def start_run(self, actor_id: str, run_input: dict, *, max_items: int, timeout_s: int, memory_mb: int,
                   max_charge_usd: float) -> RunInfo:
+        self._require_authenticated()
         params = {"timeout": int(timeout_s), "memory": int(memory_mb), "maxItems": int(max_items),
                   "maxTotalChargeUsd": f"{max_charge_usd:.4f}"}
         return _run(_data(self._request("POST", f"/v2/acts/{actor_path_id(actor_id)}/runs", params=params,

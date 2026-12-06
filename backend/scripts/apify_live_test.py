@@ -19,7 +19,10 @@ Three commands, from cheapest to most complete:
               python -m scripts.apify_live_test collect --decision-id 1 --brand "Moromaa" \\
                   --website https://moromaa.com --category food --max-records 10 --max-spend 0.50 --confirm-spend 0.50
 
-Safety: refuses without APIFY_API_TOKEN; --confirm-spend must equal --max-spend; hard ceilings of 25 records,
+Authentication: APIFY_API_TOKEN in this shell (local), or APIFY_AUTH_MODE=proxy where an HTTPS proxy injects the
+credential (no token in the process; authentication is verified with /v2/users/me before any run).
+
+Safety: refuses without a configured credential; --confirm-spend must equal --max-spend; hard ceilings of 25 records,
 1.00 USD and 300 s per Actor run; maxItems, timeout and maxTotalChargeUsd are sent to Apify with each run.
 The token is never printed. "Verified" is reported only when a run SUCCEEDED and its dataset was retrieved.
 """
@@ -40,10 +43,11 @@ OUT_DIR = pathlib.Path(__file__).resolve().parents[1] / "live_test_output"
 
 
 def _guard(args) -> None:
-    from consumer_intel.discovery.apify_api import token_configured
+    from consumer_intel.discovery.apify_api import auth_status
 
-    if not token_configured():
-        sys.exit("REFUSED: APIFY_API_TOKEN is not set in this shell. export APIFY_API_TOKEN=... and retry.")
+    auth = auth_status()
+    if not auth["configured"]:
+        sys.exit(f"REFUSED: {auth['problem']}.")
     if getattr(args, "max_spend", None) is not None:
         if Decimal(args.max_spend) > MAX_SPEND or int(args.max_records) > MAX_RECORDS or int(args.max_runtime) > MAX_RUNTIME:
             sys.exit(f"REFUSED: limits exceed the live-test ceilings ({MAX_RECORDS} records, {MAX_SPEND} USD, {MAX_RUNTIME} s)")
@@ -57,8 +61,10 @@ def cmd_check(args) -> int:
 
     _guard(args)
     api = ApifyApi()
+    print(f"Authentication mode: {api.auth_mode}"
+          + (" (credential injected by the HTTPS proxy; no token in this process)" if api.auth_mode == "proxy" else ""))
     try:
-        me = api.me()
+        me = api.verify_authentication()
     except ApifyHTTPError as e:
         print(f"AUTH FAILED: {e}")
         return 1

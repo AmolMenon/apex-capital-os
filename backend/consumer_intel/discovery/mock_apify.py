@@ -52,7 +52,7 @@ class FakeApifyTransport:
             return 401, {"error": {"type": "token-not-valid", "message": "Authentication token is not valid."}}
         path = unquote(urlsplit(url).path)
         if path == "/v2/users/me":
-            return 200, {"data": {"username": self.username, "plan": {"id": "FREE"}}}
+            return 200, {"data": {"id": f"user-{self.username}", "username": self.username, "plan": {"id": "FREE"}}}
         if path == "/v2/store":
             return 200, {"data": {"items": [{"username": "apify", "name": "google-search-scraper", "title": "Google Search"}]}}
         m = re.fullmatch(r"/v2/acts/([^/]+)/runs", path)

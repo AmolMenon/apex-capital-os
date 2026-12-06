@@ -29,7 +29,7 @@ from consumer_intel.apify.policy import FORBIDDEN_INPUT_FRAGMENTS, _norm, _walk
 from consumer_intel.discovery import adapters as AD
 from consumer_intel.discovery import discover as DS
 from consumer_intel.discovery.apify_api import (ApifyApi, ApifyConfigError, ApifyContractError, ApifyHTTPError,
-                                                token_configured)
+                                                auth_status)
 from consumer_intel.discovery.config import Limits, load_registry, limits as make_limits
 from core.config import settings
 from db.models import (CICollectionJob, CICompany, CIDiscoveryRun, CIItem, CIReviewMeta, CITerm)
@@ -98,9 +98,10 @@ def create_run(db, user_id: int, workspace_id: int, decision_id: int, inputs: di
                          limits=lim.as_dict(), spend_cap_usd=lim.max_spend_per_collection_usd, spend_usd=Decimal(0),
                          created_by=user_id, created_at=now, updated_at=now)
     if mode == "live":
-        if not token_configured():
+        auth = auth_status()
+        if not auth["configured"]:
             run.status, run.error, run.finished_at = "blocked_config", (
-                "APIFY_API_TOKEN is not set in the backend environment. No Apify Actor was started."), now
+                f"{auth['problem']}. No Apify Actor was started."), now
         else:
             if confirm_spend_usd is None or Decimal(str(confirm_spend_usd)) != lim.max_spend_per_collection_usd:
                 raise StartError("SPEND_NOT_CONFIRMED",
@@ -431,7 +432,9 @@ class Executor:
         accepted = sum(j.records_accepted for j in coll)
         failed_any = by["failed"] or by["blocked_budget"] or any(j.status == "failed" for j in jobs if j.phase == "discovery")
         if self.halt == "auth":
-            status, err = "failed", "Apify authentication failed (check APIFY_API_TOKEN)"
+            status, err = "failed", ("Apify authentication failed (check the credential the HTTPS proxy injects)"
+                                     if getattr(self.api, "auth_mode", "token") == "proxy"
+                                     else "Apify authentication failed (check APIFY_API_TOKEN)")
         elif accepted == 0:
             status, err = ("failed", "No consumer records were collected") if (by["failed"] or by["blocked_budget"]) \
                 else ("partial", "No consumer records were found in the available sources")

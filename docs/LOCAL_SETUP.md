@@ -371,7 +371,13 @@ On the deal page, three new controls follow the diligence workspace:
 - **Consumer intelligence — autonomous discovery (Apify):** a panel with the **DISCOVER CONSUMER REVIEWS** button.
 - **Investment Committee report:** a panel with **Generate IC Report**, versions, per-section regenerate and edit, evidence pop-ups, and PDF / DOCX export.
 
-**Without `APIFY_API_TOKEN`:**
+**Apify credential:** either `APIFY_API_TOKEN` in the backend's environment (local execution), or
+`APIFY_AUTH_MODE=proxy` where an HTTPS egress proxy injects the Apify credential (for example a managed cloud
+sandbox). In proxy mode the process holds no token, `HTTPS_PROXY` must be set, `APIFY_API_TOKEN` must not be set,
+and authentication is verified with `GET /v2/users/me` before the first Actor run. Check either mode, without
+starting any Actor, with `cd backend && python -m scripts.apify_live_test check`.
+
+**Without a credential:**
 - live runs are recorded as `blocked_config`, and no Actor is started;
 - **Mock** mode (development only) runs the same pipeline on labelled synthetic data.
 
