@@ -9,6 +9,15 @@
 
 **Results:** every figure in §11 comes from an actual run.
 
+## 0. Commits
+
+| Commit | Content |
+|---|---|
+| `3630375` | Apify consumer discovery: client, registry, adapters, discovery, orchestration, report, API, live-test CLI |
+| `379fcd8` | IC report generator |
+| `77657f8` | UI panels, financial-ingest button, valuation calculations, E2E demo and artefacts |
+| `3af06fe` | Boundary-guard declaration and defence in depth; docs (**final code commit**) |
+
 ## 1. Status at a glance
 
 | Capability | Implemented | Locally tested (real services) | Mock-tested | Live-tested |
@@ -254,19 +263,55 @@ Follow `docs/LOCAL_SETUP.md`, plus:
 
 ### 11.1 Tests
 
-TEST_RESULTS
+| Run | Commit | Tests | Passed | Failed | Skipped | Errors | pytest summary (verbatim) |
+|---|---|---|---|---|---|---|---|
+| Full backend suite (PostgreSQL 16, as `apex_app`) | `77657f8` | 1161 | 1161 | 0 | 0 | 0 | `1161 passed, 5736 warnings in 1062.14s (0:17:42)` |
+| Unit tier (`-m unit`) | `3af06fe` (final) | 728 | 728 | 0 | 0 | 0 | `728 passed, 433 deselected, 91 warnings in 15.48s` |
+| Sprint-focused PostgreSQL tests (discovery, IC reports, finance store, grants, boundaries) | `3af06fe` (final) | — | — | 0 | — | — | `60 passed in 51.68s` |
+
+New sprint tests in the full run: 27 (`tests/test_consumer_discovery.py`, `tests/test_ic_reports.py`). `77657f8` → `3af06fe` changes only: a two-line defence-in-depth check in `consumer_intel/discovery/runner.py`, the boundary-guard allow-list, and docs. The full suite also ran on the final commit in GitHub CI (§11.4).
 
 ### 11.2 Migration
 
-MIGRATION_RESULTS
+Fresh PostgreSQL 16 database (owner): upgrade head → downgrade -1 → upgrade head → current → check.
+
+```
+INFO  [alembic.runtime.migration] Running upgrade k7f8a9b0c1d2 -> l8a9b0c1d2e3, Consumer discovery runs, Apify collection jobs, review metadata, IC reports (delivery sprint)
+INFO  [alembic.runtime.migration] Running downgrade l8a9b0c1d2e3 -> k7f8a9b0c1d2, Consumer discovery runs, Apify collection jobs, review metadata, IC reports (delivery sprint)
+INFO  [alembic.runtime.migration] Running upgrade k7f8a9b0c1d2 -> l8a9b0c1d2e3, Consumer discovery runs, Apify collection jobs, review metadata, IC reports (delivery sprint)
+l8a9b0c1d2e3 (head)
+No new upgrade operations detected.
+mig_exit=0
+```
 
 ### 11.3 Static guards and frontend
 
-STATIC_RESULTS
+```
+No test or mock providers reachable from production entry points (outside documented runtime gates).
+Runtime DDL guard: OK (162 runtime modules, 4 allow-listed offline scripts)
+Migration classification: OK (/home/user/apex-capital-os/backend/alembic/versions)
+```
+
+Frontend: ESLint `lint_exit=0`, TypeScript `tsc_exit=0`, `next build` `build_exit=0`.
 
 ### 11.4 GitHub CI
 
-CI_RESULTS
+Check runs on the final commit `3af06fe` (push and pull-request events):
+
+| Job | Status | Conclusion | Completed |
+|---|---|---|---|
+| Backend tests (PostgreSQL), migrations, startup smoke, dependency audit | completed | success | 2026-12-06T13:18:09Z |
+| Backend tests (PostgreSQL), migrations, startup smoke, dependency audit | completed | success | 2026-12-06T13:19:05Z |
+| End-to-end smoke (browser + API on PostgreSQL as apex_app) | completed | success | 2026-12-06T13:19:52Z |
+| End-to-end smoke (browser + API on PostgreSQL as apex_app) | completed | success | 2026-12-06T13:21:12Z |
+| Frontend type check, lint, build, audit | completed | success | 2026-12-06T13:07:21Z |
+| Frontend type check, lint, build, audit | completed | success | 2026-12-06T13:07:31Z |
+| Rollback-target compatibility (R0 candidate: this commit) | completed | success | 2026-12-06T13:20:01Z |
+| Rollback-target compatibility (R0 candidate: this commit) | completed | success | 2026-12-06T13:20:44Z |
+| Rollback-target compatibility (main e19d756 (informational)) | completed | success | 2026-12-06T13:19:51Z |
+| Rollback-target compatibility (main e19d756 (informational)) | completed | success | 2026-12-06T13:20:33Z |
+| Static guards (production boundaries, runtime DDL, migration classification) | completed | success | 2026-12-06T13:06:57Z |
+| Static guards (production boundaries, runtime DDL, migration classification) | completed | success | 2026-12-06T13:06:58Z |
 
 ## 12. Known limitations
 
