@@ -184,6 +184,18 @@ def test_completeness_engine_on_the_workflow(brightleaf):
     assert [r["priority"] for r in reqs] == sorted(r["priority"] for r in reqs)
 
 
+def test_no_verified_fact_without_a_verbatim_record_quote(brightleaf):
+    s, run, store = brightleaf
+    cur = store.latest_many()
+    facts = [v for v in cur.values() if v.classification == "verified_fact"]
+    assert facts
+    ev = store.evidence_of(v.id for v in facts)
+    for v in facts:
+        recs = [e for e in ev.get(v.id, []) if e.quote and e.quote_verified and
+                s.get(m.EvSource, e.source_id).provenance in (None, "record")]
+        assert recs or v.verification == "analyst_verified", v.text
+
+
 def test_evidence_store_is_append_only_for_the_runtime_role(brightleaf):
     s, run, store = brightleaf
     for sql in ("UPDATE ev_statement_versions SET classification = 'verified_fact'",
@@ -223,8 +235,10 @@ FIN_V1 = _xlsx([("Metric", "FY2022", "FY2023"), ("Revenue (USD)", 1200000, 18000
 FIN_V2 = _xlsx([("Metric", "FY2022", "FY2023"), ("Revenue (USD)", 1200000, 1750000), ("COGS (USD)", 700000, 990000)])
 DOCS = {
     "Corvana_financials.xlsx": (FIN_V1, "record"),
-    "Corvana_deck.docx": (_docx(["Corvana Pet Foods: fresh premium dog food.", "FY2023 revenue of $2.0M."]),
+    "Corvana_deck.docx": (_docx(["Corvana Pet Foods: fresh premium dog food.", "FY2023 revenue of $2.0M.",
+                                 "Founded by Priya Raman (CEO), previously head of category at a pet retailer."]),
                           "presentation"),
+    "Corvana_management_accounts.docx": (_docx(["Management accounts: FY2023 revenue 1,900,000 USD."]), "record"),
     "Corvana_investor_update.docx": (_docx(["Investor update: FY2023 revenue of $2.0M, a record year."]),
                                      "presentation"),
     "Corvana_bank_letter.docx": (_docx(["Confirmed cash balance at 30 June 2024: $1.2M."]), "record"),
@@ -519,3 +533,96 @@ def test_tenancy_and_roles(client, corvana, api):   # noqa: F811
     s.commit()
     assert client.post(f"/api/v2/statements/{sid}/comments", headers=h, json={"text": "noted"}).status_code == 201
     assert settings.ENABLE_AUTH
+
+
+def test_completeness_distinguishes_every_state(client, corvana):
+    """One deal, every completeness state, and no requirement 'complete' merely because a
+    statement exists."""
+    s, h, did, ws, user = corvana
+    run = _run(s, user, did, ws)
+    fin = _financial(s, did)
+    seg_ma, src_ma = _seg(s, did, "Corvana_management_accounts.docx", "FY2023 revenue")
+    fin["figures"].append(_fig("FIN-FG5", "revenue", "FY2023", 1900000, seg_ma, "FY2023 revenue 1,900,000 USD"))
+    fin["sources"][str(seg_ma)] = src_ma
+    _save_and_project(s, run, fin)
+    seg_d, src_d = _seg(s, did, "Corvana_deck.docx", "Priya Raman")
+    quote = "Founded by Priya Raman (CEO), previously head of category at a pet retailer."
+    _save_and_project(s, run, {"stage": "founders", "title": "Founders", "sources": {str(seg_d): src_d},
+                               "people": [{"id": "TEAM-P1", "name": "Priya Raman", "role": "CEO",
+                                           "background": {"text": "Previously head of category at a pet retailer.",
+                                                          "basis": "management_claim",
+                                                          "evidence": [{"segment_id": seg_d, "quote": quote}]}}]})
+    # the analyst extracts the cash balance by hand from the bank letter (a verified record)
+    seg_b, _ = _seg(s, did, "Corvana_bank_letter.docx", "cash balance")
+    r = client.post(f"/api/v2/decisions/{did}/statements", headers=h, json={
+        "kind": "figure", "module": "financial", "metric": "cash_balance", "period": "2024-06",
+        "text": "Cash balance at 30 June 2024: $1.2M.", "value": 1200000, "unit": "currency",
+        "classification": "verified_fact", "reason": "manual extraction",
+        "evidence": [{"segment_id": seg_b, "quote": "Confirmed cash balance at 30 June 2024: $1.2M."}]})
+    assert r.status_code == 201
+    client.post(f"/api/v2/decisions/{did}/coverage/channel_mix/not-applicable", headers=h,
+                json={"reason": "single-channel D2C"})
+    rows, a = _assess(s, run)
+
+    def show(k):
+        c = rows[k]
+        return c.status, c.reasons
+
+    # evidence not present: nothing about burn anywhere in the documents
+    assert rows["burn"].status == "incomplete" and rows["burn"].reasons[0].startswith("not_found")
+    assert not rows["burn"].evidence_found
+    # evidence present but not extracted: the bank letter before the analyst stepped in is shown by
+    # test_scenarios_...; here the competition workstream has not run, the deck names nothing either
+    assert rows["named_competitors"].status == "not_started"
+    # extracted but not verified: the founder's background is self-reported only
+    assert show("founder_backgrounds_verified")[0] == "verification_pending"
+    assert rows["founder_backgrounds_verified"].extracted and not rows["founder_backgrounds_verified"].verified
+    assert rows["founders_identified"].status == "analysed"              # identified is not "verified"
+    # verified but not analysed: a verified cash balance exists, but runway cannot be computed
+    cash = rows["cash"]
+    assert cash.extracted and cash.verified and not cash.analysed and cash.status == "incomplete"
+    assert cash.reasons[0].startswith("analysis_incomplete: runway_months not computed")
+    # conflicting evidence requiring reconciliation: two company records disagree on FY2023 revenue
+    rev = rows["revenue_history"]
+    assert rev.status == "verification_pending" and rev.contradicted and rev.request["type"] == "reconciliation"
+    # not applicable
+    assert rows["channel_mix"].status == "not_applicable" and "single-channel" in rows["channel_mix"].reasons[0]
+    # never complete merely because a statement exists
+    for c in rows.values():
+        if c.answer_statements and c.status != "analysed":
+            assert not c.analysed
+    assert a.status == "incomplete"
+    in_matrix = {c.status for c in rows.values()}
+    assert {"incomplete", "verification_pending", "analysed", "not_applicable", "not_started"} <= in_matrix
+
+
+def test_present_but_not_extracted_before_any_analyst_action(corvana):
+    s, h, did, ws, user = corvana
+    run = _run(s, user, did, ws)
+    _save_and_project(s, run, _financial(s, did))
+    rows, _ = _assess(s, run)
+    cash = rows["cash"]
+    assert cash.status == "extraction_pending" and cash.evidence_found and not cash.extracted
+    assert any(loc.startswith("Corvana_bank_letter.docx") for loc in cash.candidate_locations)
+
+
+def test_cross_workspace_links_and_evidence_are_refused(client, corvana, api):   # noqa: F811
+    s, h, did, ws, user = corvana
+    run = _run(s, user, did, ws)
+    _save_and_project(s, run, _financial(s, did))
+    mine = EvidenceStore(s, ws, did).statements()[0]
+    hb, did_b = api("corvana-intruder")
+    seg, _ = _seg(s, did, "Corvana_bank_letter.docx", "cash balance")
+    # tenant B cannot cite tenant A's document segment, nor link to A's statement
+    r = client.post(f"/api/v2/decisions/{did_b}/statements", headers=hb, json={
+        "kind": "figure", "module": "financial", "text": "Borrowed evidence.", "classification": "verified_fact",
+        "reason": "probe", "evidence": [{"segment_id": seg, "quote": "Confirmed cash balance at 30 June 2024: $1.2M."}]})
+    assert r.json()["code"] == "UNKNOWN_SEGMENT"
+    r = client.post(f"/api/v2/decisions/{did_b}/statements", headers=hb, json={
+        "kind": "finding", "module": "financial", "text": "Linked to someone else's data.",
+        "classification": "analyst_interpretation", "reason": "probe",
+        "links": [{"to": mine.public_id, "relation": "derived_from"}]})
+    assert r.json()["code"] == "UNKNOWN_STATEMENT"
+    for path in (f"/api/v2/statements/{mine.public_id}/classification",):
+        assert client.post(path, headers=hb, json={"classification": "hypothesis", "reason": "probe"}).status_code == 404
+    assert client.get(f"/api/v2/decisions/{did}/information-requests", headers=hb).status_code == 404

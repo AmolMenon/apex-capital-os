@@ -213,10 +213,15 @@ def assess(db, workspace_id: int, decision_id: int, playbook_id: str, *, run: Di
     rows = []
     for q in requirements(pb):
         rows.append(_row(q, deal, stages_done, overrides.get(q.id), today, scan))
+    fingerprint = _fingerprint(rows, deal)
+    prev = latest_assessment(db, workspace_id, decision_id)
+    if prev is not None and (prev.summary or {}).get("fingerprint") == fingerprint and \
+            prev.playbook == f"{pb.id}@{pb.version}":
+        return prev                       # nothing changed: no new snapshot
     required_open = [r for r in rows if r["required"] and r["status"] not in ("analysed", "not_applicable")]
     summary = {"by_status": {}, "required": sum(r["required"] for r in rows), "required_open": len(required_open),
                "blocking_open": sum(r["impact"] == "blocking" for r in required_open),
-               "analyst_action_required": sum(r["analyst_action_required"] for r in rows)}
+               "analyst_action_required": sum(r["analyst_action_required"] for r in rows), "fingerprint": fingerprint}
     for r in rows:
         summary["by_status"][r["status"]] = summary["by_status"].get(r["status"], 0) + 1
     a = EvAssessment(public_id=str(uuid.uuid4()), workspace_id=workspace_id, decision_id=decision_id,
@@ -237,6 +242,15 @@ def assess(db, workspace_id: int, decision_id: int, playbook_id: str, *, run: Di
                           candidate_locations=r["candidates"], request=r["request"], created_at=clock()))
     db.flush()
     return a
+
+
+def _fingerprint(rows: list[dict], deal: "_Deal") -> str:
+    import hashlib
+    import json
+
+    stable = [{k: (sorted(deal.st[i].public_id for i in r["answers"]) if k == "answers" else r[k])
+               for k in sorted(r)} for r in rows]
+    return hashlib.sha256(json.dumps(stable, sort_keys=True, default=str).encode()).hexdigest()
 
 
 def _overrides(db, ws: int, dec: int) -> dict[str, EvEvent]:

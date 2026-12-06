@@ -40,6 +40,7 @@ class EvidenceStore:
     def __init__(self, db, workspace_id: int, decision_id: int, clock=utcnow):
         self.db, self.ws, self.decision_id, self.clock = db, workspace_id, decision_id, clock
         self._sources: dict[str, EvSource] = {}
+        self.link_created = False        # whether the last link() call created a new edge
 
     # ------------------------------------------------------------------ sources
     def source_for_version(self, version_public_id: str, source_class: str | None = None) -> EvSource:
@@ -127,8 +128,11 @@ class EvidenceStore:
     @staticmethod
     def content_hash(text_: str, value, unit, period, classification, verification, lifecycle, evidence: list[dict],
                      attributes: dict) -> str:
-        ev = sorted((e["source"].public_id, e.get("segment_id"), e.get("quote") or "", e.get("role", "supports"))
-                    for e in evidence)
+        # Evidence identity is WHAT was quoted, from WHICH bytes, WHERE: the source document's content
+        # hash (not its row id), the location label and the verbatim quote. Re-processing identical
+        # bytes or replaying an extraction yields the same identity; changed bytes do not.
+        ev = sorted((e["source"].content_sha256 or e["source"].public_id, e.get("anchor_label") or "",
+                     e.get("quote") or "", e.get("role", "supports")) for e in evidence)
         payload = {"t": text_, "v": _num(value), "u": unit, "p": period, "c": classification, "ver": verification,
                    "l": lifecycle, "e": ev, "a": {k: attributes[k] for k in sorted(attributes)
                                                     if k not in ("based_on_sha256", "analyst_review_required")}}
@@ -231,6 +235,7 @@ class EvidenceStore:
         if relation not in C.RELATIONS:
             raise ValueError("invalid relation")
         ln = self.db.query(EvLink).filter_by(from_statement_id=from_id, to_statement_id=to_id, relation=relation).first()
+        self.link_created = ln is None
         if ln is None:
             ln = EvLink(public_id=str(uuid.uuid4()), workspace_id=self.ws, decision_id=self.decision_id,
                         from_statement_id=from_id, to_statement_id=to_id, relation=relation, origin=origin,
@@ -331,6 +336,8 @@ class EvidenceStore:
 
     def set_verification(self, st: EvStatement, user_id: int, status: str, reason: str) -> EvStatementVersion:
         cur = self.latest(st.id)
+        if cur.verification == status:
+            return cur                    # no genuine change: no version, no event
         v = self._analyst_version(st, user_id, verification=status,
                                   change_reason=f"analyst set verification {cur.verification} -> {status}: {reason}")
         self.event({"analyst_verified": "verified", "rejected": "rejected", "disputed": "disputed",

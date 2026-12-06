@@ -46,7 +46,8 @@ def slug(s: str) -> str:
 def project_stage(db, run, stage: str, output: dict) -> dict:
     p = _Projector(db, run, stage, StageOutput.model_validate(output))
     counts = p.run()
-    p.store.event("stage_projected", f"run:{run.public_id}", detail={"stage": stage, **counts})
+    if counts["new_versions"] or counts["links"]:   # audit genuine changes only
+        p.store.event("stage_projected", f"run:{run.public_id}", detail={"stage": stage, **counts})
     return counts
 
 
@@ -114,7 +115,8 @@ class _Projector:
             return
         if relation in ("contradicts", "corroborates", "related"):
             a, b = min(a, b), max(a, b)
-        if self.store.link(a, b, relation, origin=origin, run_id=self.run_.id, note=note) is not None:
+        if self.store.link(a, b, relation, origin=origin, run_id=self.run_.id, note=note) is not None \
+                and self.store.link_created:
             self.counts["links"] += 1
 
     def stmt_class(self, s: Statement, evs: list[dict]) -> str:

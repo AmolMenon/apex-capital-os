@@ -305,7 +305,7 @@ def add_link(public_id: str, body: LinkIn, db: Session = Depends(get_db), user=D
     link = store.link(st.id, other.id, body.relation, origin="analyst", note=body.note, created_by=user.id)
     if link.id in store.retracted_links():
         store.event("link_restored", f"user:{user.id}", statement=st, link=link, user_id=user.id, comment=body.note)
-    else:
+    elif store.link_created:          # re-adding an existing active link is not a change
         store.event("link_added", f"user:{user.id}", statement=st, link=link, user_id=user.id, comment=body.note)
     db.commit()
     return {"id": link.public_id, "relation": link.relation}
