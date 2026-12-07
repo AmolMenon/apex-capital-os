@@ -1,0 +1,720 @@
+{
+  "beauty": {
+    "company": "Kesar Glow Naturals (synthetic)",
+    "sector": "Beauty & personal care",
+    "decision_id": 1,
+    "financial_facts": 168,
+    "calculations": 140,
+    "calc_warnings": [
+      "cm2",
+      "cm2_pct"
+    ],
+    "runway_months": "15.22435897435897435897435897",
+    "cac_latest": "277.7777777777777777777777778",
+    "tam_bottom_up": "66400000000",
+    "claimed_tam_check": {
+      "ratio": "4.518072289156626506024096386",
+      "claimed": "300000000000",
+      "bottom_up": "66400000000",
+      "claim_basis": "management_claim"
+    },
+    "exit_scenarios": [
+      {
+        "irr": 0.0,
+        "moic": "1",
+        "basis": "waterfall",
+        "invested": "60000000",
+        "proceeds": "60000000",
+        "scenario": "downside",
+        "exit_date": "2031-01-15",
+        "exit_value": "150000000",
+        "irr_status": "valid",
+        "probability": "0.3"
+      },
+      {
+        "irr": 0.2665153582,
+        "moic": "3.260869565217391304347826087",
+        "basis": "waterfall",
+        "invested": "60000000",
+        "proceeds": "195652173.9130434782608695652",
+        "scenario": "base",
+        "exit_date": "2031-01-15",
+        "exit_value": "900000000",
+        "irr_status": "valid",
+        "probability": "0.5"
+      },
+      {
+        "irr": 0.5408400246,
+        "moic": "8.695652173913043478260869567",
+        "basis": "waterfall",
+        "invested": "60000000",
+        "proceeds": "521739130.434782608695652174",
+        "scenario": "upside",
+        "exit_date": "2031-01-15",
+        "exit_value": "2400000000",
+        "irr_status": "valid",
+        "probability": "0.2"
+      }
+    ],
+    "risks_adopted": [
+      "Claimed market size is not supported by the bottom-up estimate"
+    ],
+    "report_status": "complete",
+    "recommendation": "FURTHER DILIGENCE REQUIRED",
+    "recommendation_reasons": [
+      "No completed diligence run: the business, market, financial and risk analysis has not been performed, so no investment decision can be supported."
+    ],
+    "conditions": [],
+    "pack_counts": {
+      "consumer": 28,
+      "calculation": 105,
+      "deal_record": 3,
+      "risk_register": 1,
+      "top_questions": 5,
+      "evidence_store": 0,
+      "red_team_rules": 3,
+      "financial_facts": 156,
+      "consumer_questions": 6,
+      "competitor_register": 2,
+      "information_requests": 0
+    },
+    "markdown_words": 17254,
+    "unavailable_blocks": 23,
+    "red_team_challenges": [
+      "The market size claimed in the materials is not supported by the bottom-up estimate; if the bottom-up figure is right, the exit and growth case built on the claimed market is overstated.",
+      "CAC is measured but lifetime value is not: there is no cohort evidence that customers repay their acquisition cost.",
+      "2 financial figure(s) rest on management claims and none is verified against audited accounts or bank records."
+    ],
+    "top_questions": [
+      "How does management answer the challenge that the market size claimed in the materials is not supported by the bottom-up estimate?",
+      "What evidence resolves the risk 'Claimed market size is not supported by the bottom-up estimate' and what is the mitigation?",
+      "How does management answer the challenge that CAC is measured but lifetime value is not?",
+      "How does management answer the challenge that 2 financial figure(s) rest on management claims and none is verified against audited accounts or bank records?",
+      "Explain cm2 (2025-04 to 2025-09, 6 period(s)): not reported and therefore not deducted: marketplace_commission, marketplace_fees"
+    ],
+    "review_state": "decided"
+  },
+  "electronics": {
+    "company": "Volt Audio (synthetic)",
+    "sector": "Consumer electronics",
+    "decision_id": 2,
+    "financial_facts": 168,
+    "calculations": 140,
+    "calc_warnings": [
+      "cm2",
+      "cm2_pct"
+    ],
+    "runway_months": "15.625",
+    "cac_latest": "250",
+    "tam_bottom_up": "33750000000",
+    "claimed_tam_check": {
+      "ratio": "3.555555555555555555555555556",
+      "claimed": "120000000000",
+      "bottom_up": "33750000000",
+      "claim_basis": "management_claim"
+    },
+    "exit_scenarios": [
+      {
+        "irr": 0.0,
+        "moic": "1",
+        "basis": "waterfall",
+        "invested": "150000000",
+        "proceeds": "150000000",
+        "scenario": "downside",
+        "exit_date": "2031-01-15",
+        "exit_value": "525000000",
+        "irr_status": "valid",
+        "probability": "0.3"
+      },
+      {
+        "irr": 0.2680936939,
+        "moic": "3.281249999999999999999999999",
+        "basis": "waterfall",
+        "invested": "150000000",
+        "proceeds": "492187499.9999999999999999999",
+        "scenario": "base",
+        "exit_date": "2031-01-15",
+        "exit_value": "3150000000",
+        "irr_status": "valid",
+        "probability": "0.5"
+      },
+      {
+        "irr": 0.5427602246,
+        "moic": "8.75",
+        "basis": "waterfall",
+        "invested": "150000000",
+        "proceeds": "1312500000",
+        "scenario": "upside",
+        "exit_date": "2031-01-15",
+        "exit_value": "8400000000",
+        "irr_status": "valid",
+        "probability": "0.2"
+      }
+    ],
+    "risks_adopted": [
+      "Claimed market size is not supported by the bottom-up estimate"
+    ],
+    "report_status": "complete",
+    "recommendation": "FURTHER DILIGENCE REQUIRED",
+    "recommendation_reasons": [
+      "No completed diligence run: the business, market, financial and risk analysis has not been performed, so no investment decision can be supported."
+    ],
+    "conditions": [],
+    "pack_counts": {
+      "consumer": 28,
+      "calculation": 105,
+      "deal_record": 3,
+      "risk_register": 1,
+      "top_questions": 5,
+      "evidence_store": 0,
+      "red_team_rules": 3,
+      "financial_facts": 156,
+      "consumer_questions": 6,
+      "competitor_register": 2,
+      "information_requests": 0
+    },
+    "markdown_words": 17271,
+    "unavailable_blocks": 23,
+    "red_team_challenges": [
+      "The market size claimed in the materials is not supported by the bottom-up estimate; if the bottom-up figure is right, the exit and growth case built on the claimed market is overstated.",
+      "CAC is measured but lifetime value is not: there is no cohort evidence that customers repay their acquisition cost.",
+      "2 financial figure(s) rest on management claims and none is verified against audited accounts or bank records."
+    ],
+    "top_questions": [
+      "How does management answer the challenge that the market size claimed in the materials is not supported by the bottom-up estimate?",
+      "What evidence resolves the risk 'Claimed market size is not supported by the bottom-up estimate' and what is the mitigation?",
+      "How does management answer the challenge that CAC is measured but lifetime value is not?",
+      "How does management answer the challenge that 2 financial figure(s) rest on management claims and none is verified against audited accounts or bank records?",
+      "Explain cm2 (2025-04 to 2025-09, 6 period(s)): not reported and therefore not deducted: marketplace_commission, marketplace_fees"
+    ],
+    "review_state": "decided"
+  },
+  "fnb": {
+    "company": "Tamarind Trail Foods (synthetic)",
+    "sector": "Food & beverage",
+    "decision_id": 3,
+    "financial_facts": 168,
+    "calculations": 140,
+    "calc_warnings": [
+      "cm2",
+      "cm2_pct"
+    ],
+    "runway_months": "5.208333333333333333333333333",
+    "cac_latest": "277.7777777777777777777777778",
+    "tam_bottom_up": "51840000000",
+    "claimed_tam_check": {
+      "ratio": "4.822530864197530864197530864",
+      "claimed": "250000000000",
+      "bottom_up": "51840000000",
+      "claim_basis": "management_claim"
+    },
+    "exit_scenarios": [
+      {
+        "irr": 0.0,
+        "moic": "1",
+        "basis": "waterfall",
+        "invested": "80000000",
+        "proceeds": "80000000",
+        "scenario": "downside",
+        "exit_date": "2031-01-15",
+        "exit_value": "200000000",
+        "irr_status": "valid",
+        "probability": "0.3"
+      },
+      {
+        "irr": 0.2665153582,
+        "moic": "3.260869565217391304347826088",
+        "basis": "waterfall",
+        "invested": "80000000",
+        "proceeds": "260869565.217391304347826087",
+        "scenario": "base",
+        "exit_date": "2031-01-15",
+        "exit_value": "1200000000",
+        "irr_status": "valid",
+        "probability": "0.5"
+      },
+      {
+        "irr": 0.5408400246,
+        "moic": "8.695652173913043478260869565",
+        "basis": "waterfall",
+        "invested": "80000000",
+        "proceeds": "695652173.9130434782608695652",
+        "scenario": "upside",
+        "exit_date": "2031-01-15",
+        "exit_value": "3200000000",
+        "irr_status": "valid",
+        "probability": "0.2"
+      }
+    ],
+    "risks_adopted": [
+      "Runway of 5.2 months at the recent burn",
+      "Claimed market size is not supported by the bottom-up estimate"
+    ],
+    "report_status": "complete",
+    "recommendation": "FURTHER DILIGENCE REQUIRED",
+    "recommendation_reasons": [
+      "No completed diligence run: the business, market, financial and risk analysis has not been performed, so no investment decision can be supported."
+    ],
+    "conditions": [],
+    "pack_counts": {
+      "consumer": 28,
+      "calculation": 105,
+      "deal_record": 3,
+      "risk_register": 2,
+      "top_questions": 5,
+      "evidence_store": 0,
+      "red_team_rules": 4,
+      "financial_facts": 156,
+      "consumer_questions": 6,
+      "competitor_register": 1,
+      "information_requests": 0
+    },
+    "markdown_words": 17416,
+    "unavailable_blocks": 22,
+    "red_team_challenges": [
+      "The market size claimed in the materials is not supported by the bottom-up estimate; if the bottom-up figure is right, the exit and growth case built on the claimed market is overstated.",
+      "Runway is 5.2 months; the company may need to raise before milestones that would justify the proposed valuation are reached, so the round may be followed by a down or bridge round.",
+      "CAC is measured but lifetime value is not: there is no cohort evidence that customers repay their acquisition cost.",
+      "2 financial figure(s) rest on management claims and none is verified against audited accounts or bank records."
+    ],
+    "top_questions": [
+      "What evidence resolves the risk 'Runway of 5.2 months at the recent burn' and what is the mitigation?",
+      "How does management answer the challenge that the market size claimed in the materials is not supported by the bottom-up estimate?",
+      "How does management answer the challenge that runway is 5.2 months?",
+      "What evidence resolves the risk 'Claimed market size is not supported by the bottom-up estimate' and what is the mitigation?",
+      "How does management answer the challenge that CAC is measured but lifetime value is not?"
+    ],
+    "review_state": "decided"
+  },
+  "pet": {
+    "company": "Orbit Pet Nutrition (synthetic)",
+    "sector": "Pet care",
+    "decision_id": 4,
+    "financial_facts": 168,
+    "calculations": 140,
+    "calc_warnings": [],
+    "runway_months": "7.8125",
+    "cac_latest": "388.8888888888888888888888889",
+    "tam_bottom_up": "27648000000",
+    "claimed_tam_check": {
+      "ratio": "2.893518518518518518518518519",
+      "claimed": "80000000000",
+      "bottom_up": "27648000000",
+      "claim_basis": "management_claim"
+    },
+    "exit_scenarios": [
+      {
+        "irr": 0.0,
+        "moic": "0.9999999999999999999999999996",
+        "basis": "waterfall",
+        "invested": "50000000",
+        "proceeds": "49999999.99999999999999999998",
+        "scenario": "downside",
+        "exit_date": "2031-01-15",
+        "exit_value": "100000000",
+        "irr_status": "valid",
+        "probability": "0.3"
+      },
+      {
+        "irr": 0.2651439334,
+        "moic": "3.243243243243243243243243244",
+        "basis": "waterfall",
+        "invested": "50000000",
+        "proceeds": "162162162.1621621621621621622",
+        "scenario": "base",
+        "exit_date": "2031-01-15",
+        "exit_value": "600000000",
+        "irr_status": "valid",
+        "probability": "0.5"
+      },
+      {
+        "irr": 0.5391715519,
+        "moic": "8.648648648648648648648648652",
+        "basis": "waterfall",
+        "invested": "50000000",
+        "proceeds": "432432432.4324324324324324326",
+        "scenario": "upside",
+        "exit_date": "2031-01-15",
+        "exit_value": "1600000000",
+        "irr_status": "valid",
+        "probability": "0.2"
+      }
+    ],
+    "risks_adopted": [
+      "Runway of 7.8 months at the recent burn",
+      "Negative contribution after marketing (CM3) in 2025-09",
+      "Claimed market size is not supported by the bottom-up estimate"
+    ],
+    "report_status": "complete",
+    "recommendation": "FURTHER DILIGENCE REQUIRED",
+    "recommendation_reasons": [
+      "No completed diligence run: the business, market, financial and risk analysis has not been performed, so no investment decision can be supported."
+    ],
+    "conditions": [],
+    "pack_counts": {
+      "consumer": 28,
+      "calculation": 105,
+      "deal_record": 3,
+      "risk_register": 3,
+      "top_questions": 5,
+      "evidence_store": 0,
+      "red_team_rules": 5,
+      "financial_facts": 156,
+      "consumer_questions": 6,
+      "competitor_register": 1,
+      "information_requests": 0
+    },
+    "markdown_words": 17301,
+    "unavailable_blocks": 22,
+    "red_team_challenges": [
+      "The market size claimed in the materials is not supported by the bottom-up estimate; if the bottom-up figure is right, the exit and growth case built on the claimed market is overstated.",
+      "Runway is 7.8 months; the company may need to raise before milestones that would justify the proposed valuation are reached, so the round may be followed by a down or bridge round.",
+      "Contribution after marketing is negative in 2025-09; growth funded by this round may enlarge losses rather than reach scale economies.",
+      "CAC is measured but lifetime value is not: there is no cohort evidence that customers repay their acquisition cost.",
+      "2 financial figure(s) rest on management claims and none is verified against audited accounts or bank records."
+    ],
+    "top_questions": [
+      "What evidence resolves the risk 'Runway of 7.8 months at the recent burn' and what is the mitigation?",
+      "What evidence resolves the risk 'Negative contribution after marketing (CM3) in 2025-09' and what is the mitigation?",
+      "How does management answer the challenge that the market size claimed in the materials is not supported by the bottom-up estimate?",
+      "How does management answer the challenge that runway is 7.8 months?",
+      "How does management answer the challenge that contribution after marketing is negative in 2025-09?"
+    ],
+    "review_state": "decided"
+  },
+  "health": {
+    "company": "Sattva Health Labs (synthetic)",
+    "sector": "Consumer health",
+    "decision_id": 5,
+    "financial_facts": 168,
+    "calculations": 140,
+    "calc_warnings": [
+      "cm2",
+      "cm2_pct"
+    ],
+    "runway_months": "20.83333333333333333333333333",
+    "cac_latest": "333.3333333333333333333333333",
+    "tam_bottom_up": "56700000000",
+    "claimed_tam_check": {
+      "ratio": "7.054673721340388007054673721",
+      "claimed": "400000000000",
+      "bottom_up": "56700000000",
+      "claim_basis": "management_claim"
+    },
+    "exit_scenarios": [
+      {
+        "irr": 0.0,
+        "moic": "1",
+        "basis": "waterfall",
+        "invested": "70000000",
+        "proceeds": "70000000",
+        "scenario": "downside",
+        "exit_date": "2031-01-15",
+        "exit_value": "175000000",
+        "irr_status": "valid",
+        "probability": "0.3"
+      },
+      {
+        "irr": 0.2665153582,
+        "moic": "3.260869565217391304347826087",
+        "basis": "waterfall",
+        "invested": "70000000",
+        "proceeds": "228260869.5652173913043478261",
+        "scenario": "base",
+        "exit_date": "2031-01-15",
+        "exit_value": "1050000000",
+        "irr_status": "valid",
+        "probability": "0.5"
+      },
+      {
+        "irr": 0.5408400246,
+        "moic": "8.695652173913043478260869566",
+        "basis": "waterfall",
+        "invested": "70000000",
+        "proceeds": "608695652.1739130434782608696",
+        "scenario": "upside",
+        "exit_date": "2031-01-15",
+        "exit_value": "2800000000",
+        "irr_status": "valid",
+        "probability": "0.2"
+      }
+    ],
+    "risks_adopted": [
+      "Negative contribution after marketing (CM3) in 2025-09",
+      "Claimed market size is not supported by the bottom-up estimate"
+    ],
+    "report_status": "complete",
+    "recommendation": "FURTHER DILIGENCE REQUIRED",
+    "recommendation_reasons": [
+      "No completed diligence run: the business, market, financial and risk analysis has not been performed, so no investment decision can be supported."
+    ],
+    "conditions": [],
+    "pack_counts": {
+      "consumer": 28,
+      "calculation": 105,
+      "deal_record": 3,
+      "risk_register": 2,
+      "top_questions": 5,
+      "evidence_store": 0,
+      "red_team_rules": 4,
+      "financial_facts": 156,
+      "consumer_questions": 6,
+      "competitor_register": 1,
+      "information_requests": 0
+    },
+    "markdown_words": 17379,
+    "unavailable_blocks": 22,
+    "red_team_challenges": [
+      "The market size claimed in the materials is not supported by the bottom-up estimate; if the bottom-up figure is right, the exit and growth case built on the claimed market is overstated.",
+      "Contribution after marketing is negative in 2025-09; growth funded by this round may enlarge losses rather than reach scale economies.",
+      "CAC is measured but lifetime value is not: there is no cohort evidence that customers repay their acquisition cost.",
+      "2 financial figure(s) rest on management claims and none is verified against audited accounts or bank records."
+    ],
+    "top_questions": [
+      "What evidence resolves the risk 'Negative contribution after marketing (CM3) in 2025-09' and what is the mitigation?",
+      "How does management answer the challenge that the market size claimed in the materials is not supported by the bottom-up estimate?",
+      "How does management answer the challenge that contribution after marketing is negative in 2025-09?",
+      "What evidence resolves the risk 'Claimed market size is not supported by the bottom-up estimate' and what is the mitigation?",
+      "How does management answer the challenge that CAC is measured but lifetime value is not?"
+    ],
+    "review_state": "decided"
+  },
+  "marketplace": {
+    "company": "Bazaar Kart (synthetic)",
+    "sector": "Marketplace",
+    "decision_id": 6,
+    "financial_facts": 168,
+    "calculations": 140,
+    "calc_warnings": [],
+    "runway_months": "20.83333333333333333333333333",
+    "cac_latest": "305.5555555555555555555555556",
+    "tam_bottom_up": "38880000000",
+    "claimed_tam_check": {
+      "ratio": "5.144032921810699588477366255",
+      "claimed": "200000000000",
+      "bottom_up": "38880000000",
+      "claim_basis": "management_claim"
+    },
+    "exit_scenarios": [
+      {
+        "irr": 0.0,
+        "moic": "1",
+        "basis": "waterfall",
+        "invested": "100000000",
+        "proceeds": "100000000",
+        "scenario": "downside",
+        "exit_date": "2031-01-15",
+        "exit_value": "300000000",
+        "irr_status": "valid",
+        "probability": "0.3"
+      },
+      {
+        "irr": 0.2674346195,
+        "moic": "3.272727272727272727272727272",
+        "basis": "waterfall",
+        "invested": "100000000",
+        "proceeds": "327272727.2727272727272727272",
+        "scenario": "base",
+        "exit_date": "2031-01-15",
+        "exit_value": "1800000000",
+        "irr_status": "valid",
+        "probability": "0.5"
+      },
+      {
+        "irr": 0.541958396,
+        "moic": "8.72727272727272727272727273",
+        "basis": "waterfall",
+        "invested": "100000000",
+        "proceeds": "872727272.727272727272727273",
+        "scenario": "upside",
+        "exit_date": "2031-01-15",
+        "exit_value": "4800000000",
+        "irr_status": "valid",
+        "probability": "0.2"
+      }
+    ],
+    "risks_adopted": [
+      "Claimed market size is not supported by the bottom-up estimate"
+    ],
+    "report_status": "complete",
+    "recommendation": "FURTHER DILIGENCE REQUIRED",
+    "recommendation_reasons": [
+      "No completed diligence run: the business, market, financial and risk analysis has not been performed, so no investment decision can be supported."
+    ],
+    "conditions": [],
+    "pack_counts": {
+      "consumer": 28,
+      "calculation": 105,
+      "deal_record": 3,
+      "risk_register": 1,
+      "top_questions": 4,
+      "evidence_store": 0,
+      "red_team_rules": 3,
+      "financial_facts": 156,
+      "consumer_questions": 6,
+      "competitor_register": 2,
+      "information_requests": 0
+    },
+    "markdown_words": 16709,
+    "unavailable_blocks": 23,
+    "red_team_challenges": [
+      "The market size claimed in the materials is not supported by the bottom-up estimate; if the bottom-up figure is right, the exit and growth case built on the claimed market is overstated.",
+      "CAC is measured but lifetime value is not: there is no cohort evidence that customers repay their acquisition cost.",
+      "2 financial figure(s) rest on management claims and none is verified against audited accounts or bank records."
+    ],
+    "top_questions": [
+      "How does management answer the challenge that the market size claimed in the materials is not supported by the bottom-up estimate?",
+      "What evidence resolves the risk 'Claimed market size is not supported by the bottom-up estimate' and what is the mitigation?",
+      "How does management answer the challenge that CAC is measured but lifetime value is not?",
+      "How does management answer the challenge that 2 financial figure(s) rest on management claims and none is verified against audited accounts or bank records?"
+    ],
+    "review_state": "decided"
+  },
+  "subscription": {
+    "company": "Brewbox Club (synthetic)",
+    "sector": "Food & beverage",
+    "decision_id": 7,
+    "financial_facts": 168,
+    "calculations": 140,
+    "calc_warnings": [],
+    "runway_months": "38.19444444444444444444444444",
+    "cac_latest": "222.2222222222222222222222222",
+    "tam_bottom_up": "27000000000",
+    "claimed_tam_check": {
+      "ratio": "1.111111111111111111111111111",
+      "claimed": "30000000000",
+      "bottom_up": "27000000000",
+      "claim_basis": "management_claim"
+    },
+    "exit_scenarios": [
+      {
+        "irr": 0.0,
+        "moic": "1",
+        "basis": "waterfall",
+        "invested": "40000000",
+        "proceeds": "40000000",
+        "scenario": "downside",
+        "exit_date": "2031-01-15",
+        "exit_value": "120000000",
+        "irr_status": "valid",
+        "probability": "0.3"
+      },
+      {
+        "irr": 0.2674346195,
+        "moic": "3.272727272727272727272727272",
+        "basis": "waterfall",
+        "invested": "40000000",
+        "proceeds": "130909090.9090909090909090909",
+        "scenario": "base",
+        "exit_date": "2031-01-15",
+        "exit_value": "720000000",
+        "irr_status": "valid",
+        "probability": "0.5"
+      },
+      {
+        "irr": 0.541958396,
+        "moic": "8.727272727272727272727272725",
+        "basis": "waterfall",
+        "invested": "40000000",
+        "proceeds": "349090909.090909090909090909",
+        "scenario": "upside",
+        "exit_date": "2031-01-15",
+        "exit_value": "1920000000",
+        "irr_status": "valid",
+        "probability": "0.2"
+      }
+    ],
+    "risks_adopted": [],
+    "report_status": "complete",
+    "recommendation": "FURTHER DILIGENCE REQUIRED",
+    "recommendation_reasons": [
+      "No completed diligence run: the business, market, financial and risk analysis has not been performed, so no investment decision can be supported."
+    ],
+    "conditions": [],
+    "pack_counts": {
+      "consumer": 29,
+      "calculation": 105,
+      "deal_record": 3,
+      "top_questions": 2,
+      "evidence_store": 0,
+      "red_team_rules": 2,
+      "financial_facts": 156,
+      "consumer_questions": 6,
+      "competitor_register": 1,
+      "information_requests": 0
+    },
+    "markdown_words": 16444,
+    "unavailable_blocks": 24,
+    "red_team_challenges": [
+      "CAC is measured but lifetime value is not: there is no cohort evidence that customers repay their acquisition cost.",
+      "2 financial figure(s) rest on management claims and none is verified against audited accounts or bank records."
+    ],
+    "top_questions": [
+      "How does management answer the challenge that CAC is measured but lifetime value is not?",
+      "How does management answer the challenge that 2 financial figure(s) rest on management claims and none is verified against audited accounts or bank records?"
+    ],
+    "review_state": "decided"
+  },
+  "brightleaf": {
+    "company": "Brightleaf Oat Co.",
+    "decision_id": 8,
+    "diligence_run": "succeeded",
+    "calculations": 0,
+    "calc_warnings": [],
+    "runway_months": null,
+    "cac_latest": null,
+    "risks_adopted": [
+      "Market size not independently estimated",
+      "Competitive landscape not assessed"
+    ],
+    "report_status": "complete",
+    "recommendation": "FURTHER DILIGENCE REQUIRED",
+    "recommendation_reasons": [
+      "Diligence workflow recommendation: FURTHER DILIGENCE REQUIRED",
+      "Capped by: Decision-critical information missing: Current cash balance (GAP-financial-cash)",
+      "Capped by: Decision-critical information missing: Deal-breaker check not possible: less than six months of cash runway (GAP-check-short_runway)",
+      "Capped by: 7 distinct unresolved high-severity issues; more than 3 cannot credibly be handled as investment conditions",
+      "Capped by: High-severity issue: Single co-packer dependency: All production depends on PackRight Foods under an annually renewing contract. (RISK-R1)",
+      "Capped by: High-severity issue: In-period gross profit per customer below acquisition cost: period_gp_per_customer_to_cac for FY2025 is 0.93. (M-period_gp_per_customer_to_cac-FY2025)",
+      "Capped by: High-severity issue: Negative contribution after marketing and fulfilment: contribution_margin for FY2025 is -0.0300. (M-contribution_margin-FY2025)",
+      "Capped by: High-severity issue: Unresolved source conflict: Management's oat-snack SAM ($6.5B) exceeds the third-party estimate of category sales ($5.1B). (MKT-C1)",
+      "Capped by: High-severity issue: Unresolved source conflict: The deck claims 45% of customers buy again within 90 days; the workbook shows 17,980 repeat customers out of 58,000 active in FY2025. (COM-C1)",
+      "Capped by: High-severity issue: Unresolved source conflict: Sources disagree on active_customers for FY2025: 58000 (data_room, COM-FG4), 62000 (presentation, COM-FG5). (COM-C2)",
+      "Capped by: High-severity issue: Unresolved source conflict: Sources disagree on revenue for FY2025: 4200000 (presentation, FIN-FG13), 3600000 (data_room, FIN-FG2). (FIN-C1)",
+      "Consumer intelligence is SYNTHETIC demo data and carries no weight in this decision."
+    ],
+    "conditions": [
+      "Reconciled FY2025 revenue and customer counts",
+      "Bank-verified cash balance and 12-month cash forecast before closing",
+      "Qualification of a second co-packer",
+      "Reconcile the conflicting figures before closing: Sources disagree on active_customers for FY2025: 58000 (data_room, COM-FG4), 62000 (presentation, COM-FG5). (COM-C2)",
+      "Reconcile the conflicting figures before closing: Sources disagree on revenue for FY2025: 4200000 (presentation, FIN-FG13), 3600000 (data_room, FIN-FG2). (FIN-C1)",
+      "Provide: current cash balance. (GAP-financial-cash)",
+      "Provide the inputs for runway_months so that the 'Less than six months of cash runway' check can be run. (GAP-check-short_runway)"
+    ],
+    "pack_counts": {
+      "consumer": 28,
+      "deal_record": 1,
+      "risk_register": 2,
+      "top_questions": 5,
+      "evidence_store": 116,
+      "red_team_rules": 1,
+      "financial_facts": 0,
+      "consumer_questions": 6,
+      "information_requests": 7
+    },
+    "markdown_words": 11627,
+    "unavailable_blocks": 7,
+    "red_team_challenges": [
+      "4 contradiction(s) between sources are unresolved; the figures of record may change."
+    ],
+    "top_questions": [
+      "What evidence resolves the risk 'Market size not independently estimated' and what is the mitigation?",
+      "What evidence resolves the risk 'Competitive landscape not assessed' and what is the mitigation?",
+      "How does management answer the challenge that 4 contradiction(s) between sources are unresolved?",
+      "Current cash balance \u2014 Provide: Current cash balance.",
+      "Reported revenue \u2014 Explain the discrepancy between the company's own materials and better-sourced evidence for: Reported revenue."
+    ],
+    "review_state": "decided"
+  }
+}
