@@ -16,6 +16,16 @@ services:
       # 503 LLM_NOT_CONFIGURED instead of canned output.
       - key: APEX_LLM_MODE
         value: live
+      # Owner approval recorded 2026-12-07: live external AI may receive deal data (llm_gateway deal-data guard).
+      - key: APEX_EXTERNAL_LLM_DEAL_DATA_AUTHORISED
+        value: "true"
+      # Owner approval recorded 2026-12-07: live Apify consumer discovery. The token is a dashboard secret, never
+      # committed. Every run still needs an in-app spend confirmation and stays inside the unchanged policy:
+      # USD 15 hard global ceiling, USD 5 per company, USD 2 per collection, 25 records / USD 0.25 while a
+      # platform's terms are unverified, single-use approvals, no retry of an ambiguous paid start. The legacy
+      # connector (CI_LIVE_COLLECTION / APIFY_TOTAL_BUDGET_USD) stays disabled.
+      - key: APIFY_API_TOKEN
+        sync: false
       - key: DATABASE_URL
         fromDatabase:
           name: apex-postgres
