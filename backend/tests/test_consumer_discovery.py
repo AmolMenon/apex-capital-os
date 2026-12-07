@@ -59,7 +59,7 @@ def test_auth_header_start_poll_and_paginated_dataset():
     run = api_.start_run(A["reddit"], {"searches": ["x"]}, max_items=600, timeout_s=60, memory_mb=512, max_charge_usd=0.5)
     assert run.status == "READY" and run.dataset_id
     method, url, params = t.log[-1]
-    assert method == "POST" and url.endswith("/v2/acts/trudax~reddit-scraper-lite/runs")
+    assert method == "POST" and url.endswith("/v2/acts/clearpath~reddit-search-scraper/runs")
     assert params["maxItems"] == 600 and params["maxTotalChargeUsd"] == "0.5000" and params["timeout"] == 60
     fin = api_.wait_for_run(run.run_id, deadline_s=600, poll_s=1)
     assert (fin.status, fin.usage_usd) == ("SUCCEEDED", 0.12)
@@ -210,6 +210,12 @@ INPUTS = {"brand": "Brightleaf Oat Co", "website": "https://www.brightleafoats.e
           "category": "food", "competitors": ["Competitor Alpha Oats"], "geography": "IN"}
 
 
+# A collection-specific approval for the brand query on the reviewed Reddit Actor (live-path tests).
+LIVE_APPROVAL = {"ref": "TEST-LIVE-1", "approved_on": "2026-12-07", "brand": INPUTS["brand"], "source_kind": "reddit",
+                 "actor_id": REG["reddit"].actor_id, "scope": [f'"{INPUTS["brand"]}"'], "max_records": 10,
+                 "max_spend_usd": "0.05", "cost_responsibility": "developer_pays_platform"}
+
+
 def run_with(t, scripts, *, mode="mock", lim=None, inputs=None, token=TOKEN):
     s = _session()
     run = OR.create_run(s, t.user.id, t.ws, t.decision, dict(inputs or INPUTS), mode, lim)
@@ -326,7 +332,12 @@ def test_live_run_requires_explicit_spend_confirmation_and_company_cap(tenant, m
         OR.create_run(s, tenant.user.id, tenant.ws, tenant.decision, dict(INPUTS), "live")
     assert e.value.code == "SPEND_NOT_CONFIRMED"
     s.rollback()
-    run = OR.create_run(s, tenant.user.id, tenant.ws, tenant.decision, dict(INPUTS), "live", None, "2.00")
+    with pytest.raises(OR.StartError) as e:
+        OR.create_run(s, tenant.user.id, tenant.ws, tenant.decision, dict(INPUTS), "live", None, "2.00")
+    assert e.value.code == "APPROVAL_REQUIRED"                 # collection-specific approval (collection policy)
+    s.rollback()
+    run = OR.create_run(s, tenant.user.id, tenant.ws, tenant.decision, dict(INPUTS), "live", None, "2.00",
+                        approvals=[LIVE_APPROVAL])
     assert run.status == "queued" and Decimal(run.spend_cap_usd) == Decimal("2.00")
     sc = synthetic_scenario(INPUTS["brand"], INPUTS["products"], INPUTS["competitors"], INPUTS["website"])
     api_ = ApifyApi(TOKEN, transport=FakeApifyTransport(sc, token=TOKEN), sleep=lambda x: None)
@@ -376,7 +387,10 @@ def test_api_mock_run_reviews_report_and_exports(client, api, monkeypatch):
     hb, _ = api("cd-api-b")
     st = client.get("/api/v2/consumer-discovery/status", headers=h).json()
     assert st["apify_token_configured"] is False and st["live_collection_verified"] is False and st["mock_available"]
-    assert st["actors"]["reddit"]["actor_id"] == "trudax/reddit-scraper-lite"
+    assert st["actors"]["reddit"]["actor_id"] == "clearpath/reddit-search-scraper"
+    assert st["actors"]["reddit"]["pricing"]["cost_responsibility"] == "developer_pays_platform"
+    assert st["actors"]["amazon_reviews"]["pricing"]["reviewed"] is False
+    assert st["collection_policy"]["hard_spend_ceiling_usd"] == "15.00"
     live = client.post(f"/api/v2/decisions/{did}/consumer-discovery/runs", headers=h,
                        json={"brand": "Brightleaf Oat Co", "mode": "live"})
     assert live.status_code == 202 and live.json()["status"] == "blocked_config"

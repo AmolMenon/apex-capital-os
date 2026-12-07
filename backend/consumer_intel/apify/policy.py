@@ -1,11 +1,11 @@
-"""Apify governance: which Actors, inputs and outputs are acceptable.
+"""Apify governance for the generic, mapping-based Apify connector.
 
-Policy (approved): Apify may collect ONLY from sources already permitted by the Consumer
-Intelligence policy (YouTube public comments, approved allowlisted websites/forums,
-RSS-compatible sources). It is never used for the declared coverage gaps (third-party
-Instagram/Facebook, X, TikTok, LinkedIn, marketplaces, ...). Free, pay-per-result or
-pay-per-event Actors (no rentals), pinned builds, a per-run charge cap within the total
-budget, no proxies, no logins/cookies, no fingerprinting or stealth.
+The authoritative policy is consumer_intel.collection_policy. This generic connector has no per-platform
+adapters, terms checks or pricing review, so the collection policy limits it to YouTube and allowlisted
+open-web sites (collection_policy.GENERIC_CONNECTOR_SOURCES). Reddit, Instagram and marketplaces are
+collected only through the dedicated, reviewed Actors of consumer_intel.discovery, each under a
+collection-specific approval. Free, pay-per-result or pay-per-event Actors (no rentals), pinned builds, a
+per-run charge cap within the total budget, no proxies, no logins/cookies, no fingerprinting or stealth.
 """
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ import re
 from typing import Any, Iterable, Optional
 from urllib.parse import unquote, urlsplit
 
+from consumer_intel import collection_policy as CP
 from consumer_intel.connectors.base import parse_time
 from consumer_intel.connectors.feeds import platform_for
 from consumer_intel.fetcher import PolicyBlocked
@@ -24,12 +25,9 @@ BUILD_RX = re.compile(r"^\d+\.\d+(\.\d+)?$")                     # pinned versio
 PLATFORM_HOSTS = {"youtube": {"youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be"}}
 SITE_PLATFORMS = {"web", "forums", "rss", "blogs", "news"}       # require approved allowlist domains
 PERMITTED_PLATFORMS = set(PLATFORM_HOSTS) | SITE_PLATFORMS
-GAP_HOST_SUFFIXES = ("instagram.com", "facebook.com", "fb.com", "x.com", "twitter.com", "tiktok.com",
-                     "linkedin.com", "amazon.in", "amazon.com", "flipkart.com", "nykaa.com", "myntra.com",
-                     "trustpilot.com", "t.me", "telegram.org", "threads.net")
-FORBIDDEN_INPUT_FRAGMENTS = ("proxy", "cookie", "session", "login", "password", "credential", "fingerprint",
-                             "stealth", "useragent", "captcha", "residential", "headers", "authorization",
-                             "bypass", "evasion", "antiblock", "antibot")
+# Hosts this generic connector refuses (outside the policy, or reserved for dedicated reviewed Actors).
+GAP_HOST_SUFFIXES = CP.GENERIC_CONNECTOR_REFUSED_HOSTS
+FORBIDDEN_INPUT_FRAGMENTS = CP.FORBIDDEN_INPUT_FRAGMENTS
 PRICING_MODELS = ("free", "pay_per_result", "pay_per_event")
 CONFIRMATIONS = ("pricing_verified", "no_proxy", "no_login_or_cookies", "no_fingerprinting_or_stealth",
                  "terms_permit_collection", "implementation_reviewed")

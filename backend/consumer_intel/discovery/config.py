@@ -13,6 +13,8 @@ from dataclasses import asdict, dataclass, replace
 from decimal import Decimal
 from typing import Optional
 
+from consumer_intel.collection_policy import HARD_SPEND_CEILING_USD, DeclaredPricing
+
 DEFAULT_FILE = pathlib.Path(__file__).with_name("actors.json")
 
 
@@ -29,6 +31,7 @@ class ActorSpec:
     memory_mb: int
     max_charge_usd: Decimal
     enabled: bool
+    pricing: DeclaredPricing = DeclaredPricing(None, None, None)   # reviewed pricing declaration
 
 
 def load_registry() -> tuple[dict[str, ActorSpec], dict[str, str]]:
@@ -37,9 +40,12 @@ def load_registry() -> tuple[dict[str, ActorSpec], dict[str, str]]:
     out = {}
     for key, a in data["actors"].items():
         actor_id = os.environ.get(f"APEX_APIFY_ACTOR_{key.upper()}") or a["actor_id"]
+        # A reviewed pricing declaration belongs to one Actor: an overridden Actor ID is unreviewed.
+        pricing = DeclaredPricing.parse(a.get("pricing")) if actor_id == a["actor_id"] else DeclaredPricing(
+            None, None, None)
         out[key] = ActorSpec(key, actor_id, a["purpose"], a["platform"], a["input_builder"], a["adapter"],
                              int(a["max_items"]), int(a["timeout_s"]), int(a["memory_mb"]),
-                             Decimal(str(a["max_charge_usd"])), bool(a.get("enabled", True)))
+                             Decimal(str(a["max_charge_usd"])), bool(a.get("enabled", True)), pricing)
     return out, dict(data.get("unsupported_sources", {}))
 
 
@@ -64,7 +70,7 @@ class Limits:
 
 
 HARD = Limits(max_records_per_actor=500, max_concurrent_runs=4, max_runtime_s_per_run=900, max_total_runtime_s=3600,
-              max_spend_per_collection_usd=Decimal("10.00"), max_spend_per_company_usd=Decimal("15.00"),
+              max_spend_per_collection_usd=Decimal("10.00"), max_spend_per_company_usd=HARD_SPEND_CEILING_USD,
               max_collection_jobs=30, max_listings_per_brand=10, max_competitors=5, max_videos=5,
               max_reddit_queries=5, max_instagram_posts=20, max_job_attempts=3)
 ENV_PREFIX = "APEX_APIFY_"

@@ -34,19 +34,21 @@ from sqlalchemy import func, text
 from sqlalchemy.exc import OperationalError
 
 from agent_runtime.common import utcnow
+from consumer_intel import collection_policy as CP
 from consumer_intel.apify.client import TERMINAL, RunInfo
 from consumer_intel.fetcher import PolicyBlocked
 from core.config import settings
-from db.models import CIApifyRun
+from db.models import CIApifyRun, CIDiscoveryRun
 
 BUDGET_LOCK_KEY = 0x41504659   # 'APFY': serialises budget reservations across workers
 OPEN_STATES = ("reserved", "start_unknown", "READY", "RUNNING", "TIMING-OUT", "ABORTING")
 
 
 def total_budget() -> float:
+    """The configured total budget, never above the collection policy's hard ceiling."""
     if not settings.APIFY_BUDGET_APPROVED_AT:
         return 0.0
-    return max(0.0, float(settings.APIFY_TOTAL_BUDGET_USD))
+    return min(max(0.0, float(settings.APIFY_TOTAL_BUDGET_USD)), float(CP.HARD_SPEND_CEILING_USD))
 
 
 TOLERANCE_USD = 0.05          # rounding between Apex's ledger and Apify's usage report
@@ -63,6 +65,26 @@ def total_spend(db, since: Optional[datetime] = None) -> float:
     if since is not None:
         q = q.filter(CIApifyRun.started_at >= since)
     return float(q.scalar() or 0.0)
+
+
+def discovery_live_spend(db, since: Optional[datetime] = None) -> float:
+    """Spend recorded by live consumer-discovery runs (all workspaces; reserved maxima until Apify reports)."""
+    q = db.query(func.coalesce(func.sum(CIDiscoveryRun.spend_usd), 0)).filter(CIDiscoveryRun.mode == "live")
+    if since is not None:
+        q = q.filter(CIDiscoveryRun.created_at >= since)
+    return float(q.scalar() or 0.0)
+
+
+def _prior_unrecorded(since: Optional[datetime] = None) -> float:
+    if since is not None and since > CP.PRIOR_UNRECORDED_SPEND_AT:
+        return 0.0
+    return float(CP.PRIOR_UNRECORDED_SPEND_USD)
+
+
+def all_live_spend(db, since: Optional[datetime] = None) -> float:
+    """Every live Apify spend Apex knows of, on every path: this connector's ledger, live discovery runs and
+    the spend recorded in the collection policy that predates both. This is what the hard ceiling caps."""
+    return total_spend(db, since) + discovery_live_spend(db, since) + _prior_unrecorded(since)
 
 
 def unreviewed_overruns(db) -> int:
@@ -115,10 +137,10 @@ class ApifyLedger:
                 raise PolicyBlocked("apify_run_in_progress")
             if unreviewed_overruns(db):
                 raise PolicyBlocked("apify_billing_discrepancy")
-            if total_spend(db) + cap > budget + 1e-9:
+            if all_live_spend(db) + cap > budget + 1e-9:
                 raise PolicyBlocked("apify_budget_exhausted")
             usage, account_max = remote_limits()          # unreachable / malformed -> raises: fail closed
-            if usage > total_spend(db, since=now - RECONCILE_WINDOW) + TOLERANCE_USD:
+            if usage > all_live_spend(db, since=now - RECONCILE_WINDOW) + TOLERANCE_USD:
                 raise PolicyBlocked("apify_billing_discrepancy")
             if account_max is not None and usage + cap > account_max + 1e-9:
                 raise PolicyBlocked("apify_account_limit_reached")

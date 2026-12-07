@@ -9,6 +9,14 @@ charge cap for pay-per-event Actors); Apex also enforces the per-collection and 
 before each run, a local runtime deadline per run (the run is aborted when it passes) and an overall
 deadline, and never has more than max_concurrent_runs Actor runs in flight. When Apify does not report a
 run's cost, the reserved maximum charge is counted (never zero).
+
+The collection policy (consumer_intel.collection_policy) governs both planning and execution. A live run
+needs collection-specific approvals (one Actor, exact queries or targets, record limit, maximum spend, who
+pays platform usage), each usable for one collection run. Before every live Actor run Apex checks that the
+source is in the policy, that the Actor's pricing was reviewed and still matches Apify's current pricing,
+that an approval covers the Actor and the exact query or target with the same cost responsibility, the
+pilot-scale limits for platforms whose terms are not verified, and the hard spend ceiling across all live
+collection. A refused run is recorded as unavailable with the policy's reason; nothing is started.
 """
 from __future__ import annotations
 
@@ -25,7 +33,8 @@ from sqlalchemy import func
 from agent_runtime.common import utcnow
 from consumer_intel import analysis as AN
 from consumer_intel import pipeline as PL
-from consumer_intel.apify.policy import FORBIDDEN_INPUT_FRAGMENTS, _norm, _walk
+from consumer_intel import collection_policy as CP
+from consumer_intel.apify.ledger import all_live_spend
 from consumer_intel.discovery import adapters as AD
 from consumer_intel.discovery import discover as DS
 from consumer_intel.discovery.apify_api import (ApifyApi, ApifyConfigError, ApifyContractError, ApifyHTTPError,
@@ -80,9 +89,19 @@ def company_spend(db, company_id: int, exclude_run: Optional[int] = None) -> Dec
 
 
 # --------------------------------------------------------------------------- create
+def approvals_already_used(db, refs: list[str]) -> list[str]:
+    """Approval references already carried by an earlier live run (any workspace): approvals are single-use."""
+    want, used = set(refs), set()
+    for (inp,) in db.query(CIDiscoveryRun.inputs).filter(CIDiscoveryRun.mode == "live"):
+        for a in (inp or {}).get("approvals") or []:
+            if isinstance(a, dict) and a.get("ref") in want:
+                used.add(a["ref"])
+    return sorted(used)
+
+
 def create_run(db, user_id: int, workspace_id: int, decision_id: int, inputs: dict, mode: str,
                limit_overrides: Optional[dict] = None, confirm_spend_usd: Optional[str] = None,
-               clock=utcnow) -> CIDiscoveryRun:
+               clock=utcnow, approvals: Optional[list] = None) -> CIDiscoveryRun:
     brand = (inputs.get("brand") or "").strip()
     if not brand:
         raise StartError("BRAND_REQUIRED", "A brand name is required")
@@ -91,6 +110,7 @@ def create_run(db, user_id: int, workspace_id: int, decision_id: int, inputs: di
     if mode == "mock" and settings.APP_ENV not in ("development", "test"):
         raise StartError("MOCK_NOT_ALLOWED", "Mock collection is only available in development and test")
     lim = make_limits(limit_overrides)
+    approved: list[dict] = []
     co = ensure_company(db, workspace_id, decision_id, brand, user_id, clock)
     now = clock()
     run = CIDiscoveryRun(public_id=_uid(), workspace_id=workspace_id, decision_id=decision_id, company_id=co.id,
@@ -106,12 +126,29 @@ def create_run(db, user_id: int, workspace_id: int, decision_id: int, inputs: di
             if confirm_spend_usd is None or Decimal(str(confirm_spend_usd)) != lim.max_spend_per_collection_usd:
                 raise StartError("SPEND_NOT_CONFIRMED",
                                  f"Confirm the maximum spend for this collection: {lim.max_spend_per_collection_usd} USD")
+            try:
+                parsed = CP.parse_approvals(approvals, today=clock().date())
+            except CP.PolicyRefusal as e:
+                raise StartError("APPROVAL_INVALID", f"Collection approval refused: {e}") from None
+            if not parsed:
+                raise StartError("APPROVAL_REQUIRED", "Live collection needs a collection-specific approval for each "
+                                 "Actor run (Actor, exact queries or targets, record limit, maximum spend, cost "
+                                 "responsibility). No Actor was started.")
+            if any(a.brand.casefold() != brand.casefold() for a in parsed):
+                raise StartError("APPROVAL_BRAND_MISMATCH", "Every approval must name the brand of this collection")
+            used = approvals_already_used(db, [a.ref for a in parsed])
+            if used:
+                raise StartError("APPROVAL_ALREADY_USED",
+                                 f"Approval(s) already used by an earlier live collection: {', '.join(used)}")
+            approved = [a.as_dict() for a in parsed]
             remaining = lim.max_spend_per_company_usd - company_spend(db, co.id)
             if remaining <= 0:
                 run.status, run.error, run.finished_at = "blocked_config", (
                     f"The company's Apify spend cap ({lim.max_spend_per_company_usd} USD) is used up"), now
             else:
                 run.spend_cap_usd = min(lim.max_spend_per_collection_usd, remaining)
+    if approved:
+        run.inputs = {**run.inputs, "approvals": approved}
     db.add(run)
     db.flush()
     add_terms(db, co, [("brand", brand)] + [("alias", a) for a in DS.aliases(brand) if a != brand] +
@@ -143,6 +180,9 @@ class Executor:
         self.method = "apify_live" if run.mode == "live" else "apify_mock"
         self.deadline = monotonic() + self.lim.max_total_runtime_s
         self.halt: Optional[str] = None       # reason to stop starting new runs (auth failure, budget, cancel)
+        self.approvals = CP.parse_approvals((run.inputs or {}).get("approvals")) if run.mode == "live" else []
+        self.authorised: dict[int, CP.Authorisation] = {}     # job id -> the approval and limits it ran under
+        self._pricing: dict[str, CP.Pricing] = {}
 
     # ---------------------------------------------------------------- bookkeeping
     def _set(self, **kw) -> None:
@@ -189,9 +229,12 @@ class Executor:
                 for job, *_ in list(pending):
                     job.status = "cancelled" if self.halt == "cancelled" else "blocked_budget" \
                         if self.halt == "budget" else "failed"
-                    job.failure_reason = job.failure_reason or {"cancelled": "run cancelled by the analyst",
-                                                                "budget": "spend cap reached before this source started",
-                                                                "auth": "Apify authentication failed"}.get(self.halt, self.halt)
+                    job.failure_reason = job.failure_reason or {
+                        "cancelled": "run cancelled by the analyst",
+                        "budget": "spend cap reached before this source started",
+                        "auth": "Apify authentication failed",
+                        "policy": "stopped: an earlier Actor run was billed differently from its approval",
+                    }.get(self.halt, self.halt)
                 pending.clear()
             for jid, (job, params, on_items, info, deadline) in list(active.items()):
                 try:
@@ -215,8 +258,31 @@ class Executor:
             if active:
                 self.sleep(self.poll_s)
 
+    def _block(self, job: CICollectionJob, e: CP.PolicyRefusal) -> None:
+        """A run refused by the collection policy: recorded as unavailable with the reason; nothing is started."""
+        job.status, job.finished_at = "unavailable", self.clock()
+        job.failure_reason = f"blocked by the collection policy ({e.code})" + (f": {e.detail}" if e.detail else "")
+        self.db.commit()
+
+    def _current_pricing(self, spec) -> CP.Pricing:
+        """Apify's current pricing for the Actor (read-only metadata request; cached for the collection)."""
+        if spec.actor_id not in self._pricing:
+            try:
+                self.api.ensure_authenticated()
+                meta = self.api.actor(spec.actor_id)
+            except (ApifyHTTPError, ApifyContractError) as e:
+                if isinstance(e, ApifyHTTPError) and e.status == 401:
+                    self.halt = "auth"
+                raise CP.PolicyRefusal("pricing_unverified", f"Apify's pricing could not be read ({e})") from None
+            self._pricing[spec.actor_id] = CP.pricing_from_actor(meta)
+        return self._pricing[spec.actor_id]
+
     def _start(self, job: CICollectionJob, params: dict):
         spec = self.registry[job.source_kind]
+        why = CP.planning_refusal(job.source_kind, job.platform)
+        if why:
+            self._block(job, CP.PolicyRefusal("source_outside_policy", why))
+            return None
         reserve = min(spec.max_charge_usd, Decimal(str(self.run.spend_cap_usd)) - Decimal(str(self.run.spend_usd)))
         if reserve <= 0:
             self.halt = "budget"
@@ -226,12 +292,29 @@ class Executor:
             return None
         run_input = AD.INPUT_BUILDERS[spec.input_builder](params)
         run_input = {k: v for k, v in run_input.items() if v is not None}
-        for path, k, _ in _walk(run_input):
-            if any(f in _norm(k) for f in FORBIDDEN_INPUT_FRAGMENTS):
-                self._fail(job, f"input key {path} is not permitted (proxy/cookie/login settings are never sent)")
-                return None
+        try:
+            CP.check_run_input(run_input)
+        except CP.PolicyRefusal as e:
+            self._fail(job, f"input {e.detail} is not permitted ({e.code}: proxy/cookie/login settings and platforms "
+                            "outside the collection policy are never sent)")
+            return None
         max_items = min(spec.max_items if job.phase == "discovery" else self.lim.max_records_per_actor,
                         self.lim.max_records_per_actor)
+        if self.run.mode == "live":
+            try:
+                if not spec.pricing.reviewed:            # refused before any request to Apify
+                    raise CP.PolicyRefusal("pricing_not_reviewed",
+                                           "the registry has no reviewed pricing and cost responsibility for this Actor")
+                auth = CP.authorise_run(
+                    brand=self.run.brand, source_kind=job.source_kind, platform=job.platform, actor_id=spec.actor_id,
+                    scope=job.query or params.get("url") or job.target, requested_items=max_items,
+                    requested_charge_usd=reserve, declared=spec.pricing, actual=self._current_pricing(spec),
+                    approvals=self.approvals, spent_total_usd=Decimal(str(all_live_spend(self.db))))
+            except CP.PolicyRefusal as e:
+                self._block(job, e)
+                return None
+            max_items, reserve = auth.max_items, auth.max_charge_usd
+            self.authorised[job.id] = auth
         job.actor_input, job.attempts, job.started_at, job.status = run_input, job.attempts + 1, self.clock(), "running"
         try:
             info = self.api.start_run(spec.actor_id, run_input, max_items=max_items,
@@ -272,6 +355,12 @@ class Executor:
             except (ApifyHTTPError, ApifyContractError) as e:
                 fetch_error = f"dataset retrieval failed: {e}"
         job.records_retrieved = len(items)
+        auth = self.authorised.get(job.id)
+        mismatch = auth and CP.check_run_billing((info.raw or {}).get("platformUsageBillingModel"),
+                                                 auth.cost_responsibility)
+        if mismatch:
+            self.halt = "policy"
+            job.failure_reason = (job.failure_reason + "; " if job.failure_reason else "") + mismatch
         if items:
             on_items(job, items)
         job.finished_at = self.clock()
@@ -431,7 +520,9 @@ class Executor:
                                                                  "skipped", "blocked_budget", "cancelled")}
         accepted = sum(j.records_accepted for j in coll)
         failed_any = by["failed"] or by["blocked_budget"] or any(j.status == "failed" for j in jobs if j.phase == "discovery")
-        if self.halt == "auth":
+        if self.halt == "policy":
+            status, err = "failed", "Stopped by the collection policy: an Actor run was billed differently from its approval"
+        elif self.halt == "auth":
             status, err = "failed", ("Apify authentication failed (check the credential the HTTPS proxy injects)"
                                      if getattr(self.api, "auth_mode", "token") == "proxy"
                                      else "Apify authentication failed (check APIFY_API_TOKEN)")
@@ -442,6 +533,16 @@ class Executor:
             status, err = ("partial" if failed_any or by["partial"] else "succeeded"), None
         self._set(status=status, error=err, stage=None, finished_at=self.clock(),
                   summary={"jobs": by, "records_accepted": accepted,
+                           "policy": {"version": CP.POLICY_VERSION,
+                                      "blocked_by_policy": sum(1 for j in jobs if (j.failure_reason or "").startswith(
+                                          "blocked by the collection policy")),
+                                      "authorisations": [{"job": j.public_id, "source_kind": j.source_kind,
+                                                          "approval_ref": self.authorised[j.id].approval_ref,
+                                                          "max_items": self.authorised[j.id].max_items,
+                                                          "max_charge_usd": str(self.authorised[j.id].max_charge_usd),
+                                                          "cost_responsibility":
+                                                              self.authorised[j.id].cost_responsibility}
+                                                         for j in jobs if j.id in self.authorised]},
                            "records_retrieved": sum(j.records_retrieved for j in coll),
                            "duplicates": sum(j.duplicates for j in coll),
                            "rejected": sum(j.records_rejected for j in coll), "analysis": analysed,

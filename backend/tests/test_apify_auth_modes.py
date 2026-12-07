@@ -20,7 +20,8 @@ from consumer_intel.discovery.apify_api import ApifyApi, ApifyConfigError, Apify
 from consumer_intel.discovery.config import load_registry
 from consumer_intel.discovery.mock_apify import ActorScript, FakeApifyTransport, synthetic_scenario
 from scripts import apify_live_test as LT
-from tests.test_consumer_discovery import INPUTS, _close_sessions, _session, tenant  # noqa: F401 (fixtures)
+from tests.test_consumer_discovery import (INPUTS, LIVE_APPROVAL, _close_sessions, _session,  # noqa: F401 (fixtures)
+                                           tenant)
 
 SECRET = "apify_api_SECRET-must-never-appear-0123456789"
 REG, _ = load_registry()
@@ -87,7 +88,7 @@ def test_token_mode_is_the_default_and_sends_the_env_token(monkeypatch):
     assert start(api_).status == "READY"
     assert all(h["Authorization"] == f"Bearer {SECRET}" for _m, _u, h in cap.sent)
     # unchanged behaviour: no extra /users/me round trip before a run in token mode
-    assert [u.rsplit("/v2", 1)[1] for _m, u, _h in cap.sent] == ["/acts/trudax~reddit-scraper-lite/runs"]
+    assert [u.rsplit("/v2", 1)[1] for _m, u, _h in cap.sent] == [f"/acts/{REDDIT.replace('/', '~')}/runs"]
 
 
 @pytest.mark.unit
@@ -272,7 +273,8 @@ def _actor_metadata_ok(inner):
 # =========================================================================== orchestrator (postgres tier)
 def test_live_run_is_accepted_in_proxy_mode_and_collects(tenant, proxy_env):  # noqa: F811
     s = _session()
-    run = OR.create_run(s, tenant.user.id, tenant.ws, tenant.decision, dict(INPUTS), "live", None, "2.00")
+    run = OR.create_run(s, tenant.user.id, tenant.ws, tenant.decision, dict(INPUTS), "live", None, "2.00",
+                        approvals=[LIVE_APPROVAL])
     assert run.status == "queued"
     sc = synthetic_scenario(INPUTS["brand"], INPUTS["products"], INPUTS["competitors"], INPUTS["website"])
     t = FakeApifyTransport(sc, token=SECRET)
@@ -284,7 +286,8 @@ def test_live_run_is_accepted_in_proxy_mode_and_collects(tenant, proxy_env):  # 
 
 def test_live_run_in_proxy_mode_fails_closed_when_the_proxy_does_not_authenticate(tenant, proxy_env):  # noqa: F811
     s = _session()
-    run = OR.create_run(s, tenant.user.id, tenant.ws, tenant.decision, dict(INPUTS), "live", None, "2.00")
+    run = OR.create_run(s, tenant.user.id, tenant.ws, tenant.decision, dict(INPUTS), "live", None, "2.00",
+                        approvals=[LIVE_APPROVAL])
     sc = synthetic_scenario(INPUTS["brand"], INPUTS["products"], INPUTS["competitors"], INPUTS["website"])
     t = FakeApifyTransport(sc, token=SECRET)
     out = OR.execute(s, run.public_id,

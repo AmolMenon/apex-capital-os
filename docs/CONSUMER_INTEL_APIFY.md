@@ -1,5 +1,12 @@
 # Consumer Intelligence: Apify integration (code-only, INACTIVE)
 
+> **Superseded for scope, cost and approvals (2026-12-07).** `docs/CONSUMER_COLLECTION_POLICY.md` and
+> `backend/consumer_intel/collection_policy.py` are now the authoritative collection policy. This document still
+> describes the generic, mapping-based Apify connector. That connector remains limited to YouTube and allowlisted
+> open-web sites. Reddit, Instagram and marketplaces are collected only through the dedicated, reviewed Actors,
+> under collection-specific approvals. The USD 15 budget below is the policy's hard ceiling across all live
+> collection paths.
+
 Status (2026-12-05):
 
 **Inactive.** The foundation is built and tested only against a synthetic, loopback mock of the Apify API.

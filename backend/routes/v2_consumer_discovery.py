@@ -16,6 +16,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from auth.dependencies import get_current_active_user
+from consumer_intel import collection_policy as CP
 from consumer_intel.discovery import config as CF
 from consumer_intel.discovery import orchestrator as OR
 from consumer_intel.discovery import report as RP
@@ -85,8 +86,13 @@ def status(db: Session = Depends(get_db), user=Depends(get_current_active_user))
                                                                                "succeeded in this workspace.",
             "mock_available": runner.settings.APP_ENV in ("development", "test"),
             "actors": {k: {"actor_id": a.actor_id, "purpose": a.purpose, "platform": a.platform, "enabled": a.enabled,
-                           "max_items": a.max_items, "max_charge_usd": str(a.max_charge_usd)} for k, a in reg.items()},
-            "unsupported_sources": unsupported, "default_limits": CF.limits().as_dict(), "hard_limits": CF.HARD.as_dict()}
+                           "max_items": a.max_items, "max_charge_usd": str(a.max_charge_usd),
+                           "pricing": a.pricing.as_dict(),
+                           "policy_status": CP.planning_refusal(k, a.platform) or "in policy"} for k, a in reg.items()},
+            "unsupported_sources": unsupported, "default_limits": CF.limits().as_dict(), "hard_limits": CF.HARD.as_dict(),
+            "collection_policy": CP.summary(),
+            "live_runs_note": "Live collection needs collection-specific approvals, supplied by an operator through "
+                              "scripts/apify_live_test.py collect; this endpoint does not accept approvals."}
 
 
 class StartRequest(BaseModel):

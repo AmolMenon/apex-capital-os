@@ -17,6 +17,7 @@ from dataclasses import dataclass, field
 from typing import Optional
 from urllib.parse import urlsplit, urlunsplit
 
+from consumer_intel import collection_policy as CP
 from consumer_intel.discovery.adapters import Hit, host
 from consumer_intel.discovery.config import ActorSpec, Limits
 
@@ -271,7 +272,7 @@ def plan(d: Discovered, inputs: dict, registry: dict[str, ActorSpec], unsupporte
         jobs.append(PlannedJob("instagram_comments", "instagram", None, {}, False,
                                unavailable_reason="no public Instagram profile discovered for the brand"))
     jobs.append(PlannedJob("instagram_ads", "instagram", None, {}, False,
-                           unavailable_reason=unsupported.get("instagram_ads", "not publicly accessible")))
+                           unavailable_reason=CP.SOURCE_LIMITATIONS["instagram_ads"]))
     vids = d.youtube_videos[:lim.max_videos]
     if vids:
         jobs.append(PlannedJob("youtube_comments", "youtube", ", ".join(v.get("title") or v["url"] for v in vids)[:300],
@@ -287,6 +288,11 @@ def plan(d: Discovered, inputs: dict, registry: dict[str, ActorSpec], unsupporte
                                    unavailable_reason=f"no Actor configured for {r['site']}"))
     jobs.append(PlannedJob("brand_website_reviews", "website", d.official_site, {}, False,
                            unavailable_reason=unsupported.get("brand_website_reviews", "no adapter")))
+    # The collection policy has the last word: a source outside it is never runnable, whatever is configured.
+    for j in jobs:
+        why = CP.planning_refusal(j.source_kind, j.platform)
+        if why:
+            j.unavailable_reason = why
     runnable = [j for j in jobs if not j.unavailable_reason]
     if len(runnable) > lim.max_collection_jobs:
         for j in runnable[lim.max_collection_jobs:]:

@@ -219,6 +219,10 @@ class ApifyApi:
         if self._auth.mode == "proxy" and not self._verified:
             self.verify_authentication()
 
+    def ensure_authenticated(self) -> None:
+        """Proxy mode: verify the injected credential once (GET /v2/users/me). Token mode: no request."""
+        self._require_authenticated()
+
     # ------------------------------------------------------------------ transport with retries
     def _request(self, method: str, path: str, *, params: Optional[dict] = None, json_body=None):
         headers = {**self._auth.headers(), "Accept": "application/json"}

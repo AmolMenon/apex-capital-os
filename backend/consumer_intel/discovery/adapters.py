@@ -139,10 +139,16 @@ def _website_crawler(p: dict) -> dict:
             "crawlerType": "cheerio", "saveMarkdown": False, "saveHtml": False}
 
 
-def _reddit_search(p: dict) -> dict:
+def _reddit_clearpath(p: dict) -> dict:
+    """clearpath/reddit-search-scraper: posts AND comments for one exact query.
+
+    maxResults applies to each content type, so half the record limit each keeps the total within it (Apify's
+    maxItems caps the run as well). The query is sent as planned: exact phrases arrive already quoted.
+    """
     n = int(p["max_items"])
-    return {"searches": [p["query"]], "sort": "relevance", "time": "all", "maxItems": n, "maxPostCount": max(1, n // 2),
-            "maxComments": n, "searchPosts": True, "searchComments": True, "includeNSFW": False}
+    return {"query": p["query"], "contentType": "both", "maxResults": max(1, n // 2), "sort": "relevance",
+            "timeFilter": "", "requireQueryTerms": True, "exactQuotedWords": True, "autoDiscoverSubreddits": True,
+            "maxSubreddits": 5}
 
 
 def _amazon_reviews(p: dict) -> dict:
@@ -166,7 +172,7 @@ def _google_maps_reviews(p: dict) -> dict:
 
 
 INPUT_BUILDERS: dict[str, Callable[[dict], dict]] = {
-    "google_search": _google_search, "website_crawler": _website_crawler, "reddit_search": _reddit_search,
+    "google_search": _google_search, "website_crawler": _website_crawler, "reddit_clearpath": _reddit_clearpath,
     "amazon_reviews": _amazon_reviews, "instagram_posts": _instagram_posts, "instagram_comments": _instagram_comments,
     "youtube_comments": _youtube_comments, "google_maps_reviews": _google_maps_reviews}
 

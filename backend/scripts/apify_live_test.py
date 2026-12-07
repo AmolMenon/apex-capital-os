@@ -1,23 +1,26 @@
-"""Guarded LIVE Apify verification (run locally, with your own token; it spends real Apify credit).
+"""Guarded LIVE Apify verification under the collection policy (consumer_intel/collection_policy.py).
 
-Three commands, from cheapest to most complete:
+Three commands. Only `collect` can start an Actor run, and only under a collection-specific approval.
 
-  check     Authentication (GET /v2/users/me) and metadata of every Actor in the registry. No Actor is run,
-            no credit is spent.
-              python -m scripts.apify_live_test check
+  check      Authentication (GET /v2/users/me), metadata of every Actor in the registry and a comparison of
+             Apify's current pricing with the reviewed declaration. No Actor is run, no credit is spent.
+               python -m scripts.apify_live_test check
 
-  single    ONE Actor run with strict limits, then status polling, paginated dataset retrieval and
-            normalisation through the production adapter. Writes a JSON evidence file. No database.
-              python -m scripts.apify_live_test single --actor reddit --query "Moromaa" \\
-                  --max-records 10 --max-spend 0.20 --max-runtime 180 --confirm-spend 0.20
-              python -m scripts.apify_live_test single --actor amazon_reviews \\
-                  --url "https://www.amazon.in/dp/<ASIN>" --max-records 10 --max-spend 0.25 --confirm-spend 0.25
+  preflight  Read-only: builds the Actor input for one query or target and shows whether the collection
+             policy would authorise it under the given approval file (pricing read from Apify, cost
+             responsibility, record and spend limits, pilot scale, hard ceiling). Never starts a run.
+               python -m scripts.apify_live_test preflight --approval approval.json --actor reddit \\
+                   --brand "<brand>" --query '"<brand>"'
 
-  collect   The full autonomous pipeline (discovery -> plan -> collection -> ingest -> analysis) for one brand
-            against your local database and an existing deal, with strict limits (<= 3 collection jobs,
-            1 concurrent run).
-              python -m scripts.apify_live_test collect --decision-id 1 --brand "Moromaa" \\
-                  --website https://moromaa.com --category food --max-records 10 --max-spend 0.50 --confirm-spend 0.50
+  collect    The governed pipeline (discovery -> plan -> collection -> ingest -> analysis) for one brand against
+             your local database and an existing deal. Every Actor run must be covered by an approval in the
+             file, which is recorded on the collection and cannot be used again.
+               python -m scripts.apify_live_test collect --decision-id 1 --brand "<brand>" --approval approval.json \\
+                   --max-records 10 --max-spend 0.05 --confirm-spend 0.05
+
+Approval file: a JSON object or list of objects with ref, approved_on, brand, source_kind, actor_id, scope (exact
+queries or targets), max_records, max_spend_usd and cost_responsibility (developer_pays_platform or
+user_pays_platform). See docs/CONSUMER_COLLECTION_POLICY.md.
 
 Authentication: APIFY_API_TOKEN in this shell (local), or APIFY_AUTH_MODE=proxy where an HTTPS proxy injects the
 credential (no token in the process; authentication is verified with /v2/users/me before any run).
@@ -32,14 +35,11 @@ import argparse
 import json
 import pathlib
 import sys
-import time
-from datetime import datetime, timezone
 from decimal import Decimal
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 
 MAX_RECORDS, MAX_SPEND, MAX_RUNTIME = 25, Decimal("1.00"), 300
-OUT_DIR = pathlib.Path(__file__).resolve().parents[1] / "live_test_output"
 
 
 def _guard(args) -> None:
@@ -51,8 +51,27 @@ def _guard(args) -> None:
     if getattr(args, "max_spend", None) is not None:
         if Decimal(args.max_spend) > MAX_SPEND or int(args.max_records) > MAX_RECORDS or int(args.max_runtime) > MAX_RUNTIME:
             sys.exit(f"REFUSED: limits exceed the live-test ceilings ({MAX_RECORDS} records, {MAX_SPEND} USD, {MAX_RUNTIME} s)")
-        if args.confirm_spend is None or Decimal(args.confirm_spend) != Decimal(args.max_spend):
+        if args.cmd == "collect" and (args.confirm_spend is None or Decimal(args.confirm_spend) != Decimal(args.max_spend)):
             sys.exit(f"REFUSED: pass --confirm-spend {args.max_spend} to confirm the maximum Apify spend for this test")
+
+
+def _pricing_review(spec, meta: dict) -> str:
+    """How Apify's current pricing compares with the reviewed declaration (read-only, informational)."""
+    from consumer_intel import collection_policy as CP
+
+    if not spec.pricing.reviewed:
+        return "review=NOT-REVIEWED (live runs refused)"
+    try:
+        actual = CP.pricing_from_actor(meta)
+        CP.check_pricing(spec.pricing, actual)
+    except CP.PolicyRefusal as e:
+        return f"review=CHANGED ({e.code}; live runs refused)"
+    return f"review=matches cost={actual.cost_responsibility}"
+
+
+def _load_approvals(path: str) -> list:
+    data = json.loads(pathlib.Path(path).read_text())
+    return data if isinstance(data, list) else [data]
 
 
 def cmd_check(args) -> int:
@@ -76,14 +95,17 @@ def cmd_check(args) -> int:
             a = api.actor(spec.actor_id)
             infos = a.get("pricingInfos") or []
             pricing = infos[-1].get("pricingModel") if infos and isinstance(infos[-1], dict) else None
-            print(f"  [ok]   {key:20s} {spec.actor_id:40s} pricing={pricing} enabled={spec.enabled}")
+            print(f"  [ok]   {key:20s} {spec.actor_id:40s} pricing={pricing} enabled={spec.enabled} "
+                  f"{_pricing_review(spec, a)}")
         except ApifyHTTPError as e:
             ok = False
             print(f"  [FAIL] {key:20s} {spec.actor_id:40s} {e}  -> set APEX_APIFY_ACTOR_{key.upper()} to a valid Actor")
     return 0 if ok else 2
 
 
-def cmd_single(args) -> int:
+def cmd_preflight(args) -> int:
+    """Read-only: would the collection policy authorise this run? Never starts an Actor."""
+    from consumer_intel import collection_policy as CP
     from consumer_intel.discovery import adapters as AD
     from consumer_intel.discovery.apify_api import ApifyApi, ApifyContractError, ApifyHTTPError
     from consumer_intel.discovery.config import load_registry
@@ -96,45 +118,39 @@ def cmd_single(args) -> int:
     params = {"max_items": int(args.max_records), "query": args.query, "url": args.url,
               "urls": [args.url] if args.url else [], "queries": [args.query] if args.query else []}
     run_input = {k: v for k, v in AD.INPUT_BUILDERS[spec.input_builder](params).items() if v is not None}
-    api = ApifyApi()
-    t0 = time.monotonic()
-    evidence = {"actor_key": args.actor, "actor_id": spec.actor_id, "input": run_input,
-                "limits": {"max_records": int(args.max_records), "max_spend_usd": str(args.max_spend),
-                           "max_runtime_s": int(args.max_runtime)}, "started_at": datetime.now(timezone.utc).isoformat()}
+    print(json.dumps({"actor_id": spec.actor_id, "input": run_input,
+                      "declared_pricing": spec.pricing.as_dict()}, indent=1, default=str))
     try:
-        info = api.start_run(spec.actor_id, run_input, max_items=int(args.max_records), timeout_s=int(args.max_runtime),
-                             memory_mb=spec.memory_mb, max_charge_usd=float(args.max_spend))
-        print(f"Started run {info.run_id} (dataset {info.dataset_id}); polling...")
-        info = api.wait_for_run(info.run_id, deadline_s=int(args.max_runtime) + 30, poll_s=10)
-        items = list(api.dataset_items(info.dataset_id, max_items=int(args.max_records))) if info.dataset_id else []
-    except (ApifyHTTPError, ApifyContractError) as e:
-        print(f"LIVE TEST FAILED: {e}")
-        return 1
-    normalised, rejected = [], 0
-    adapter = AD.REVIEW_ADAPTERS.get(spec.adapter) or AD.HIT_ADAPTERS.get(spec.adapter)
-    for it in items:
+        CP.check_run_input(run_input)
+        approvals = CP.parse_approvals(_load_approvals(args.approval))
+        api = ApifyApi()
+        api.ensure_authenticated()
         try:
-            for r in adapter(it, {"source_url": args.url}):
-                d = {k: (str(v) if v is not None and not isinstance(v, (str, int, float, bool, list, dict)) else v)
-                     for k, v in r.__dict__.items() if k not in ("raw", "author")}
-                normalised.append(d)
-        except AD.Rejected:
-            rejected += 1
-    verified = info.status == "SUCCEEDED" and len(items) > 0
-    evidence.update({"run_id": info.run_id, "status": info.status, "status_message": info.status_message,
-                     "dataset_id": info.dataset_id, "usage_usd": info.usage_usd, "records_retrieved": len(items),
-                     "records_normalised": len(normalised), "records_rejected": rejected,
-                     "elapsed_s": round(time.monotonic() - t0, 1), "api_calls": api.calls,
-                     "raw_field_names": sorted({k for it in items for k in it})[:80],
-                     "sample_normalised": normalised[:5], "verified": verified})
-    OUT_DIR.mkdir(exist_ok=True)
-    out = OUT_DIR / f"{args.actor}-{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}.json"
-    out.write_text(json.dumps(evidence, indent=1, default=str))
-    print(json.dumps({k: evidence[k] for k in ("status", "run_id", "dataset_id", "usage_usd", "records_retrieved",
-                                                "records_normalised", "records_rejected", "verified")}, indent=1))
-    print(f"Evidence written to {out}")
-    print("LIVE APIFY VERIFIED for this Actor." if verified else "NOT VERIFIED: the run did not succeed with data.")
-    return 0 if verified else 3
+            actual = CP.pricing_from_actor(api.actor(spec.actor_id))
+        except (ApifyHTTPError, ApifyContractError) as e:
+            raise CP.PolicyRefusal("pricing_unverified", str(e)) from None
+        spent = CP.PRIOR_UNRECORDED_SPEND_USD
+        try:
+            from consumer_intel.apify.ledger import all_live_spend
+            from db.database import SessionLocal
+
+            db = SessionLocal()
+            try:
+                spent = Decimal(str(all_live_spend(db)))
+            finally:
+                db.close()
+        except Exception:  # noqa: BLE001 - no database: the recorded pre-ledger spend is the floor
+            print("note: no database reachable; spend so far counted as the recorded pre-ledger spend only")
+        auth = CP.authorise_run(brand=args.brand, source_kind=args.actor, platform=spec.platform,
+                                actor_id=spec.actor_id, scope=args.query or args.url,
+                                requested_items=int(args.max_records), requested_charge_usd=Decimal(args.max_spend),
+                                declared=spec.pricing, actual=actual, approvals=approvals, spent_total_usd=spent)
+    except CP.PolicyRefusal as e:
+        print(f"NOT AUTHORISED: {e}")
+        return 4
+    print(f"AUTHORISED under approval {auth.approval_ref}: at most {auth.max_items} records and "
+          f"{auth.max_charge_usd} USD; platform usage: {auth.cost_responsibility}. Nothing was started.")
+    return 0
 
 
 def cmd_collect(args) -> int:
@@ -155,7 +171,12 @@ def cmd_collect(args) -> int:
            "max_instagram_posts": 3, "max_total_runtime_s": 1200}
     inputs = {"brand": args.brand, "website": args.website, "products": args.product or [], "category": args.category,
               "competitors": args.competitor or [], "geography": args.geography}
-    run = OR.create_run(db, member.user_id if member else None, d.workspace_id, d.id, inputs, "live", lim, args.confirm_spend)
+    try:
+        run = OR.create_run(db, member.user_id if member else None, d.workspace_id, d.id, inputs, "live", lim,
+                            args.confirm_spend, approvals=_load_approvals(args.approval))
+    except OR.StartError as e:
+        print(f"REFUSED ({e.code}): {e}")
+        return 1
     print(f"Run {run.public_id}: {run.status}")
     if run.status != "queued":
         print(run.error)
@@ -176,14 +197,16 @@ def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("check")
-    for name in ("single", "collect"):
+    for name in ("preflight", "collect"):
         s = sub.add_parser(name)
         s.add_argument("--max-records", type=int, default=10)
         s.add_argument("--max-spend", default="0.20")
         s.add_argument("--max-runtime", type=int, default=180)
         s.add_argument("--confirm-spend", default=None)
-    sp = sub.choices["single"]
+        s.add_argument("--approval", required=True, help="JSON file with the collection-specific approval(s)")
+    sp = sub.choices["preflight"]
     sp.add_argument("--actor", required=True)
+    sp.add_argument("--brand", required=True)
     sp.add_argument("--query")
     sp.add_argument("--url")
     cp = sub.choices["collect"]
@@ -195,7 +218,7 @@ def main(argv=None) -> int:
     cp.add_argument("--product", action="append")
     cp.add_argument("--competitor", action="append")
     args = p.parse_args(argv)
-    return {"check": cmd_check, "single": cmd_single, "collect": cmd_collect}[args.cmd](args)
+    return {"check": cmd_check, "preflight": cmd_preflight, "collect": cmd_collect}[args.cmd](args)
 
 
 if __name__ == "__main__":

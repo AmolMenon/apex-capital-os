@@ -1,60 +1,165 @@
 {
-  "_comment": "Apify Actor registry for consumer discovery. Actor IDs live ONLY here (override any entry with APEX_APIFY_ACTOR_<KEY>=username/actor-name, or point APEX_APIFY_ACTORS_FILE at your own copy). Candidates were chosen from public Apify Store listings known at build time; availability, pricing and output schemas are UNVERIFIED from the build environment (api.apify.com unreachable). Verify each with: python -m scripts.apify_live_test --inspect-actors. Adapters read several candidate field names and never invent missing fields.",
+  "_comment": "Apify Actor registry for consumer collection. Which sources may be collected, at whose cost and with whose approval is decided by consumer_intel/collection_policy.py, not here. Actor IDs live ONLY here (override any entry with APEX_APIFY_ACTOR_<KEY>=username/actor-name, or point APEX_APIFY_ACTORS_FILE at your own copy). Each entry declares its reviewed pricing: model, who pays platform usage (compute and proxy) and the highest price per charge event that was reviewed. A live run is refused unless the declaration was reviewed (verified_on set) and Apify's current pricing still matches it. Adapters read several candidate field names and never invent missing fields.",
   "actors": {
     "google_search": {
       "actor_id": "apify/google-search-scraper",
       "purpose": "discovery: organic results for brand, product, review, marketplace, social and competitor queries",
-      "platform": "web_search", "input_builder": "google_search", "adapter": "google_search",
-      "max_items": 10, "timeout_s": 240, "memory_mb": 1024, "max_charge_usd": 0.50, "enabled": true
+      "platform": "web_search",
+      "input_builder": "google_search",
+      "adapter": "google_search",
+      "max_items": 10,
+      "timeout_s": 240,
+      "memory_mb": 1024,
+      "max_charge_usd": 0.5,
+      "enabled": true,
+      "pricing": {
+        "model": "PAY_PER_EVENT",
+        "cost_responsibility": null,
+        "verified_on": null,
+        "note": "Apify reported pay-per-event pricing on 2026-12-05 (read-only check); event prices and who pays platform usage have not been reviewed, so live runs are refused."
+      }
     },
     "website_crawler": {
       "actor_id": "apify/website-content-crawler",
       "purpose": "discovery: product pages and names on the official website",
-      "platform": "website", "input_builder": "website_crawler", "adapter": "website_pages",
-      "max_items": 15, "timeout_s": 300, "memory_mb": 2048, "max_charge_usd": 0.50, "enabled": true
+      "platform": "website",
+      "input_builder": "website_crawler",
+      "adapter": "website_pages",
+      "max_items": 15,
+      "timeout_s": 300,
+      "memory_mb": 2048,
+      "max_charge_usd": 0.5,
+      "enabled": true,
+      "pricing": {
+        "model": null,
+        "cost_responsibility": null,
+        "verified_on": null,
+        "note": "Apify reported no pricing model on 2026-12-05 (read-only check); likely free with platform usage billed to the user. Not reviewed, so live runs are refused."
+      }
     },
     "reddit": {
-      "actor_id": "trudax/reddit-scraper-lite",
-      "purpose": "collection: Reddit posts and comments matching brand/product queries",
-      "platform": "reddit", "input_builder": "reddit_search", "adapter": "reddit",
-      "max_items": 50, "timeout_s": 300, "memory_mb": 1024, "max_charge_usd": 0.50, "enabled": true
+      "actor_id": "clearpath/reddit-search-scraper",
+      "purpose": "collection: public Reddit posts and comments matching an exact brand, product, founder, category or competitor query",
+      "platform": "reddit",
+      "input_builder": "reddit_clearpath",
+      "adapter": "reddit",
+      "max_items": 10,
+      "timeout_s": 180,
+      "memory_mb": 1024,
+      "max_charge_usd": 0.05,
+      "enabled": true,
+      "pricing": {
+        "model": "PAY_PER_EVENT",
+        "cost_responsibility": "developer_pays_platform",
+        "verified_on": "2026-12-06",
+        "basis": "Actor metadata (pay-per-event; platform usage not billed to the user) and the charges and DEVELOPER platform-usage billing of the approved 10-record pilot run",
+        "event_price_ceilings_usd": {
+          "apify-actor-start": 0.003,
+          "result-scraped": 0.003,
+          "apify-default-dataset-item": 0.0001
+        },
+        "observed_prices_usd": {
+          "apify-actor-start": 0.00099,
+          "result-scraped": 0.00099,
+          "apify-default-dataset-item": 1e-05
+        }
+      }
     },
     "amazon_reviews": {
       "actor_id": "junglee/amazon-reviews-scraper",
       "purpose": "collection: product reviews on discovered Amazon listings (brand and competitors)",
-      "platform": "amazon", "input_builder": "amazon_reviews", "adapter": "amazon_reviews",
-      "max_items": 50, "timeout_s": 300, "memory_mb": 1024, "max_charge_usd": 0.75, "enabled": true
+      "platform": "amazon",
+      "input_builder": "amazon_reviews",
+      "adapter": "amazon_reviews",
+      "max_items": 50,
+      "timeout_s": 300,
+      "memory_mb": 1024,
+      "max_charge_usd": 0.75,
+      "enabled": true,
+      "pricing": {
+        "model": "PAY_PER_EVENT",
+        "cost_responsibility": null,
+        "verified_on": null,
+        "note": "Apify reported pay-per-event pricing on 2026-12-05 (read-only check); event prices and who pays platform usage have not been reviewed, so live runs are refused."
+      }
     },
     "instagram_posts": {
       "actor_id": "apify/instagram-scraper",
       "purpose": "discovery: recent public posts on the brand's public Instagram profile",
-      "platform": "instagram", "input_builder": "instagram_posts", "adapter": "instagram_posts",
-      "max_items": 6, "timeout_s": 240, "memory_mb": 1024, "max_charge_usd": 0.30, "enabled": true
+      "platform": "instagram",
+      "input_builder": "instagram_posts",
+      "adapter": "instagram_posts",
+      "max_items": 6,
+      "timeout_s": 240,
+      "memory_mb": 1024,
+      "max_charge_usd": 0.3,
+      "enabled": true,
+      "pricing": {
+        "model": "PAY_PER_EVENT",
+        "cost_responsibility": null,
+        "verified_on": null,
+        "note": "Apify reported pay-per-event pricing on 2026-12-05 (read-only check); event prices and who pays platform usage have not been reviewed, so live runs are refused."
+      }
     },
     "instagram_comments": {
       "actor_id": "apify/instagram-comment-scraper",
       "purpose": "collection: public comments on the brand's public posts",
-      "platform": "instagram", "input_builder": "instagram_comments", "adapter": "instagram_comments",
-      "max_items": 50, "timeout_s": 300, "memory_mb": 1024, "max_charge_usd": 0.50, "enabled": true
+      "platform": "instagram",
+      "input_builder": "instagram_comments",
+      "adapter": "instagram_comments",
+      "max_items": 50,
+      "timeout_s": 300,
+      "memory_mb": 1024,
+      "max_charge_usd": 0.5,
+      "enabled": true,
+      "pricing": {
+        "model": "PAY_PER_EVENT",
+        "cost_responsibility": null,
+        "verified_on": null,
+        "note": "Apify reported pay-per-event pricing on 2026-12-05 (read-only check); event prices and who pays platform usage have not been reviewed, so live runs are refused."
+      }
     },
     "youtube_comments": {
       "actor_id": "streamers/youtube-comments-scraper",
       "purpose": "collection: public comments on discovered review videos",
-      "platform": "youtube", "input_builder": "youtube_comments", "adapter": "youtube_comments",
-      "max_items": 50, "timeout_s": 300, "memory_mb": 1024, "max_charge_usd": 0.50, "enabled": true
+      "platform": "youtube",
+      "input_builder": "youtube_comments",
+      "adapter": "youtube_comments",
+      "max_items": 50,
+      "timeout_s": 300,
+      "memory_mb": 1024,
+      "max_charge_usd": 0.5,
+      "enabled": true,
+      "pricing": {
+        "model": "PAY_PER_EVENT",
+        "cost_responsibility": null,
+        "verified_on": null,
+        "note": "Apify reported pay-per-event pricing on 2026-12-05 (read-only check); event prices and who pays platform usage have not been reviewed, so live runs are refused."
+      }
     },
     "google_maps_reviews": {
       "actor_id": "compass/google-maps-reviews-scraper",
       "purpose": "collection: Google Maps reviews for store-led categories (disabled unless the category is offline-retail)",
-      "platform": "google_maps", "input_builder": "google_maps_reviews", "adapter": "google_maps_reviews",
-      "max_items": 50, "timeout_s": 300, "memory_mb": 1024, "max_charge_usd": 0.50, "enabled": false
+      "platform": "google_maps",
+      "input_builder": "google_maps_reviews",
+      "adapter": "google_maps_reviews",
+      "max_items": 50,
+      "timeout_s": 300,
+      "memory_mb": 1024,
+      "max_charge_usd": 0.5,
+      "enabled": false,
+      "pricing": {
+        "model": "PAY_PER_EVENT",
+        "cost_responsibility": null,
+        "verified_on": null,
+        "note": "Apify reported pay-per-event pricing on 2026-12-05 (read-only check); event prices and who pays platform usage have not been reviewed, so live runs are refused."
+      }
     }
   },
   "unsupported_sources": {
     "flipkart": "no Apify Actor configured for Flipkart reviews",
     "nykaa": "no Apify Actor configured for Nykaa reviews",
-    "instagram_ads": "comments on paid ads are not exposed by public post scrapers; only organic public posts are collected",
-    "brand_website_reviews": "no generic adapter for on-site review widgets (Judge.me, Yotpo, ...)",
-    "facebook": "no Actor configured; public page comments only with an approved Actor"
+    "myntra": "no Apify Actor configured for Myntra reviews",
+    "brand_website_reviews": "no generic adapter for on-site review widgets (Judge.me, Yotpo, ...)"
   }
 }

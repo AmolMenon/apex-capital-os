@@ -33,6 +33,8 @@ class ActorScript:
     malformed_dataset: bool = False           # dataset endpoint returns an object instead of an array
     dataset_http_failures: list = field(default_factory=list)
     fail_times: int = 0                       # first N runs end FAILED with no items, then final_status
+    pricing_info: Optional[dict] = None       # current entry of the Actor's pricingInfos (GET /v2/acts/{id})
+    billing_model: Optional[str] = None       # platformUsageBillingModel reported on finished runs
 
 
 class FakeApifyTransport:
@@ -66,8 +68,13 @@ class FakeApifyTransport:
             return self._dataset(m.group(1), params or {})
         m = re.fullmatch(r"/v2/acts/([^/]+)", path)
         if m:
-            return (200, {"data": {"id": m.group(1), "name": m.group(1)}}) if m.group(1) in self.scripts else \
-                (404, {"error": {"type": "record-not-found", "message": "Actor was not found"}})
+            sc = self.scripts.get(m.group(1))
+            if sc is None:
+                return 404, {"error": {"type": "record-not-found", "message": "Actor was not found"}}
+            data = {"id": m.group(1), "name": m.group(1)}
+            if sc.pricing_info is not None:
+                data["pricingInfos"] = [sc.pricing_info]
+            return 200, {"data": data}
         return 404, {"error": {"type": "page-not-found", "message": path}}
 
     def _start(self, actor: str, run_input: dict, params: dict):
@@ -105,6 +112,8 @@ class FakeApifyTransport:
                 d["usageTotalUsd"] = sc.usage_usd
             if sc.status_message:
                 d["statusMessage"] = sc.status_message
+            if sc.billing_model:
+                d["platformUsageBillingModel"] = sc.billing_model
         return d
 
     def _run(self, rid: str, abort: bool):
@@ -152,6 +161,17 @@ _NEG = ["The {p} arrived late and the box was damaged. Customer service took a w
         "I prefer {c}, the {b} {p} is too sweet for me."]
 _NEU = ["Has anyone tried {b} {p}? Thinking of ordering.", "Ordered the {p}, will update after a week.",
         "Wish {b} made a bigger pack of the {p}, the small one runs out fast."]
+
+
+# Pay-per-event pricing that matches the reviewed declaration of the Reddit Actor in actors.json (developer
+# pays platform usage; event prices within the reviewed ceilings). Synthetic: used by tests and demos only.
+SYNTHETIC_REVIEWED_PRICING = {
+    "pricingModel": "PAY_PER_EVENT", "isPPEPlatformUsagePaidByUser": False,
+    "pricingPerEvent": {"actorChargeEvents": {
+        "apify-actor-start": {"eventTitle": "Actor start", "eventPriceUsd": 0.00099},
+        "result-scraped": {"eventTitle": "Result", "eventTieredPricingUsd": {
+            "FREE": {"tieredEventPriceUsd": 0.0012}, "BRONZE": {"tieredEventPriceUsd": 0.00099}}},
+        "apify-default-dataset-item": {"eventTitle": "Dataset item", "eventPriceUsd": 0.00001}}}}
 
 
 def synthetic_scenario(brand: str, products: list[str], competitors: list[str], website: Optional[str],
@@ -207,10 +227,15 @@ def synthetic_scenario(brand: str, products: list[str], competitors: list[str], 
         "apify/instagram-comment-scraper": ActorScript(items=lambda inp: [
             {**r, "ownerUsername": r["username"], "postUrl": inp["directUrls"][0]} for r in
             reviews("ig", 12, with_rating=False, product=prods[0])], usage_usd=0.02),
-        "trudax/reddit-scraper-lite": ActorScript(items=[
-            {**r, "dataType": "comment" if i else "post", "body": r["text"], "title": None if i else f"{b} review?",
-             "url": f"https://www.reddit.com/r/IndianFood/comments/synth01/{handle}_review/c{i}/", "createdAt": r["date"]}
-            for i, r in enumerate(reviews("rd", 10, with_rating=False, product=prods[0]))], usage_usd=0.02),
+        # clearpath/reddit-search-scraper record shape: _type post|comment, permalink, threadUrl on comments
+        "clearpath/reddit-search-scraper": ActorScript(items=[
+            {**r, "_type": "comment" if i else "post", "body": r["text"], "author": r["username"],
+             "createdAt": r["date"], "subreddit": "IndianFood", "postId": "synth01",
+             **({"parentId": "t3_synth01", "threadUrl": f"https://www.reddit.com/r/IndianFood/comments/synth01/{handle}_review/",
+                 "permalink": f"/r/IndianFood/comments/synth01/{handle}_review/c{i}/"} if i else
+                {"title": f"{b} review?", "permalink": f"/r/IndianFood/comments/synth01/{handle}_review/"})}
+            for i, r in enumerate(reviews("rd", 10, with_rating=False, product=prods[0]))], usage_usd=0.02,
+            pricing_info=SYNTHETIC_REVIEWED_PRICING, billing_model="DEVELOPER"),
         "junglee/amazon-reviews-scraper": ActorScript(items=lambda inp: reviews(
             "az" + inp["productUrls"][0]["url"][-4:], 15, with_rating=True,
             product=prods[0] if "H001" in inp["productUrls"][0]["url"] else comp), usage_usd=0.05),

@@ -6,6 +6,7 @@ malicious Actor configuration and outputs, unauthorised sources, two-person appr
 tampering and credential leakage. Every test runs behind the socket guard against a
 loopback mock; no Actor is started anywhere real and no credit is consumed.
 """
+from decimal import Decimal
 import logging
 import threading
 import time
@@ -16,6 +17,7 @@ from sqlalchemy import inspect as sa_inspect
 from sqlalchemy.exc import IntegrityError
 
 import db.models as m
+from consumer_intel import collection_policy as CP
 from agent_runtime.common import utcnow
 from consumer_intel.apify.policy import ApifyPolicyError, check_input, map_item, validate_actor, verify_pricing
 from consumer_intel.runner import run_subscription
@@ -31,6 +33,9 @@ def env(clean_db, monkeypatch):
     monkeypatch.setenv("APIFY_TOKEN", TOKEN)
     monkeypatch.setattr(settings, "APIFY_TOTAL_BUDGET_USD", 15.0)
     monkeypatch.setattr(settings, "APIFY_BUDGET_APPROVED_AT", "2026-12-05 (synthetic test)")
+    # these tests check the ledger's own arithmetic to the cent; the real pre-ledger spend recorded in the
+    # collection policy is covered by tests/test_collection_policy.py
+    monkeypatch.setattr(CP, "PRIOR_UNRECORDED_SPEND_USD", Decimal("0"))
     with socket_guard() as attempts, MockServer() as srv:
         s = TestingSessionLocal()
         ws = make_workspace(s)

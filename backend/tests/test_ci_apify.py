@@ -3,6 +3,7 @@
 No Actor is started anywhere real, no credits are consumed and no external request is
 made (socket guard). The token below is a synthetic value that only exists in tests.
 """
+from decimal import Decimal
 import logging
 import pickle
 import uuid
@@ -11,6 +12,7 @@ from datetime import timedelta
 import pytest
 
 import db.models as m
+from consumer_intel import collection_policy as CP
 from agent_runtime.common import utcnow
 from consumer_intel.apify import credentials
 from consumer_intel.apify.policy import ApifyPolicyError, build_input, check_input, map_item, validate_actor
@@ -223,6 +225,9 @@ def apify_env(clean_db, monkeypatch):
     monkeypatch.setenv("APIFY_TOKEN", TOKEN)
     monkeypatch.setattr(settings, "APIFY_TOTAL_BUDGET_USD", 15.0)
     monkeypatch.setattr(settings, "APIFY_BUDGET_APPROVED_AT", "2026-12-05 (synthetic test)")
+    # these tests check the ledger's own arithmetic to the cent; the real pre-ledger spend recorded in the
+    # collection policy is covered by tests/test_collection_policy.py
+    monkeypatch.setattr(CP, "PRIOR_UNRECORDED_SPEND_USD", Decimal("0"))
     with socket_guard() as attempts, MockServer() as srv:
         s = TestingSessionLocal()
         ws = make_workspace(s)
