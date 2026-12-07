@@ -91,3 +91,97 @@ Order is dependency-driven. Shared DB schema changes are made one migration at a
 ## Stage log
 
 (Each stage appends: what was completed, files changed, tests and exact results, remaining gaps.)
+
+Commits are local on `claude/loving-albattani-irozvd`. None is pushed.
+
+### Stage 2: defects, deal workspace, financial engine, document intelligence
+
+- **`708cb67`: audit defects fixed.**
+  - The IC LLM purpose is registered.
+  - A `subject_id` from another workspace is refused.
+  - v1 deal mutations need a writer role.
+  - Test: `test_stage2_fixes.py`.
+- **`bf5e28d`: v2 deal workspace.**
+  - Profile with history, team, people, notes, tasks and information requests, assignment, archive, activity.
+  - Migration `n0a1b2c3d4e5`.
+  - Tests: `test_deals_workspace.py`.
+- **`35e2295`: deterministic financial engine.**
+  - Unit economics, cohorts, cash, revenue quality, scenarios, cap table, waterfall, returns, exits, FX.
+  - Stored provenance. Migration `o1b2c3d4e5f6`.
+  - Tests: `test_fin_engine_reference.py`, `test_fin_engine_api.py`.
+  - Full PostgreSQL suite on this commit: **1,346 passed**.
+- **`417b2fc`: document intelligence.**
+  - CSV, formula errors, merged cells and merged period headers, type classification, duplicates.
+  - Migration `p2c3d4e5f6a7`.
+  - Tests: `test_docintel_gaps.py`, `test_docintel_gaps_api.py`.
+
+### Stage 3: market, competitive and consumer intelligence
+
+- **`e9265fb`: market intelligence.**
+  - Competitor register and bottom-up TAM/SAM/SOM.
+  - Management claim tested against the bottom-up figure.
+  - Migration `q3d4e5f6a7b8`. Tests: `test_market_intel.py`.
+- **`0361c9a`: consumer intelligence.**
+  - Evidence-quality score, near-identical clusters, diligence questions (ci-rules-3).
+  - Tests: `test_ci_evidence_quality.py`.
+- Combined run after stages 2–3: **1,386 passed**.
+
+### Stage 4: risk register, red team, IC report, review, guards
+
+- **`b1683f4`: risk register, red team, IC review, guards.**
+  - Risk register with 11 adoptable rule suggestions.
+  - Red-team challenges and top-five questions.
+  - New IC subsections and risk gates on the recommendation.
+  - Review and decision workflow (four eyes, override rationale).
+  - Durable IC generation on the job queue.
+  - Deal-data guard on live external models.
+  - Migration `r4e5f6a7b8c9`. Tests: `test_risk_register_ic_review.py`.
+  - Area run: **123 passed**.
+- **`7ed3825`: top-questions fixes.**
+  - Top questions now rank the red-team challenges.
+  - Warnings are grouped per metric.
+  - Risk-register IC tests: **10 passed**. IC, risk and market area: **28 passed**.
+
+### Stage 5: frontend
+
+- **`fe0da0f`: deal workspace UI.**
+  - Tabbed deal workspace: Overview, Data room, Financials, Market, Risks, Diligence & IC report with review panel.
+  - Tasks page.
+  - RFC 7807 errors shown.
+  - Dead investment-case code removed.
+  - `tsc --noEmit` exit 0; `eslint` exit 0; `next build` exit 0.
+- **Playwright (API as `apex_app`, auth on, test LLM mode):** **3 passed (5.1s)**.
+  - `smoke.spec.ts` ×2.
+  - `workspace.spec.ts`.
+
+### Stage 6–7: synthetic validation, security, documentation
+
+- **`d6c42bb`: synthetic demo.**
+  - Seven synthetic sector packs and the offline platform demo.
+  - Example reports in `docs/examples/ic_reports/`.
+  - Tests: `test_sector_packs.py`, **7 passed**.
+  - Demo: 8/8 IC reports complete, exported to MD, DOCX and PDF, review workflow decided.
+- **Security audit and limitations:** `docs/PLATFORM_COMPLETION.md` §7–8. All 146 v2 operations require
+  authentication.
+- **Final full regression:** see below.
+
+### Capability changes since baseline (summary)
+
+The final matrix is in `docs/PLATFORM_COMPLETION.md` §2. Status changes:
+
+| Capability | Was | Now |
+|---|---|---|
+| CSV, merged cells and formula errors | PARTIAL / MISSING | VERIFIED |
+| Document-type classification and duplicates | PARTIAL / MISSING | VERIFIED |
+| Deal profile, team, notes, tasks, activity | MISSING | VERIFIED (API) |
+| Statement checks, CM1/2/3, cohorts, LTV, payback, cash bridge, scenarios, sensitivity, break-even, cap table, waterfall, MOIC/IRR/XIRR | MISSING | VERIFIED |
+| Competitor database, bottom-up market sizing | MISSING | VERIFIED |
+| Evidence-quality score, near-duplicate analysis | MISSING / NOT_INTEGRATED | VERIFIED |
+| Risk register, top-five questions, returns sections, approval | MISSING | VERIFIED |
+| IC LLM mode defect, workspace IDOR, v1 roles | DEFECT | Fixed |
+| IC generation durability | PARTIAL | VERIFIED |
+| Confidential-data guard | MISSING | VERIFIED |
+| Workspace tabs, Tasks page | MISSING | VERIFIED |
+| Dead frontend code | Present | Removed |
+| Evidence Explorer, model editors, profile editor UI | MISSING | Still MISSING |
+| OCR, live Apify, live LLM | BLOCKED | Still BLOCKED (authorisation) |
