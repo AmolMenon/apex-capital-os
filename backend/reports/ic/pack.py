@@ -172,8 +172,9 @@ def build(db, workspace_id: int, decision_id: int) -> dict:
     from reports.ic import challenge as CH, pack_extra as PX
 
     items += PX.build(db, decision_id)
-    for prefix, derived in (("T", CH.challenges(items)), ("P", CH.top_questions(items))):
-        for k, it in enumerate(derived, 1):
+    # sequential: the top questions rank the red-team challenges appended just before them
+    for prefix, derive in (("T", CH.challenges), ("P", CH.top_questions)):
+        for k, it in enumerate(derive(items), 1):
             items.append({"id": f"{prefix}{k}", "verification": "unverified", **it})
 
     # ---- diligence run (recommendation, gates)

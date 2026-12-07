@@ -67,7 +67,7 @@ SECTIONS: tuple[Section, ...] = (
         Sub("Company overview", sel(kinds=("profile",)), "Company identity is not established from documents.", 5),
         Sub("Investment opportunity and thesis", sel(kinds=("thesis_pillar", "rationale")), "No thesis has been drafted from evidence."),
         Sub("Business model", sel(modules=("business",), kinds=("finding",)), "The business model is not evidenced.", 4),
-        Sub("Major concerns", any_of(RISK_HIGH, sel(kinds=("contradiction",))), "No high-severity risks recorded (check that risk analysis ran).", 6),
+        Sub("Major concerns", any_of(RISK_HIGH, sel(kinds=("contradiction",))), "No high or critical risk is recorded in the risk register or the analysis (check that risk analysis ran).", 6),
         Sub("Financial snapshot", any_of(sel(kinds=("metric",), text=(r"computed|=",)), sel(origin=("financial_fact",), metrics=("net_revenue", "gross_profit", "cash", "cfo"))),
             "No financial snapshot can be given: no computed metrics or ingested statements.", 6),
         Sub("Consumer evidence", sel(kinds=("consumer_sample", "consumer_sentiment")), "No consumer evidence collected.", 3),

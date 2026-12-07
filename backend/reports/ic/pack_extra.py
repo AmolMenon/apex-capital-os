@@ -167,7 +167,7 @@ def build(db, decision_id: int) -> list[dict]:
     for r in sorted(risks, key=lambda r: (-(SCORE[r.likelihood] * SCORE[r.impact]), r.id)):
         add("X", origin="risk_register", kind="risk", module="risk", key=f"risk_{r.risk_key}",
             text=f"{r.title} ({r.category}; likelihood {r.likelihood}, impact {r.impact}; status {r.status})"
-                 f"{': ' + r.description if r.description else ''}"
+                 f"{': ' + r.description.rstrip('. ') if r.description else ''}"
                  f"{'. Mitigation: ' + r.mitigation if r.mitigation else '. No mitigation recorded'}",
             classification="analyst_interpretation",
             attributes={"title": r.title, "category": r.category, "likelihood": r.likelihood, "impact": r.impact,

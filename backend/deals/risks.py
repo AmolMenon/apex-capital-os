@@ -7,6 +7,7 @@ or count that triggered it. Nothing here decides that a risk is real: it flags w
 from __future__ import annotations
 
 import uuid
+from decimal import Decimal, InvalidOperation
 from typing import Optional
 
 from agent_runtime.common import utcnow
@@ -125,7 +126,7 @@ def _ref(c: m.FinCalculation) -> dict:
 
 
 def suggestions(db, decision: m.Decision) -> list[dict]:
-    from decimal import Decimal
+    from decimal import Decimal, InvalidOperation
 
     out = []
 
@@ -187,7 +188,8 @@ def suggestions(db, decision: m.Decision) -> list[dict]:
                 ratio = (c.result.get("value") or {}).get("ratio")
                 add("market_claim_unsupported", "Claimed market size is not supported by the bottom-up estimate",
                     "market", "medium", "medium",
-                    f"Claimed / bottom-up ratio {ratio}; the opportunity may be overstated.", [_ref(c)])
+                    f"The claimed market is {_fmt_ratio(ratio)}x the bottom-up estimate; the opportunity may be "
+                    "overstated.", [_ref(c)])
                 break
     else:
         add("market_unsized", "Market size not independently estimated", "market", "medium", "medium",
@@ -243,3 +245,11 @@ def register(db, decision, include_closed: bool = True) -> dict:
                         "by_category": {c: sum(1 for r in open_ if r.category == c) for c in
                                         sorted({r.category for r in open_})}},
             "suggestions": suggestions(db, decision)}
+
+
+def _fmt_ratio(v) -> str:
+    """Two decimals for display; the exact ratio stays in the cited calculation."""
+    try:
+        return f"{Decimal(str(v)):.2f}"
+    except (InvalidOperation, ValueError, TypeError):
+        return str(v)

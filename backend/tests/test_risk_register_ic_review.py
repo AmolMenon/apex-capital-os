@@ -54,6 +54,33 @@ def test_top_questions_rank_unmitigated_critical_risks_first_and_cap_at_five():
     assert {q["classification"] for q in qs} == {"unavailable"}
 
 
+def test_top_questions_group_warnings_per_metric_and_rank_red_team_challenges():
+    warn = lambda i, period: {**_calc(i, "cm2", None, period=period, status="warning"),  # noqa: E731
+                              "text": f"cm2 {period} [warning: not reported for {period} and therefore not deducted: fees]"}
+    items = [warn(1, "2025-04"), warn(2, "2025-05"), warn(3, "2025-06"), _calc(4, "cac", "100"),
+             {**_calc(5, "claimed_tam_vs_bottom_up", None, status="warning", module="market"), "period": None}]
+    for k, c in enumerate(CH.challenges(items), 1):
+        items.append({"id": f"T{k}", **c})
+    qs = CH.top_questions(items)
+    texts = [q["text"] for q in qs]
+    cm2 = [t for t in texts if t.startswith("Explain cm2")]
+    assert cm2 == ["Explain cm2 (2025-04 to 2025-06, 3 period(s)): not reported and therefore not deducted: fees"]
+    assert next(q for q in qs if q["text"] == cm2[0])["attributes"]["cites"] == ["K1", "K2", "K3"]
+    assert texts[0] == ("How does management answer the challenge that the market size claimed in the materials is "
+                        "not supported by the bottom-up estimate?")                       # high-severity challenge
+    assert "How does management answer the challenge that cAC is measured but lifetime value is not?" not in texts
+    assert any(t.startswith("How does management answer the challenge that CAC is measured") for t in texts)
+    assert not any(t.startswith("Explain claimed_tam") for t in texts)   # the warning is asked via its challenge
+
+
+def test_pack_ranks_challenges_in_top_questions():
+    """The pack derives top questions after appending the red-team challenges, so a P# item can cite a T# item."""
+    import inspect
+    from reports.ic import pack
+    src = inspect.getsource(pack)
+    assert "derive(items)" in src and "CH.top_questions(items))" not in src
+
+
 def test_open_register_risks_gate_the_recommendation():
     base = {"items": [{"kind": "metric", "value": "0.5", "origin": "evidence_store"}], "consumer": {"data_status": "live"},
             "memo": {"recommendation": "invest", "capped_by": [], "conditions": []}}

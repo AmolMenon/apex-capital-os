@@ -6,11 +6,12 @@ are classified as unavailable information (they say what is not yet known).
 """
 from __future__ import annotations
 
+import re
 from decimal import Decimal, InvalidOperation
 from typing import Optional
 
 CHALLENGE_VERSION = "red-team-rules-1"
-QUESTION_VERSION = "top-questions-1"
+QUESTION_VERSION = "top-questions-2"
 
 
 def _dec(v) -> Optional[Decimal]:
@@ -45,7 +46,7 @@ def challenges(items: list[dict]) -> list[dict]:
             "overstated.", [claim["id"]], "high")
     rw = _calc(items, "runway_months")
     if rw and _dec(rw.get("value")) is not None and _dec(rw["value"]) < 12:
-        add("runway", f"Runway is {rw['value']} months; the company may need to raise before milestones that would "
+        add("runway", f"Runway is {_dec(rw['value']).quantize(Decimal('0.1'))} months; the company may need to raise before milestones that would "
             "justify the proposed valuation are reached, so the round may be followed by a down or bridge round.",
             [rw["id"]], "high")
     cm3 = _calc(items, "cm3")
@@ -82,7 +83,7 @@ def challenges(items: list[dict]) -> list[dict]:
 def top_questions(items: list[dict], limit: int = 5) -> list[dict]:
     """Rank open questions: unmitigated high risks, red-team challenges, high-priority information requests,
     calculation warnings, then consumer-evidence limits. Ties keep pack order."""
-    cands = []
+    cands, warns, challenged = [], {}, set()
     for i in items:
         k, a = i.get("kind"), i.get("attributes") or {}
         if k == "risk" and i.get("origin") == "risk_register" and a.get("status") in ("open", "mitigating"):
@@ -91,23 +92,38 @@ def top_questions(items: list[dict], limit: int = 5) -> list[dict]:
                              f"{'' if a.get('mitigation') else ' and what is the mitigation'}?", i["id"]))
         elif k == "objection" and i.get("origin") == "red_team_rules":
             w = 70 if a.get("severity") == "high" else 45
-            cands.append((w, f"How does management answer: {i['text'].split(';')[0]}?", i["id"]))
+            head = re.split(r";|: |\. ", i["text"], maxsplit=1)[0].rstrip(". ")
+            cands.append((w, f"How does management answer the challenge that {head[0].lower() if head[1:2].islower() else head[0]}{head[1:]}?", i["id"]))
+            challenged.update(a.get("cites") or [])
         elif k == "information_request":
             w = {"high": 60, "critical": 75, "medium": 35}.get(str(a.get("priority")), 20)
             cands.append((w, i["text"], i["id"]))
         elif i.get("origin") == "calculation" and a.get("status") == "warning":
-            cands.append((30, f"Explain {i.get('metric')}{' ' + i['period'] if i.get('period') else ''}: "
-                              f"{(i.get('text') or '').split('[warning: ')[-1].rstrip(']')[:200]}", i["id"]))
+            warns.setdefault(i.get("metric"), []).append(i)
+    # one question per metric with warnings (not one per period), naming the periods affected
+    for metric, ws in warns.items():
+        ws = [w for w in ws if w["id"] not in challenged]     # already asked through the challenge that cites it
+        if not ws:
+            continue
+        periods = sorted(p for p in (w.get("period") for w in ws) if p)
+        span = f" ({periods[0]} to {periods[-1]}, {len(periods)} period(s))" if len(periods) > 1 else \
+            (f" {periods[0]}" if periods else "")
+        why = (ws[0].get("text") or "").split("[warning: ")[-1].rstrip("]")
+        for p in periods:
+            why = why.replace(f" for {p}", "")
+        cands.append((30, f"Explain {metric}{span}: {why[:200]}", [w["id"] for w in ws][:6]))
     seen, out = set(), []
     for w, q, cid in sorted(cands, key=lambda c: -c[0]):
         norm = q.lower()[:80]
         if norm in seen:
             continue
         seen.add(norm)
+        cites = cid if isinstance(cid, list) else [cid]
         out.append({"origin": "top_questions", "kind": "top_question", "module": "recommendation",
                     "key": f"tq_{len(out) + 1}", "text": q, "classification": "unavailable",
-                    "attributes": {"rank": len(out) + 1, "weight": w, "cites": [cid], "version": QUESTION_VERSION},
-                    "sources": [{"title": "Top-questions rule", "location": f"rank {len(out) + 1}", "quote": f"cites {cid}"}]})
+                    "attributes": {"rank": len(out) + 1, "weight": w, "cites": cites, "version": QUESTION_VERSION},
+                    "sources": [{"title": "Top-questions rule", "location": f"rank {len(out) + 1}",
+                                 "quote": "cites " + ", ".join(cites)}]})
         if len(out) == limit:
             break
     return out
