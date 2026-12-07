@@ -2045,3 +2045,65 @@ class DealActivity(Base):
     summary = Column(Text, nullable=False)
     detail = Column(JSONB, nullable=True)
     created_at = Column(DateTime, nullable=False)
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Deterministic financial engine (product completion, Stage 2). Analyst model inputs are versioned (append-only);
+# every engine run and every calculation it produced is stored append-only with full provenance.
+# ---------------------------------------------------------------------------------------------------------------
+FIN_MODEL_KINDS = ("cap_table_round", "exit_returns", "scenarios", "cohorts", "inventory_ageing", "fx",
+                   "analysis_config")
+FIN_CALC_RUN_KINDS = ("fact_analysis", "model")
+
+
+class FinModel(Base):
+    __tablename__ = "fin_models"
+    __table_args__ = (
+        UniqueConstraint("decision_id", "kind", "name", "version_no", name="uq_fin_models_version"),
+        CheckConstraint(_in("kind", FIN_MODEL_KINDS), name="ck_fin_models_kind"),
+    )
+    id = Column(Integer, primary_key=True)
+    public_id = Column(String(36), nullable=False, unique=True)
+    workspace_id = Column(Integer, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    decision_id = Column(Integer, ForeignKey("decisions.id", ondelete="CASCADE"), nullable=False, index=True)
+    kind = Column(String(30), nullable=False)
+    name = Column(String(120), nullable=False)
+    version_no = Column(Integer, nullable=False)
+    inputs = Column(JSONB, nullable=False)
+    inputs_sha256 = Column(String(64), nullable=False)
+    notes = Column(Text, nullable=True)
+    created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime, nullable=False)
+
+
+class FinCalcRun(Base):
+    __tablename__ = "fin_calc_runs"
+    __table_args__ = (CheckConstraint(_in("kind", FIN_CALC_RUN_KINDS), name="ck_fin_calc_runs_kind"),)
+    id = Column(Integer, primary_key=True)
+    public_id = Column(String(36), nullable=False, unique=True)
+    workspace_id = Column(Integer, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    decision_id = Column(Integer, ForeignKey("decisions.id", ondelete="CASCADE"), nullable=False, index=True)
+    kind = Column(String(20), nullable=False)
+    model_id = Column(Integer, ForeignKey("fin_models.id", ondelete="CASCADE"), nullable=True, index=True)
+    engine_version = Column(String(40), nullable=False)
+    inputs_sha256 = Column(String(64), nullable=False)
+    status = Column(String(20), nullable=False)               # complete | failed
+    error = Column(Text, nullable=True)
+    summary = Column(JSONB, nullable=False)
+    created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime, nullable=False)
+
+
+class FinCalculation(Base):
+    __tablename__ = "fin_calculations"
+    id = Column(Integer, primary_key=True)
+    public_id = Column(String(36), nullable=False, unique=True)
+    workspace_id = Column(Integer, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    decision_id = Column(Integer, ForeignKey("decisions.id", ondelete="CASCADE"), nullable=False, index=True)
+    run_id = Column(Integer, ForeignKey("fin_calc_runs.id", ondelete="CASCADE"), nullable=False, index=True)
+    section = Column(String(40), nullable=False)
+    metric = Column(String(80), nullable=False)
+    period = Column(String(80), nullable=True)
+    status = Column(String(20), nullable=False)
+    result = Column(JSONB, nullable=False)
+    created_at = Column(DateTime, nullable=False)
