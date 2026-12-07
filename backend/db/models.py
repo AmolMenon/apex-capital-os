@@ -808,7 +808,7 @@ class DocVersion(Base):
     version_no = Column(Integer, nullable=False)
     content_sha256 = Column(String(64), nullable=False)
     size_bytes = Column(BigInteger, nullable=False)
-    format = Column(String(10), nullable=True)          # pdf | docx | pptx | xlsx
+    format = Column(String(10), nullable=True)          # pdf | docx | pptx | xlsx | csv
     status = Column(String(20), nullable=False)          # queued | processing | ready | failed | rejected
     error_code = Column(String(60), nullable=True)
     parser = Column(String(60), nullable=True)
@@ -2106,4 +2106,32 @@ class FinCalculation(Base):
     period = Column(String(80), nullable=True)
     status = Column(String(20), nullable=False)
     result = Column(JSONB, nullable=False)
+    created_at = Column(DateTime, nullable=False)
+
+
+DOC_CLASS_TYPES = ("audited_financials", "management_accounts", "financial_model", "cap_table", "pitch_deck",
+                   "legal_agreement", "customer_data", "bank_statement", "tax_compliance", "market_research",
+                   "operations", "team_hr", "other")
+DOC_CLASS_METHODS = ("rules", "analyst")
+
+
+class DocClassification(Base):
+    """Append-only document-type classifications: rule results per processed version, and analyst overrides per
+    document (the latest analyst row wins over rules)."""
+    __tablename__ = "doc_classifications"
+    __table_args__ = (
+        CheckConstraint(_in("doc_type", DOC_CLASS_TYPES), name="ck_doc_classifications_type"),
+        CheckConstraint(_in("method", DOC_CLASS_METHODS), name="ck_doc_classifications_method"),
+    )
+    id = Column(Integer, primary_key=True)
+    public_id = Column(String(36), nullable=False, unique=True)
+    workspace_id = Column(Integer, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    decision_id = Column(Integer, ForeignKey("decisions.id", ondelete="CASCADE"), nullable=False, index=True)
+    document_id = Column(Integer, ForeignKey("doc_documents.id", ondelete="CASCADE"), nullable=False, index=True)
+    version_id = Column(Integer, ForeignKey("doc_versions.id", ondelete="CASCADE"), nullable=True, index=True)
+    doc_type = Column(String(40), nullable=False)
+    method = Column(String(10), nullable=False)
+    confidence = Column(String(10), nullable=True)
+    detail = Column(JSONB, nullable=False)
+    created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     created_at = Column(DateTime, nullable=False)

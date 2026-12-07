@@ -22,7 +22,8 @@ from db.models import AgentJob, DocDocument, DocSegment, DocVersion
 from docintel import retrieval
 from docintel.errors import DocumentRejected, TOO_LARGE
 from docintel.service import (DocumentNotFound, DocumentService, OriginalNotStored, StorageDisabled,
-                              decision_workspace, ingest_job_key, member_workspaces)
+                              classify_override, current_classification, decision_workspace, ingest_job_key,
+                              member_workspaces)
 
 router = APIRouter()
 NOT_FOUND = Problem(404, "NOT_FOUND", "Not found")
@@ -166,8 +167,44 @@ def list_documents(decision_id: int, db: Session = Depends(get_db), user=Depends
     for d in db.query(DocDocument).filter_by(decision_id=decision_id).order_by(DocDocument.filename).all():
         v = db.query(DocVersion).filter_by(document_id=d.id).order_by(DocVersion.version_no.desc()).first()
         out.append({"document_id": d.public_id, "filename": d.filename, "provenance": d.provenance,
-                    "latest": _version_view(db, v, d).model_dump() if v else None})
+                    "latest": _version_view(db, v, d).model_dump() if v else None,
+                    "classification": current_classification(db, d, v)})
     return {"items": out}
+
+
+@router.get("/decisions/{decision_id}/documents/duplicates")
+def document_duplicates(decision_id: int, db: Session = Depends(get_db), user=Depends(get_current_active_user)):
+    """Exact and near-duplicate documents across filenames (for review; nothing is merged or hidden)."""
+    from docintel import duplicates
+
+    try:
+        decision_workspace(db, user, decision_id)
+    except DocumentNotFound:
+        raise NOT_FOUND
+    _require(user, "read")
+    return duplicates.find(db, decision_id)
+
+
+class ClassificationIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    doc_type: str
+    reason: str = Field(min_length=3, max_length=1000)
+
+
+@router.post("/documents/{document_id}/classification", status_code=201)
+def set_classification(document_id: str, body: ClassificationIn, db: Session = Depends(get_db),
+                       user=Depends(get_current_active_user)):
+    """Analyst override of the document type (append-only; the latest override wins over the rules)."""
+    doc = db.query(DocDocument).filter_by(public_id=document_id).first()
+    if doc is None or doc.workspace_id not in _member_workspaces(db, user):
+        raise NOT_FOUND
+    _require(user, "start")
+    try:
+        classify_override(db, user, doc, body.doc_type, body.reason)
+    except ValueError:
+        raise Problem(422, "INVALID_DOC_TYPE", "Unknown document type", body.doc_type)
+    v = db.query(DocVersion).filter_by(document_id=doc.id).order_by(DocVersion.version_no.desc()).first()
+    return current_classification(db, doc, v)
 
 
 @router.get("/documents/{document_id}", response_model=list[VersionView])

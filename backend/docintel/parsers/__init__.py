@@ -40,7 +40,7 @@ def table_text(rows: list[list[str]]) -> str:
 
 
 def parse(fmt: str, data: bytes) -> ParseResult:
-    from docintel.parsers import docx_parser, pdf_parser, pptx_parser, xlsx_parser
+    from docintel.parsers import csv_parser, docx_parser, pdf_parser, pptx_parser, xlsx_parser
 
     return {"pdf": pdf_parser.parse, "docx": docx_parser.parse, "pptx": pptx_parser.parse,
-            "xlsx": xlsx_parser.parse}[fmt](data)
+            "xlsx": xlsx_parser.parse, "csv": csv_parser.parse}[fmt](data)

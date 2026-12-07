@@ -43,7 +43,11 @@ SEVERITY = {
     "NEGATIVE_IMPOSSIBLE": "material", "UNIT_MISMATCH": "material", "DISPLAY_SCALED_FORMAT": "material",
     "POSSIBLE_YTD_COLUMN": "material", "POSSIBLE_YTD_SERIES": "material", "HIDDEN_SHEET": "info",
     "TABLE_NOT_PERIODIC": "info", "PLACEHOLDER_POLICY": "info",
+    "FORMULA_ERROR": "material", "MERGED_PERIOD_HEADER": "material", "MERGED_VALUE": "material",
 }
+# Excel error values as cached by the workbook (openpyxl returns them as text)
+EXCEL_ERRORS = frozenset({"#REF!", "#DIV/0!", "#VALUE!", "#N/A", "#NAME?", "#NUM!", "#NULL!", "#SPILL!", "#CALC!",
+                          "#GETTING_DATA", "#FIELD!", "#BLOCKED!", "#CONNECT!", "#BUSY!", "#UNKNOWN!"})
 TABLE_LEVEL = ("SCALE_NOT_STATED", "CURRENCY_UNKNOWN", "TAX_TREATMENT_UNKNOWN")
 SOURCE_TIER = {"record": "record", "third_party": "third_party", "company_narrative": "narrative",
                "presentation": "presentation", "public_consumer": "third_party"}
@@ -380,6 +384,17 @@ def _fact(t, sheet, br, cell, label, lnorm, section, occurrence, col_occ, pp, mp
 
     if cell.formula and cell.value is None:
         issue("FORMULA_NOT_CACHED", formula=cell.formula)
+        return None
+    if isinstance(cell.value, str) and cell.value.strip().upper() in EXCEL_ERRORS:
+        issue("FORMULA_ERROR", error=cell.value.strip().upper(), formula=cell.formula)
+        return None
+    hc = t.period_cols.get(cell.col)
+    if hc is not None and hc.merged_across_columns:
+        # a period label merged over several columns: the columns beneath may be sub-periods; not attributable
+        issue("MERGED_PERIOD_HEADER", header=hc.text()[:60], merged_range=hc.merge_ref)
+        return None
+    if cell.merged_across_columns:
+        issue("MERGED_VALUE", merged_range=cell.merge_ref)
         return None
     try:
         parsed = N.parse_cell(cell.value, cell.number_format)

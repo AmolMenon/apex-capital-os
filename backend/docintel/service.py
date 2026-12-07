@@ -34,8 +34,10 @@ from agent_runtime.errors import RetryableAgentError
 from blobstore import (BlobIntegrityError, BlobNotFound, BlobStoreError, get_blob_store, original_key,
                        storage_enabled)
 from core.config import settings
-from db.models import AgentJob, Decision, DocDocument, DocSegment, DocVersion, WorkspaceMembership
+from db.models import (AgentJob, Decision, DocClassification, DocDocument, DocSegment, DocVersion,
+                       WorkspaceMembership)
 from docintel import errors as E
+from docintel.classify import classify
 from docintel.detect import detect
 from docintel.embeddings import get_embedder
 from docintel.parsers import parse
@@ -296,6 +298,12 @@ class DocumentService:
         self.db.flush()  # segments first: the database only accepts them while the version is processing
         version.parser, version.unit_count, version.segment_count = result.parser, result.unit_count, len(result.segments)
         version.details, version.embedding_model = result.details, embedder.name
+        c = classify(doc.filename, version.format, (seg.text for seg in result.segments))
+        self.db.add(DocClassification(
+            public_id=str(uuid.uuid4()), workspace_id=version.workspace_id, decision_id=doc.decision_id,
+            document_id=doc.id, version_id=version.id, doc_type=c["doc_type"], method="rules",
+            confidence=c["confidence"], detail={k: c[k] for k in ("rules", "alternatives", "score", "classifier_version")},
+            created_at=now))
         doc.updated_at = now
         self._finish(version, "ready", None)  # one commit: segments + ready, never a partial version
         logger.info("doc version %s ready format=%s units=%d segments=%d", version.public_id, version.format,
@@ -306,3 +314,34 @@ class DocumentService:
         self.db.commit()
         if code:
             logger.info("doc version %s %s code=%s", version.public_id, status, code)
+
+
+def current_classification(db, doc: DocDocument, version: Optional[DocVersion]) -> Optional[dict]:
+    """The analyst's latest override for the document, else the rules result for the given version."""
+    from docintel.classify import DOC_TYPES
+
+    row = (db.query(DocClassification).filter_by(document_id=doc.id, method="analyst")
+           .order_by(DocClassification.id.desc()).first())
+    if row is None and version is not None:
+        row = (db.query(DocClassification).filter_by(version_id=version.id, method="rules")
+               .order_by(DocClassification.id.desc()).first())
+    if row is None:
+        return None
+    return {"doc_type": row.doc_type, "label": DOC_TYPES.get(row.doc_type, row.doc_type), "method": row.method,
+            "confidence": row.confidence, "detail": row.detail, "created_at": row.created_at.isoformat(),
+            "created_by": row.created_by}
+
+
+def classify_override(db, user, doc: DocDocument, doc_type: str, reason: str) -> DocClassification:
+    from docintel.classify import DOC_TYPES
+
+    if doc_type not in DOC_TYPES:
+        raise ValueError(doc_type)
+    latest = (db.query(DocVersion).filter_by(document_id=doc.id).order_by(DocVersion.version_no.desc()).first())
+    row = DocClassification(public_id=str(uuid.uuid4()), workspace_id=doc.workspace_id, decision_id=doc.decision_id,
+                            document_id=doc.id, version_id=latest.id if latest else None, doc_type=doc_type,
+                            method="analyst", confidence=None, detail={"reason": reason}, created_by=user.id,
+                            created_at=utcnow())
+    db.add(row)
+    db.commit()
+    return row

@@ -9,4 +9,4 @@ later steps (docs/PHASE2_DESIGN.md §14).
 
 The Phase 2 test oracle (docs/phase2/reference_expected.py) must never be imported from here.
 """
-ENGINE_VERSION = "finance-v2.1.0"
+ENGINE_VERSION = "finance-v2.1.1"   # 2.1.1: Excel error values and merged cells are reported

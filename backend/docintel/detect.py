@@ -17,7 +17,7 @@ from docintel import errors as E
 OLE_MAGIC = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"   # legacy .doc/.xls/.ppt and encrypted OOXML
 ZIP_MAGIC = b"PK\x03\x04"
 OOXML_MAIN = {"docx": "word/document.xml", "pptx": "ppt/presentation.xml", "xlsx": "xl/workbook.xml"}
-EXTENSIONS = {"pdf": {".pdf"}, "docx": {".docx"}, "pptx": {".pptx"}, "xlsx": {".xlsx"}}
+EXTENSIONS = {"pdf": {".pdf"}, "docx": {".docx"}, "pptx": {".pptx"}, "xlsx": {".xlsx"}, "csv": {".csv"}}
 
 
 def detect(data: bytes, filename: str) -> str:
@@ -33,6 +33,11 @@ def detect(data: bytes, filename: str) -> str:
         fmt = "pdf"
     elif data.startswith(ZIP_MAGIC):
         fmt = _ooxml_format(data)
+    elif ext == ".csv":
+        # plain text is only accepted under a .csv name, and only as UTF-8 without NUL bytes
+        from docintel.parsers.csv_parser import decode
+        decode(data)
+        fmt = "csv"
     else:
         raise E.DocumentRejected(E.UNSUPPORTED)
     if ext not in EXTENSIONS[fmt]:

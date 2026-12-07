@@ -42,6 +42,18 @@ class Cell:
     value: object
     number_format: Optional[str] = None
     formula: Optional[str] = None
+    merge: Optional[tuple[int, int, int, int]] = None   # (min_row, min_col, max_row, max_col) if top-left of a merge
+
+    @property
+    def merge_ref(self) -> Optional[str]:
+        if not self.merge:
+            return None
+        r1, c1, r2, c2 = self.merge
+        return f"{get_column_letter(c1)}{r1}:{get_column_letter(c2)}{r2}"
+
+    @property
+    def merged_across_columns(self) -> bool:
+        return bool(self.merge and self.merge[3] > self.merge[1])
 
     @property
     def coord(self) -> str:
@@ -66,6 +78,7 @@ class Sheet:
     name: str
     hidden: bool
     cells: dict[tuple[int, int], Cell]
+    merged: list[str] = field(default_factory=list)      # merged ranges, e.g. "B2:E2" (values sit in the top-left)
 
     def row(self, r: int) -> list[Cell]:
         return sorted((c for (rr, _), c in self.cells.items() if rr == r and not c.empty), key=lambda c: c.col)
@@ -123,14 +136,19 @@ def read_xlsx(data: bytes) -> list[Sheet]:
         if total > settings.DOCINTEL_MAX_XLSX_CELLS:
             raise ExtractError("TOO_COMPLEX")
         cells = {}
+        merges = {}
+        for mr in getattr(ws_v.merged_cells, "ranges", ()):
+            merges[(mr.min_row, mr.min_col)] = (mr.min_row, mr.min_col, mr.max_row, mr.max_col)
         for row_v, row_f in zip(ws_v.iter_rows(), ws_f.iter_rows()):
             for c_v, c_f in zip(row_v, row_f):
                 raw = c_f.value
                 formula = raw[:500] if isinstance(raw, str) and raw.startswith("=") else None
                 if c_v.value is None and formula is None:
                     continue
-                cells[(c_v.row, c_v.column)] = Cell(c_v.row, c_v.column, c_v.value, c_v.number_format, formula)
-        sheets.append(Sheet(name, getattr(ws_v, "sheet_state", "visible") != "visible", cells))
+                cells[(c_v.row, c_v.column)] = Cell(c_v.row, c_v.column, c_v.value, c_v.number_format, formula,
+                                                    merges.get((c_v.row, c_v.column)))
+        sheets.append(Sheet(name, getattr(ws_v, "sheet_state", "visible") != "visible", cells,
+                            sorted(Cell(r1, c1, None, merge=m).merge_ref for (r1, c1), m in merges.items())))
     return sheets
 
 

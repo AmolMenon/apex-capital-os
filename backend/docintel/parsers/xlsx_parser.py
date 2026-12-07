@@ -14,6 +14,8 @@ from docintel import errors as E
 from docintel.parsers import ParseResult, Segment, cell_str
 
 PARSER = f"openpyxl-{openpyxl.__version__}"
+EXCEL_ERRORS = frozenset({"#REF!", "#DIV/0!", "#VALUE!", "#N/A", "#NAME?", "#NUM!", "#NULL!", "#SPILL!", "#CALC!",
+                          "#GETTING_DATA", "#FIELD!", "#BLOCKED!", "#CONNECT!", "#BUSY!", "#UNKNOWN!"})
 BLOCK_ROWS = 50
 
 
@@ -27,7 +29,7 @@ def parse(data: bytes) -> ParseResult:
         sheets = values_wb.sheetnames
         if len(sheets) > settings.DOCINTEL_MAX_UNITS:
             raise E.DocumentRejected(E.TOO_COMPLEX, "too many sheets")
-        segments, cells, hidden, uncached = [], 0, [], 0
+        segments, cells, hidden, uncached, errors = [], 0, [], 0, {}
         for name in sheets:
             ws_v, ws_f = values_wb[name], formula_wb[name]
             if getattr(ws_v, "sheet_state", "visible") != "visible":
@@ -44,7 +46,10 @@ def parse(data: bytes) -> ParseResult:
                         formulas[c_f.coordinate] = raw[:500]
                         if getattr(c_v, "value", None) is None:
                             uncached += 1
-                    values.append(cell_str(getattr(c_v, "value", None)))
+                    val = getattr(c_v, "value", None)
+                    if isinstance(val, str) and val.strip().upper() in EXCEL_ERRORS:
+                        errors[val.strip().upper()] = errors.get(val.strip().upper(), 0) + 1
+                    values.append(cell_str(val))
                 row_no = getattr(row_v[0], "row", None) if row_v else None
                 if row_no is None or not any(values):
                     continue
@@ -60,7 +65,8 @@ def parse(data: bytes) -> ParseResult:
             if block:
                 segments.append(_segment(name, block, formulas, max_col))
         return ParseResult("xlsx", PARSER, len(sheets), segments,
-                           {"cells": cells, "hidden_sheets": hidden, "formulas_without_cached_value": uncached})
+                           {"cells": cells, "hidden_sheets": hidden, "formulas_without_cached_value": uncached,
+                            "formula_errors": errors})
     finally:
         values_wb.close()
         formula_wb.close()
