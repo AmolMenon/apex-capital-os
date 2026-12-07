@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from typing import Any
 from db.database import get_db
-from auth.dependencies import get_current_active_user, require_decision_access
+from auth.dependencies import get_current_active_user, require_decision_access, require_decision_write
 import database.crud as crud
 from db.models import Decision
 from reasoning_engine.engine import ReasoningNotConfiguredError, UniversalReasoningEngine
@@ -14,7 +14,7 @@ router = APIRouter()
 def evaluate_decision(
     decision_id: int,
     db: Session = Depends(get_db),
-    decision: Decision = Depends(require_decision_access),
+    decision: Decision = Depends(require_decision_write),
     llm: BaseLLMProvider = Depends(get_llm_provider),
 ):
     engine = UniversalReasoningEngine(db=db, llm_provider=llm)
@@ -29,7 +29,7 @@ def evaluate_decision(
 def evaluate_decision_adaptive(
     decision_id: int,
     db: Session = Depends(get_db),
-    decision: Decision = Depends(require_decision_access),
+    decision: Decision = Depends(require_decision_write),
     llm: BaseLLMProvider = Depends(get_llm_provider),
 ):
     import json

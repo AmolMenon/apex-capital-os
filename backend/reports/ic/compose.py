@@ -21,6 +21,10 @@ from typing import Optional
 from reports.ic.pack import CLASS_LABEL
 from reports.ic.sections import BY_KEY, SECTIONS, Section
 
+# IC sections are written prose over supplied evidence: the gateway's "synthesis" route (APEX_SYNTHESIS_PROVIDER /
+# APEX_SYNTHESIS_MODEL, else the default provider). Must be one of llm_gateway.config.PURPOSES.
+LLM_PURPOSE = "synthesis"
+
 REC_LABEL = {"invest": "INVEST", "invest_with_conditions": "INVEST SUBJECT TO CONDITIONS",
              "further_diligence": "FURTHER DILIGENCE REQUIRED", "pass": "PASS"}
 SEVERITY = {"critical": 0, "high": 1, "medium": 2, "low": 3}
@@ -219,7 +223,7 @@ def llm(key: str, pack: dict, rec: dict, gateway, *, model: Optional[str] = None
     if key == "recommendation":
         payload["fixed_recommendation"] = rec
     prompt = json.dumps(payload, default=str)
-    res = gateway.generate(LLMRequest(system=SYSTEM, prompt=prompt, purpose="ic_report_section", json_schema=SCHEMA,
+    res = gateway.generate(LLMRequest(system=SYSTEM, prompt=prompt, purpose=LLM_PURPOSE, json_schema=SCHEMA,
                                       model=model, metadata={"section": key}))
     data = res.data if isinstance(res.data, dict) else {}
     blocks, issues = [], []

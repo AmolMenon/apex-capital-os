@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from typing import List, Any
 from db.database import get_db
-from auth.dependencies import get_current_active_user, require_decision_access
+from auth.dependencies import get_current_active_user, require_decision_access, require_decision_write, require_deal_write_role
 import database.crud as crud
 from schemas.decision import DecisionResponse, DecisionCreate, DecisionUpdate
 from db.models import Decision, WorkspaceMembership
@@ -41,7 +41,7 @@ class DecisionCreateRequest(BaseModel):
 def create_decision(
     data: DecisionCreateRequest,
     db: Session = Depends(get_db),
-    current_user: Any = Depends(get_current_active_user)
+    current_user: Any = Depends(require_deal_write_role)
 ):
     """
     Phase 0: previously took an untyped dict, ignored `title`, and seeded every
@@ -76,7 +76,12 @@ def create_decision(
     if data.subject_id is not None:
         if not title:
             raise HTTPException(status_code=422, detail="title is required when subject_id is given.")
-        if not db.query(db_models.DecisionSubject).filter_by(id=data.subject_id).first():
+        # A subject may only be reused when a deal in the caller's own workspace already refers to it:
+        # subjects carry no workspace of their own, so accepting any id would expose another tenant's company.
+        owned = db.query(db_models.Decision.id).filter(
+            db_models.Decision.subject_id == data.subject_id,
+            db_models.Decision.workspace_id == membership.workspace_id).first()
+        if not owned:
             raise HTTPException(status_code=404, detail="Subject not found")
         subject_id = data.subject_id
     else:
@@ -107,7 +112,7 @@ def update_decision_status(
     decision_id: int,
     status: str,
     db: Session = Depends(get_db),
-    decision: Decision = Depends(require_decision_access)
+    decision: Decision = Depends(require_decision_write)
 ):
     return crud.update_decision_status(db, decision_id, status)
 
@@ -126,7 +131,7 @@ def record_human_decision(
     decision_id: int,
     decision_input: HumanDecisionInput,
     db: Session = Depends(get_db),
-    decision: Decision = Depends(require_decision_access),
+    decision: Decision = Depends(require_decision_write),
     current_user: Any = Depends(get_current_active_user),
 ):
     import db.models as db_models

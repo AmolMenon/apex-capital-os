@@ -5,7 +5,7 @@ import os
 import logging
 import tempfile
 from db.database import get_db
-from auth.dependencies import get_current_active_user, require_decision_access
+from auth.dependencies import get_current_active_user, require_decision_access, require_decision_write
 from db.models import Decision
 import database.crud as crud
 from schemas.evidence import EvidenceCreate, EvidenceResponse
@@ -32,7 +32,7 @@ def upload_evidence_file(
     decision_id: int,
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
-    decision: Decision = Depends(require_decision_access)
+    decision: Decision = Depends(require_decision_write)
 ):
     # Phase 0 (SYSTEM_AUDIT S1): previously wrote to f"/tmp/{file.filename}",
     # allowing path traversal, with no size limit and no type check before a
@@ -83,7 +83,7 @@ def add_evidence(
     decision_id: int,
     evidence: EvidenceCreate,
     db: Session = Depends(get_db),
-    decision: Decision = Depends(require_decision_access)
+    decision: Decision = Depends(require_decision_write)
 ):
     # The authorised path parameter is authoritative; a decision_id in the body
     # is ignored (previously an IDOR, SYSTEM_AUDIT S7).
@@ -101,7 +101,7 @@ def extract_claims(
     start: int = Query(0, ge=0, description="Index of the first chunk to process"),
     limit: Optional[int] = Query(None, ge=1, description="Maximum chunks to process (default: all remaining)"),
     db: Session = Depends(get_db),
-    decision: Decision = Depends(require_decision_access),
+    decision: Decision = Depends(require_decision_write),
     llm: BaseLLMProvider = Depends(get_llm_provider),
 ):
     from services.extraction_service import ExtractionService

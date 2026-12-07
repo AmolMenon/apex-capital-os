@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 import db.models as db_models
-from auth.dependencies import require_decision_access
+from auth.dependencies import require_decision_access, require_decision_write
 from db.database import get_db
 from db.models import Decision
 
@@ -27,7 +27,7 @@ def create_action_plan(
     decision_id: int,
     plan_in: Optional[ActionPlanCreate] = Body(default=None),
     db: Session = Depends(get_db),
-    decision: Decision = Depends(require_decision_access),
+    decision: Decision = Depends(require_decision_write),
 ):
     # Previously labelled "MOCK AI" and always returned two fixed milestones.
     # The plan now contains exactly what the user supplies.
@@ -50,7 +50,7 @@ def archive_decision_and_learn(
     actual_outcome: str,
     body: Optional[ArchiveRequest] = Body(default=None),
     db: Session = Depends(get_db),
-    decision: Decision = Depends(require_decision_access),
+    decision: Decision = Depends(require_decision_write),
 ):
     # Previously stored a hard-coded prediction ("Investigate further (from
     # Debate)") and lesson ("Initial assumptions were correct.").

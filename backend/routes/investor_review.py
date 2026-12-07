@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
-from auth.dependencies import require_decision_access
+from auth.dependencies import require_decision_access, require_decision_write
 from db.database import get_db
 from db.models import Decision
 from services.investor_review_service import InvestorReviewService
@@ -14,7 +14,7 @@ router = APIRouter()
 def run_investor_review(
     decision_id: int,
     db: Session = Depends(get_db),
-    decision: Decision = Depends(require_decision_access),
+    decision: Decision = Depends(require_decision_write),
     llm: BaseLLMProvider = Depends(get_llm_provider),
 ):
     # Previously this silently used a canned test memo (about an unrelated

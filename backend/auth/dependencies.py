@@ -76,6 +76,25 @@ def require_decision_access(
 
     return decision
 
+# Roles that may change a deal or spend on analysis (the same set as diligence/policy.WRITE). Viewers are
+# read-only and Founder accounts must never act on an investment record.
+DEAL_WRITE_ROLES = frozenset({"Admin", "Partner", "Principal", "Associate", "Analyst"})
+
+
+def require_deal_write_role(current_user: User = Depends(get_current_active_user)) -> User:
+    if current_user.role not in DEAL_WRITE_ROLES:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Operation not permitted for your role")
+    return current_user
+
+
+def require_decision_write(
+    decision: Decision = Depends(require_decision_access),
+    current_user: User = Depends(require_deal_write_role),
+) -> Decision:
+    """Workspace membership (404 otherwise) and a role that may change the deal (403 otherwise)."""
+    return decision
+
+
 def require_evidence_access(
     evidence_id: int,
     decision: Decision = Depends(require_decision_access),

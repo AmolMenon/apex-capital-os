@@ -40,7 +40,7 @@ def gateway_or_none():
     from llm_gateway import config as cfg
     from llm_gateway.gateway import build_gateway
 
-    route = cfg.resolve_route("ic_report_section", settings)
+    route = cfg.resolve_route(C.LLM_PURPOSE, settings)
     if not cfg.api_key(route.provider, settings):
         return None
     return build_gateway(settings)
