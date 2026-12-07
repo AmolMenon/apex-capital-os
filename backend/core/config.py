@@ -25,6 +25,9 @@ class Settings(BaseSettings):
     # "live": call the configured LLM provider (requires an API key).
     # "test": deterministic test provider; only honoured when APP_ENV == "test".
     APEX_LLM_MODE: str = "test"
+    # Confidential deal data (data-room content, financials, IC packs) is never sent to an external model provider
+    # unless this is explicitly set by the deployment owner. Off by default.
+    APEX_EXTERNAL_LLM_DEAL_DATA_AUTHORISED: bool = False
 
     # Mock intelligence connectors (fabricated news/LinkedIn/etc.). Development only, off by default.
     ENABLE_DEMO_CONNECTORS: bool = False

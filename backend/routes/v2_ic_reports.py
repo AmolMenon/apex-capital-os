@@ -1,14 +1,13 @@
 """v2 IC report API: generate (versioned), monitor, preview, regenerate or edit one section, inspect the
 evidence behind any citation, export Markdown / DOCX / PDF.
 
-Generation runs off the request thread (inline in APP_ENV=test). With generator=llm, a missing or failing
+Generation runs as a durable agent job (ic_report_generation; inline in APP_ENV=test). With generator=llm, a missing or failing
 LLM marks the affected sections FAILED with the error (no placeholder content); generator=evidence_only
 needs no model. Tenant-scoped; Viewer read-only, Founder no access.
 """
 from __future__ import annotations
 
 import logging
-from concurrent.futures import ThreadPoolExecutor
 from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends
@@ -23,6 +22,8 @@ from db.database import get_db
 from db.models import ICReport, ICReportSection
 from diligence import policy
 from docintel.service import DocumentNotFound, decision_workspace, member_workspaces
+from deals.service import DealError
+from reports.ic import review as RV
 from reports.ic import service as S
 from reports.ic.sections import ORDER, SECTIONS
 
@@ -30,7 +31,6 @@ router = APIRouter()
 NOT_FOUND = Problem(404, "NOT_FOUND", "Not found")
 TITLES = {s.key: f"{s.number}. {s.title}" for s in SECTIONS} | {"appendices": "16. Appendices"}
 logger = logging.getLogger("apex.ic_report")
-_POOL: Optional[ThreadPoolExecutor] = None
 
 
 def _ws(db, user, decision_id: int, action: str = "read") -> int:
@@ -51,43 +51,25 @@ def _report(db, user, report_id: str, action: str = "read") -> ICReport:
     return r
 
 
-def _in_background(fn, *args) -> None:
-    global _POOL
+def _dispatch(db, user, r: ICReport, section_key: Optional[str] = None) -> None:
+    """Generate on the durable agent-job queue (leases, retries, crash recovery). Under APP_ENV=test the same work
+    runs inline so API tests are deterministic; the queued path is exercised by the agent tests."""
     if settings.APP_ENV == "test":
-        fn(*args)
+        if section_key is None:
+            S.run_all(db, r, S.gateway_or_none() if r.generator == "llm" else None, user.id)
+        else:
+            S.generate_section(db, r, section_key, S.gateway_or_none() if r.generator == "llm" else None, user.id)
+            r.validation = S.summary(S.current_sections(db, r))
+            r.status = "complete" if not r.validation["failed"] else "incomplete"
+            db.commit()
         return
-    if _POOL is None:
-        _POOL = ThreadPoolExecutor(max_workers=2, thread_name_prefix="ic-report")
-    _POOL.submit(fn, *args)
+    from agent_runtime.service import JobService
 
-
-def _run_all(report_public_id: str, user_id: int) -> None:
-    from db.database import SessionLocal
-
-    db = SessionLocal()
-    try:
-        r = db.query(ICReport).filter_by(public_id=report_public_id).one()
-        S.run_all(db, r, S.gateway_or_none() if r.generator == "llm" else None, user_id)
-    except Exception:  # pragma: no cover - logged; the report keeps its last recorded status
-        logger.exception("IC report %s generation crashed", report_public_id)
-    finally:
-        db.close()
-
-
-def _regen(report_public_id: str, key: str, user_id: int) -> None:
-    from db.database import SessionLocal
-
-    db = SessionLocal()
-    try:
-        r = db.query(ICReport).filter_by(public_id=report_public_id).one()
-        S.generate_section(db, r, key, S.gateway_or_none() if r.generator == "llm" else None, user_id)
-        cur = S.current_sections(db, r)
-        r.validation = S.summary(cur)
-        failed = r.validation["failed"]
-        r.status = "complete" if not failed else "incomplete"
-        db.commit()
-    finally:
-        db.close()
+    if section_key is not None:
+        r.status = "generating"
+    JobService(db).enqueue(user, "ic_report_generation", {"report_id": r.public_id, "section_key": section_key},
+                           decision_id=r.decision_id, commit=False)
+    db.commit()
 
 
 def _view(db, r: ICReport, full: bool = True) -> dict:
@@ -107,10 +89,20 @@ def _view(db, r: ICReport, full: bool = True) -> dict:
     return v
 
 
+def _external_llm_guard() -> None:
+    """Deal data (confidential data-room content) may only reach an external model provider when the deployment
+    has explicitly authorised it. Test mode uses no external provider."""
+    if settings.APEX_LLM_MODE == "live" and not settings.APEX_EXTERNAL_LLM_DEAL_DATA_AUTHORISED:
+        raise Problem(403, "EXTERNAL_LLM_NOT_AUTHORISED", "Sending deal data to an external model is not authorised",
+                      "Use generator=evidence_only, or have an administrator authorise external LLM use for deal data "
+                      "(APEX_EXTERNAL_LLM_DEAL_DATA_AUTHORISED).")
+
+
 @router.get("/ic-reports/llm-status")
 def llm_status(user=Depends(get_current_active_user)):
     gw = S.gateway_or_none()
     return {"llm_available": gw is not None, "mode": settings.APEX_LLM_MODE,
+            "external_deal_data_authorised": bool(settings.APEX_EXTERNAL_LLM_DEAL_DATA_AUTHORISED),
             "note": "evidence_only reports need no model" if gw is None else "LLM generation available"}
 
 
@@ -122,8 +114,10 @@ class GenerateRequest(BaseModel):
 @router.post("/decisions/{decision_id}/ic-reports", status_code=202)
 def generate(decision_id: int, body: GenerateRequest, db: Session = Depends(get_db), user=Depends(get_current_active_user)):
     ws = _ws(db, user, decision_id, "write")
+    if body.generator == "llm":
+        _external_llm_guard()
     r = S.create(db, ws, decision_id, user.id, body.generator)
-    _in_background(_run_all, r.public_id, user.id)
+    _dispatch(db, user, r)
     db.expire_all()
     return _view(db, db.get(ICReport, r.id), full=False)
 
@@ -152,9 +146,11 @@ def section_versions(report_id: str, key: str, db: Session = Depends(get_db), us
 @router.post("/ic-reports/{report_id}/sections/{key}/regenerate", status_code=202)
 def regenerate(report_id: str, key: str, db: Session = Depends(get_db), user=Depends(get_current_active_user)):
     r = _report(db, user, report_id, "write")
+    if r.generator == "llm":
+        _external_llm_guard()
     if key not in ORDER:
         raise Problem(404, "UNKNOWN_SECTION", f"unknown section {key}")
-    _in_background(_regen, r.public_id, key, user.id)
+    _dispatch(db, user, r, key)
     db.expire_all()
     return _view(db, db.get(ICReport, r.id))
 
@@ -189,3 +185,29 @@ def export(report_id: str, format: Literal["markdown", "docx", "pdf"] = "pdf", d
     r = _report(db, user, report_id)
     data, media, name = S.export(db, r, format)
     return Response(data, media_type=media, headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
+
+# ------------------------------------------------------------------------------------------- review and decision
+class ReviewRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    action: Literal["submitted", "changes_requested", "approved", "rejected", "decision_recorded", "comment"]
+    rationale: Optional[str] = Field(None, max_length=20_000)
+    decision: Optional[Literal["invest", "invest_with_conditions", "further_diligence", "pass"]] = None
+    conditions: Optional[list[str]] = Field(None, max_length=30)
+
+
+@router.get("/ic-reports/{report_id}/review")
+def review_state(report_id: str, db: Session = Depends(get_db), user=Depends(get_current_active_user)):
+    return RV.view(db, _report(db, user, report_id))
+
+
+@router.post("/ic-reports/{report_id}/review", status_code=201)
+def review(report_id: str, body: ReviewRequest, db: Session = Depends(get_db), user=Depends(get_current_active_user)):
+    r = _report(db, user, report_id, "write")
+    try:
+        RV.act(db, r, user, body.action, rationale=body.rationale, decision=body.decision, conditions=body.conditions)
+        db.commit()
+    except DealError as e:
+        db.rollback()
+        raise Problem(e.status, e.code, e.title, e.detail)
+    return RV.view(db, r)

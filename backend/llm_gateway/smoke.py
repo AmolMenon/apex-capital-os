@@ -43,7 +43,7 @@ def run(provider_arg: str, settings, http=None, out=print) -> int:
             continue
         overrides = settings.model_copy(update={"LLM_DEFAULT_PROVIDER": name, "LLM_MAX_RETRIES": 1,
                                                 "LLM_MAX_OUTPUT_TOKENS": 64})
-        gateway = build_gateway(overrides, http=http)
+        gateway = build_gateway(overrides, http=http, carries_deal_data=False)   # fixed prompt, no deal data
         try:
             r = gateway.generate(LLMRequest(system=SYSTEM, prompt=PROMPT, output_model=SmokeAnswer))
             ok = r.output.sum == 5

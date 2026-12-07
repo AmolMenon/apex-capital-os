@@ -92,6 +92,10 @@ SECTIONS: tuple[Section, ...] = (
     Section("market", 4, "Market Analysis", (
         Sub("Market size (TAM / SAM / SOM)", sel(kinds=("market_size",)),
             "No sourced market size: TAM/SAM/SOM are NOT stated. Commission sourced market research before relying on market size."),
+        Sub("Market-size claims tested against the bottom-up estimate",
+            sel(origin=("calculation",), metrics=("claimed_tam_vs_bottom_up", "claimed_sam_vs_bottom_up",
+                                                  "top_down_vs_bottom_up", "implied_share_of_sam_today")),
+            "No claimed market size has been tested against an independent estimate."),
         Sub("Market structure, trends and growth drivers", sel(modules=("market",), kinds=("finding",)),
             "Market structure and trends are not evidenced in the data room."),
     ), "Present only sourced market sizing with its methodology; never compute TAM/SAM/SOM without sources."),
@@ -113,6 +117,8 @@ SECTIONS: tuple[Section, ...] = (
         Sub("Complaints, praise and repeat signals", sel(kinds=("consumer_complaint_theme", "consumer_praise_theme",
                                                                 "consumer_repeat", "consumer_motivation")),
             "No consumer themes identified."),
+        Sub("Diligence questions answered from consumer evidence", sel(kinds=("consumer_question",)),
+            "No diligence question can be answered from the consumer sample.", 8),
         Sub("Representative verbatims", sel(kinds=("consumer_verbatim",)), "No verbatims available.", 6),
         Sub("Consumer implications and limitations", sel(kinds=("consumer_implication", "consumer_limitation")),
             "Consumer limitations unknown.", 10),
@@ -150,6 +156,8 @@ SECTIONS: tuple[Section, ...] = (
     Section("valuation", 13, "Valuation and Returns", (
         Sub("Round and valuation inputs", sel(kinds=("figure",), metrics=("round_size", "pre_money_valuation")),
             "No round size or valuation in the data room: valuation, ownership, dilution, MOIC and IRR are NOT computed."),
+        Sub("Ownership, dilution and returns (calculated)", sel(origin=("calculation",), modules=("valuation",)),
+            "No cap-table or exit model is recorded: ownership, dilution, MOIC and IRR are not computed.", 16),
     ), "Use only sourced valuation inputs; label every scenario illustrative; do not invent multiples."),
     Section("thesis", 14, "Investment Thesis and Counter-Thesis", (
         Sub("Thesis", sel(kinds=("thesis_pillar", "rationale")), "No thesis recorded."),
@@ -161,6 +169,7 @@ SECTIONS: tuple[Section, ...] = (
     ), "State why it could succeed, why it could fail, key assumptions and what would invalidate the thesis."),
     Section("recommendation", 15, "Investment Recommendation", (
         Sub("Recommendation and rationale", sel(kinds=("recommendation", "rationale")), "No recommendation recorded."),
+        Sub("Top five questions for management", sel(kinds=("top_question",)), "No open questions ranked.", 5),
         Sub("Outstanding information requests", sel(kinds=("information_request",)), "No information requests open.", 15),
     ), "Explain the decision, conditions, required diligence and what would change it. The decision itself is fixed by the rules."),
 )

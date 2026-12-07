@@ -82,6 +82,8 @@ def default_registry() -> AgentRegistry:
     from agent_runtime.agents.diligence import SPECIALISTS, DiligenceWorkflowAgent
     from agent_runtime.agents.document_ingestion import DocumentIngestionAgent
     from agent_runtime.agents.evidence_extraction import EvidenceExtractionAgent
+    from agent_runtime.agents.ic_report import ICReportGenerationAgent
 
     return AgentRegistry([EvidenceExtractionAgent(), DocumentIngestionAgent(), DiligenceWorkflowAgent(),
+                          ICReportGenerationAgent(),
                           *(cls() for cls in SPECIALISTS)])

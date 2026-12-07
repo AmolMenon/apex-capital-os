@@ -8,7 +8,10 @@ Sources (all read-only):
   - Step 2.1 financial facts (reported, normalised, with sheet!cell);
   - the consumer-intelligence report (counts, themes, verbatims, coverage; synthetic data flagged);
   - the latest completeness assessment (information requests) and the latest diligence run's memo.
-Item ids: E# (evidence store), F# (financial facts), C# (consumer intelligence), Q# (information requests).
+  - the deal record, financial-engine calculations, competitor and risk registers and consumer-evidence questions
+    (reports/ic/pack_extra.py), and rule-derived red-team challenges and top questions (reports/ic/challenge.py).
+Item ids: E# (evidence store), F# (financial facts), C# (consumer intelligence), Q# (information requests),
+D#/K#/R#/X#/U# (pack_extra), T# (red-team challenges), P# (top questions).
 """
 from __future__ import annotations
 
@@ -164,6 +167,15 @@ def build(db, workspace_id: int, decision_id: int) -> dict:
                                                                           "status": r.get("status")}, "sources": []})
     items += requests
 
+    # ---- deal record, financial engine, competitor and risk registers, consumer questions; then rule-derived
+    # red-team challenges (T#) and top questions (P#) over everything above
+    from reports.ic import challenge as CH, pack_extra as PX
+
+    items += PX.build(db, decision_id)
+    for prefix, derived in (("T", CH.challenges(items)), ("P", CH.top_questions(items))):
+        for k, it in enumerate(derived, 1):
+            items.append({"id": f"{prefix}{k}", "verification": "unverified", **it})
+
     # ---- diligence run (recommendation, gates)
     run = (db.query(DiligenceRun).filter_by(workspace_id=workspace_id, decision_id=decision_id, status="succeeded")
            .order_by(DiligenceRun.id.desc()).first())
@@ -187,6 +199,7 @@ def build(db, workspace_id: int, decision_id: int) -> dict:
             "documents": sorted(documents, key=lambda x: x["filename"]), "items": items, "memo": memo,
             "consumer": consumer, "counts": {"evidence_store": n, "financial_facts": fn,
                                              "consumer": sum(1 for i in items if i["origin"] == "consumer_intelligence"),
-                                             "information_requests": len(requests)}}
+                                             "information_requests": len(requests),
+                                             **PX.summary_counts([i for i in items if i["id"][0] in "DKRXUTP"])}}
     pack["sha256"] = hashlib.sha256(json.dumps(pack, sort_keys=True, default=str).encode()).hexdigest()
     return pack

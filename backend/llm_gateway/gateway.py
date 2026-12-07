@@ -27,7 +27,12 @@ Recorder = Callable[[LLMCallRecord], None]
 
 class LLMGateway:
     def __init__(self, providers: dict[str, Provider], settings, *, recorder: Optional[Recorder] = None,
-                 sleep: Callable[[float], None] = time.sleep, rand: Callable[[], float] = random.random):
+                 sleep: Callable[[float], None] = time.sleep, rand: Callable[[], float] = random.random,
+                 carries_deal_data: bool = True):
+        """carries_deal_data=False only for gateways whose prompts are fixed and contain no deal data (the
+        provider smoke check). Every other gateway is refused in live mode unless the deployment has set
+        APEX_EXTERNAL_LLM_DEAL_DATA_AUTHORISED."""
+        self._carries_deal_data = carries_deal_data
         self._providers = providers
         self._settings = settings
         self._recorder = recorder
@@ -41,6 +46,10 @@ class LLMGateway:
         release(r); a reservation is taken before every provider call."""
         route = cfg.resolve_route(req.purpose, self._settings, req.model)
         provider = self._providers.get(route.provider)
+        if (getattr(self._settings, "APEX_LLM_MODE", None) == "live" and self._carries_deal_data
+                and not getattr(self._settings, "APEX_EXTERNAL_LLM_DEAL_DATA_AUTHORISED", False)):
+            raise LLMNotConfigured("sending deal data to an external model provider is not authorised "
+                                   "(APEX_EXTERNAL_LLM_DEAL_DATA_AUTHORISED is off)", provider=route.provider)
         if provider is None or not provider.configured():
             raise LLMNotConfigured(f"provider {route.provider} is not configured", provider=route.provider)
 

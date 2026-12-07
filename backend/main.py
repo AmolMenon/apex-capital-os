@@ -110,6 +110,8 @@ from routes.v2_financial_analysis import router as v2_fin_router  # noqa: E402
 app.include_router(v2_fin_router, prefix="/api/v2", tags=["v2 Financial analysis"])
 from routes.v2_market import router as v2_market_router  # noqa: E402
 app.include_router(v2_market_router, prefix="/api/v2", tags=["v2 Market intelligence"])
+from routes.v2_risks import router as v2_risks_router  # noqa: E402
+app.include_router(v2_risks_router, prefix="/api/v2", tags=["v2 Risk register"])
 
 
 @app.get(f"{api_prefix}/health/liveness", tags=["System"])

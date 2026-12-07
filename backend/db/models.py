@@ -2181,3 +2181,72 @@ class MarketCompetitor(Base):
     created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     created_at = Column(DateTime, nullable=False)
     updated_at = Column(DateTime, nullable=False)
+
+
+RISK_CATEGORIES = ("financial", "unit_economics", "market", "competition", "consumer", "product", "team",
+                   "governance", "legal_regulatory", "operations", "valuation", "other")
+RISK_LEVELS = ("low", "medium", "high")
+RISK_IMPACTS = ("low", "medium", "high", "critical")
+RISK_STATUS = ("open", "mitigating", "accepted", "closed")
+RISK_ORIGINS = ("analyst", "diligence", "engine_rule", "consumer_rule")
+
+
+class DealRisk(Base):
+    """Risk register entry. Edited with optimistic locking and recorded in deal_activity; never deleted (closed
+    with a reason instead)."""
+    __tablename__ = "deal_risks"
+    __table_args__ = (
+        UniqueConstraint("decision_id", "risk_key", name="uq_deal_risks_key"),
+        CheckConstraint(_in("category", RISK_CATEGORIES), name="ck_deal_risks_category"),
+        CheckConstraint(_in("likelihood", RISK_LEVELS), name="ck_deal_risks_likelihood"),
+        CheckConstraint(_in("impact", RISK_IMPACTS), name="ck_deal_risks_impact"),
+        CheckConstraint(_in("status", RISK_STATUS), name="ck_deal_risks_status"),
+        CheckConstraint(_in("origin", RISK_ORIGINS), name="ck_deal_risks_origin"),
+    )
+    id = Column(Integer, primary_key=True)
+    public_id = Column(String(36), nullable=False, unique=True)
+    workspace_id = Column(Integer, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    decision_id = Column(Integer, ForeignKey("decisions.id", ondelete="CASCADE"), nullable=False, index=True)
+    risk_key = Column(String(120), nullable=False)       # stable id: analyst uuid, rule id or diligence statement
+    title = Column(String(300), nullable=False)
+    category = Column(String(30), nullable=False)
+    description = Column(Text, nullable=True)
+    likelihood = Column(String(10), nullable=False)
+    impact = Column(String(10), nullable=False)
+    status = Column(String(15), nullable=False)
+    mitigation = Column(Text, nullable=True)
+    owner_user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    origin = Column(String(20), nullable=False)
+    evidence = Column(JSONB, nullable=False)             # [{"type": "calculation"|"statement"|"document"|"note", ...}]
+    status_reason = Column(Text, nullable=True)
+    version_no = Column(Integer, nullable=False)
+    created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime, nullable=False)
+    updated_at = Column(DateTime, nullable=False)
+
+
+IC_REVIEW_ACTIONS = ("submitted", "changes_requested", "approved", "rejected", "decision_recorded", "comment")
+IC_DECISIONS = ("invest", "invest_with_conditions", "further_diligence", "pass")
+
+
+class ICReportReview(Base):
+    """Append-only review trail of an IC report version: submission, review outcomes and the recorded investment
+    decision (with rationale, conditions and any override of the rules-based recommendation)."""
+    __tablename__ = "ic_report_reviews"
+    __table_args__ = (
+        CheckConstraint(_in("action", IC_REVIEW_ACTIONS), name="ck_ic_report_reviews_action"),
+        CheckConstraint("decision IS NULL OR " + _in("decision", IC_DECISIONS), name="ck_ic_report_reviews_decision"),
+    )
+    id = Column(Integer, primary_key=True)
+    public_id = Column(String(36), nullable=False, unique=True)
+    workspace_id = Column(Integer, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    decision_id = Column(Integer, ForeignKey("decisions.id", ondelete="CASCADE"), nullable=False, index=True)
+    report_id = Column(Integer, ForeignKey("ic_reports.id", ondelete="CASCADE"), nullable=False, index=True)
+    action = Column(String(20), nullable=False)
+    decision = Column(String(30), nullable=True)
+    rationale = Column(Text, nullable=True)
+    conditions = Column(JSONB, nullable=True)
+    overrides_recommendation = Column(Boolean, nullable=False)
+    actor_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    actor_role = Column(String(30), nullable=True)
+    created_at = Column(DateTime, nullable=False)

@@ -88,6 +88,31 @@ def ingest_document_version(ctx, version_id: str) -> dict:
             "segment_count": v.segment_count}
 
 
+def generate_ic_report(ctx, report_id: str, section_key=None) -> dict:
+    """Write the sections of an IC report version of the job's own decision (all, or one regenerated section)."""
+    from db.models import ICReport
+    from reports.ic import service as S
+    from reports.ic.sections import ORDER
+
+    scope = _scope(ctx)
+    r = ctx.db.query(ICReport).filter_by(public_id=str(report_id), **scope).first()
+    if r is None:
+        raise ToolError("IC report not found for this job")
+    gw = S.gateway_or_none() if r.generator == "llm" else None
+    if section_key is None:
+        S.run_all(ctx.db, r, gw, ctx.user_id)
+    else:
+        if section_key not in ORDER:
+            raise ToolError("unknown IC report section")
+        S.generate_section(ctx.db, r, section_key, gw, ctx.user_id)
+        r.validation = S.summary(S.current_sections(ctx.db, r))
+        r.status = "complete" if not r.validation["failed"] else "incomplete"
+        ctx.db.commit()
+    v = r.validation or {}
+    return {"report_id": r.public_id, "status": r.status, "sections_done": len(S.current_sections(ctx.db, r)),
+            "sections_failed": len(v.get("failed") or [])}
+
+
 def _run(ctx, run_id: str, lock: bool = False):
     from diligence import store
 
@@ -147,4 +172,5 @@ TOOLS: dict[str, Callable] = {"diligence_run": diligence_run, "diligence_save_st
 "document_chunks": document_chunks, "search_documents": search_documents,
                               "get_segment": get_segment, "verify_quote": verify_quote,
                               "scan_documents": scan_documents, "document_segments": document_segments,
-                              "ingest_document_version": ingest_document_version}
+                              "ingest_document_version": ingest_document_version,
+                              "generate_ic_report": generate_ic_report}

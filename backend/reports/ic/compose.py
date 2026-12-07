@@ -56,6 +56,19 @@ def recommendation(pack: dict) -> dict:
     if blocking and cat in ("invest", "invest_with_conditions"):
         cat = "further_diligence"
         reasons.append(f"{len(blocking)} blocking information gap(s) remain open.")
+    reg = [i for i in items if i.get("origin") == "risk_register" and
+           (i.get("attributes") or {}).get("status") in ("open", "mitigating")]
+    crit_unmitigated = [i for i in reg if i["attributes"]["impact"] == "critical" and not i["attributes"].get("mitigation")]
+    if crit_unmitigated and cat in ("invest", "invest_with_conditions"):
+        cat = "further_diligence"
+        reasons.append(f"{len(crit_unmitigated)} open critical-impact risk(s) in the register have no recorded "
+                       f"mitigation ({', '.join(i['id'] for i in crit_unmitigated[:5])}).")
+    high_open = [i for i in reg if i["attributes"]["impact"] in ("critical", "high") and i not in crit_unmitigated]
+    if high_open and cat == "invest":
+        cat = "invest_with_conditions"
+        reasons.append(f"{len(high_open)} open high-impact risk(s) must be resolved as conditions.")
+    if high_open and cat in ("invest", "invest_with_conditions"):
+        conditions += [f"Resolve risk: {i['attributes']['title']} [{i['id']}]" for i in high_open[:6]]
     cons = pack.get("consumer") or {}
     if cons.get("data_status") in ("synthetic", "mixed_synthetic"):
         reasons.append("Consumer intelligence is SYNTHETIC demo data and carries no weight in this decision.")
@@ -151,8 +164,14 @@ def _valuation_calcs(pack: dict) -> list[str]:
                 "not in the data room)_"]
     else:
         out.append("- **Unavailable.** Pre-money valuation and round size are not both sourced. _(Unavailable information)_")
-    out += ["- **Unavailable.** Fund cheque size, dilution path, exit scenarios, MOIC and IRR: no sourced exit assumptions, "
-            "cap table or fund terms; not computed. _(Unavailable information)_",
+    engine = [i for i in pack["items"] if i.get("origin") == "calculation" and i.get("module") == "valuation"]
+    if engine:
+        out += [f"- {i['text'][:400]} [{i['id']}] _(Analyst calculation, {i['attributes'].get('model')}; inputs are the "
+                "model's recorded assumptions)_" for i in engine[:12]]
+    else:
+        out += ["- **Unavailable.** Fund cheque size, dilution path, exit scenarios, MOIC and IRR: no sourced exit "
+                "assumptions, cap table or fund terms; not computed. _(Unavailable information)_"]
+    out += [
             "- **Unavailable.** Comparable-company multiples: no sourced comparables in the evidence. _(Unavailable information)_", ""]
     return out
 
