@@ -132,6 +132,43 @@ GENERIC_CONNECTOR_REFUSED_HOSTS = NOT_IN_POLICY_HOSTS + (
     "instagram.com", "amazon.in", "amazon.com", "flipkart.com", "nykaa.com", "myntra.com", "trustpilot.com")
 
 
+# --------------------------------------------------------------------------- the older Apify connector
+# Decided by the deal owner on 2026-12-07: the older, subscription-based Apify connector (consumer_intel.apify)
+# may not start any live Actor run. It is not integrated with this policy's per-collection approvals and
+# approval reservations, so its own approvals (two-person Actor and subscription approval, a budget) are not
+# enough. Live collection runs only through consumer discovery (consumer_intel.discovery). Reading runs and
+# datasets that already exist, and aborting a run, stay possible. This is a constant, not a setting: no
+# configuration, budget or approval can turn starts back on; only a reviewed change to this file can.
+LEGACY_APIFY_LIVE_STARTS = False
+LEGACY_APIFY_DECIDED_ON = "2026-12-07"
+LEGACY_APIFY_DISABLED_CODE = "apify_legacy_live_collection_disabled"
+LEGACY_APIFY_DISABLED_REASON = (
+    "Live collection through the older Apify connector is disabled: it has not been integrated with the "
+    "authoritative collection policy or with per-collection approvals and approval reservations. Live "
+    "collection runs only through consumer discovery. Existing runs and datasets can still be read.")
+PERMITTED_LIVE_ROUTE = "consumer_discovery"
+# Apify endpoints that start (or restart) a paid run. A GET on run-sync endpoints starts a run too.
+_APIFY_RUN_START = re.compile(r"^/v2/(acts|actor-tasks)/[^/]+/(runs|run-sync|run-sync-get-dataset-items)/?$")
+_APIFY_RUN_SYNC = re.compile(r"^/v2/(acts|actor-tasks)/[^/]+/(run-sync|run-sync-get-dataset-items)/?$")
+_APIFY_RUN_RESTART = re.compile(r"^/v2/actor-runs/[^/]+/(resurrect|metamorph|reboot)/?$")
+
+
+def legacy_apify_live_status() -> dict:
+    """The structured reason shown wherever the older connector's live state is reported."""
+    return {"live_starts": "enabled" if LEGACY_APIFY_LIVE_STARTS else "disabled",
+            "code": None if LEGACY_APIFY_LIVE_STARTS else LEGACY_APIFY_DISABLED_CODE,
+            "reason": None if LEGACY_APIFY_LIVE_STARTS else LEGACY_APIFY_DISABLED_REASON,
+            "decided_on": LEGACY_APIFY_DECIDED_ON, "permitted_live_route": PERMITTED_LIVE_ROUTE}
+
+
+def is_apify_run_start(method: str, url: str) -> bool:
+    """True for a request that would start or restart an Apify Actor run, whatever the host (mocks included)."""
+    path = urlsplit(url).path
+    if _APIFY_RUN_SYNC.match(path) or _APIFY_RUN_RESTART.match(path):
+        return True
+    return method.upper() == "POST" and bool(_APIFY_RUN_START.match(path))
+
+
 class PolicyRefusal(Exception):
     """A refusal by the collection policy. `code` is stable for tests and reports; `detail` holds no data."""
 

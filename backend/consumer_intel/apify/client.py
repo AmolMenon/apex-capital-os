@@ -18,8 +18,9 @@ from dataclasses import dataclass
 from typing import Optional
 from urllib.parse import quote
 
+from consumer_intel import collection_policy as CP
 from consumer_intel.apify.credentials import ApifyToken
-from consumer_intel.fetcher import PoliteFetcher
+from consumer_intel.fetcher import PoliteFetcher, PolicyBlocked
 
 DEFAULT_BASE = "https://api.apify.com"
 TERMINAL = {"SUCCEEDED", "FAILED", "TIMED-OUT", "ABORTED"}
@@ -89,6 +90,8 @@ class ApifyClient:
 
     def start_run(self, actor_id: str, build: str, run_input: dict, *, timeout_s: int, memory_mb: int,
                   max_items: int, max_charge_usd: float) -> RunInfo:
+        if not CP.LEGACY_APIFY_LIVE_STARTS:                    # refused here too, without any request
+            raise PolicyBlocked(CP.LEGACY_APIFY_DISABLED_CODE, CP.LEGACY_APIFY_DISABLED_REASON)
         params = {"build": build, "timeout": int(timeout_s), "memory": int(memory_mb), "maxItems": int(max_items),
                   "maxTotalChargeUsd": f"{max_charge_usd:.4f}"}
         resp = self.f.post_json(f"{self.base}/v2/acts/{quote(actor_id, safe='~')}/runs", run_input, params=params,

@@ -36,6 +36,10 @@ def env(clean_db, monkeypatch):
     # these tests check the ledger's own arithmetic to the cent; the real pre-ledger spend recorded in the
     # collection policy is covered by tests/test_collection_policy.py
     monkeypatch.setattr(CP, "PRIOR_UNRECORDED_SPEND_USD", Decimal("0"))
+    # Starts through this connector are disabled in code (CP.LEGACY_APIFY_LIVE_STARTS, 2026-12-07). These tests
+    # keep its own safeguards (budget, double start, pricing, two-person approval) under test against the
+    # synthetic transport only; test_ci_apify_disabled.py proves that nothing starts with the shipped value.
+    monkeypatch.setattr(CP, "LEGACY_APIFY_LIVE_STARTS", True)
     with socket_guard() as attempts, MockServer() as srv:
         s = TestingSessionLocal()
         ws = make_workspace(s)

@@ -1,5 +1,6 @@
-"""Apify Actor connector: runs (or reads the dataset of) an APPROVED free Actor and maps
-its dataset into the common pipeline. The runner supplies, in ctx.config["_apify"],
+"""Apify Actor connector: reads the dataset of an existing run (or, historically, ran an APPROVED Actor) and maps
+its dataset into the common pipeline. Starting new runs is disabled by the collection policy
+(collection_policy.LEGACY_APIFY_LIVE_STARTS); live collection runs only through consumer_intel.discovery. The runner supplies, in ctx.config["_apify"],
 the approved Actor entry and the ledger; ctx.secret is the ApifyToken.
 
 Sequence: resume an open run if one exists (never start twice) -> otherwise reserve
@@ -12,6 +13,7 @@ from __future__ import annotations
 
 from typing import Iterator
 
+from consumer_intel import collection_policy as CP
 from consumer_intel.apify.client import RUNNING, TERMINAL, ApifyClient, ApifyContractError
 from consumer_intel.apify.policy import build_input, map_item, verify_pricing
 from consumer_intel.connectors.base import CollectContext, Connector
@@ -42,6 +44,8 @@ class ApifyActorConnector(Connector):
             if ctx.config.get("dataset_id"):
                 row = ledger.record_dataset(str(ctx.config["dataset_id"]))
             else:
+                if not CP.LEGACY_APIFY_LIVE_STARTS:            # before any request, pricing read or reservation
+                    raise PolicyBlocked(CP.LEGACY_APIFY_DISABLED_CODE, CP.LEGACY_APIFY_DISABLED_REASON)
                 run_input = build_input(actor, ctx.config.get("input"))
                 ledger.precheck()
                 verify_pricing(client.actor_pricing(actor["actor_id"]), actor["pricing_model"])

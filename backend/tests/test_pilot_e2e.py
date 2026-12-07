@@ -33,8 +33,8 @@ def test_collection_enters_the_common_pipeline_with_provenance_and_dedup(pilot):
     assert all(i.url.startswith("https://www.youtube.com/") for i in items)
     assert s.query(m.CIBatch).one().duplicates >= 1                        # exact repeat counted once
     assert not any("solar" in (i.text or "") for i in items)               # exclude term vetoed
-    (ledger,) = pilot["apify_ledger"]
-    assert ledger["status"] == "SUCCEEDED" and ledger["usage"] == 0.12 and ledger["cap"] == 0.5
+    (ledger,) = pilot["apify_ledger"]                                     # an existing dataset was read:
+    assert ledger["status"] == "SUCCEEDED" and ledger["cap"] == 0.0 and ledger["run"] is None   # nothing started
     s.close()
 
 

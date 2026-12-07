@@ -6,9 +6,25 @@ The code that enforces this policy is `backend/consumer_intel/collection_policy.
 
 - the planner (`consumer_intel/discovery/discover.py`) uses it to decide what is planned;
 - the executor (`consumer_intel/discovery/orchestrator.py`) uses it to decide what is started;
-- the generic Apify connector (`consumer_intel/apify/`) uses it for its own, narrower limits.
+- the older, subscription-based Apify connector (`consumer_intel/apify/`) reads it to refuse every live start (see below).
 
 The policy names no company and is meant for every portfolio company. `tests/test_collection_policy.py` checks that this document and the code agree.
+
+## The only live collection route
+
+Consumer discovery (`consumer_intel/discovery`) is the only route that may start a live Apify Actor run. It is the only route that applies this policy's per-collection approvals, approval reservations, pilot cap and spend checks. Its entry point is the operator command `python -m scripts.apify_live_test collect --approval <file>`.
+
+The older, subscription-based Apify connector (`consumer_intel/apify/`) **cannot start a live run** (decided on 2026-12-07). It was never integrated with per-collection approvals, so its own approvals and budget are not enough. The refusal does not depend on configuration, budget or approval state. It is applied at three points:
+
+1. the connector refuses before any pricing read, spend reservation or start;
+2. its client refuses to send a start request;
+3. its HTTP transport refuses any request that would start or restart an Actor run, on any host.
+
+This covers the scheduler (`scripts/ci_run_due.py`), the API and a direct call. Each refusal carries the code `apify_legacy_live_collection_disabled` and the reason, which are also shown by `GET /api/v2/consumer-intel/apify/status`.
+
+Reading the dataset of an existing run, finishing a run started before the decision, and aborting a run are still possible.
+
+The switch is the constant `LEGACY_APIFY_LIVE_STARTS` in `collection_policy.py`. No setting can change it, so re-enabling the connector needs a reviewed code change.
 
 ## Permitted sources
 
@@ -155,7 +171,7 @@ Spend is governed by four layers. A run starts only if every layer allows it.
 
 USD 15.00 is a **hard ceiling** on all live Apify spend that Apex records. It covers every path and every workspace:
 
-- the generic connector's ledger;
+- the older connector's ledger (historical; it can no longer start runs);
 - live discovery runs;
 - the USD 0.00799 spent on the 2026-12-06 Reddit pilot before any ledger existed.
 
@@ -185,7 +201,7 @@ This file and `HARD_SPEND_CEILING_USD` would then change together.
 Just before each live Actor run, Apex:
 
 1. reads the Actor's current pricing (read-only);
-2. takes the budget lock (a database advisory lock shared with the generic connector's ledger, so concurrent collections are serialised);
+2. takes the budget lock (a database advisory lock, also used by the older connector's ledger, so concurrent reservations are serialised);
 3. checks the approval, the pilot cap, the global ceiling and the company budget;
 4. records the run's maximum charge as reserved spend and commits, which releases the lock;
 5. starts the Actor.

@@ -1,11 +1,20 @@
 # Consumer Intelligence: Apify integration (code-only, INACTIVE)
 
-> **Superseded for scope, cost and approvals (2026-12-07).** `docs/CONSUMER_COLLECTION_POLICY.md` and
-> `backend/consumer_intel/collection_policy.py` are now the authoritative collection policy. This document still
-> describes the generic, mapping-based Apify connector. That connector remains limited to YouTube and allowlisted
-> open-web sites. Reddit, Instagram and marketplaces are collected only through the dedicated, reviewed Actors,
-> under collection-specific approvals. The USD 15 budget below is the policy's hard ceiling across all live
-> collection paths.
+> **Live starts disabled (2026-12-07).** This connector can no longer start a live Actor run. The deal owner
+> decided this because it has not been integrated with the authoritative collection policy
+> (`docs/CONSUMER_COLLECTION_POLICY.md`, `backend/consumer_intel/collection_policy.py`) or with per-collection
+> approvals and approval reservations. Its own approvals (two-person Actor and subscription approval, an approved
+> budget) are no longer enough.
+>
+> - Every start is refused with `apify_legacy_live_collection_disabled`: in the connector, in its client and in
+>   its HTTP transport. Activating a subscription that would start runs is refused by the API
+>   (`APIFY_LEGACY_LIVE_COLLECTION_DISABLED`), and `GET /api/v2/consumer-intel/apify/status` reports the reason
+>   under `live_collection`.
+> - Still possible: reading the dataset of an existing run (`config.dataset_id`), finishing a run started before
+>   this decision, aborting a run, and every historical record.
+> - Consumer discovery (`consumer_intel/discovery`) is the only permitted live collection route.
+>
+> The rest of this document describes the connector as built, for the record.
 
 Status (2026-12-05):
 

@@ -37,6 +37,7 @@ from requests.adapters import HTTPAdapter
 from urllib3.util import connection as _u3conn
 
 from agent_runtime.common import utcnow
+from consumer_intel import collection_policy as CP
 from core.config import settings
 from db.models import CIRateState
 
@@ -240,6 +241,9 @@ class PoliteFetcher:
             raise PolicyBlocked("scheme_not_allowed")
         if parts.username is not None or parts.password is not None:
             raise PolicyBlocked("credentials_in_url")         # credentials only via named secrets
+        if not CP.LEGACY_APIFY_LIVE_STARTS and CP.is_apify_run_start(method, url):
+            # the older connectors' transport never starts a paid Apify run (collection policy, 2026-12-07)
+            raise PolicyBlocked(CP.LEGACY_APIFY_DISABLED_CODE, CP.LEGACY_APIFY_DISABLED_REASON)
         host = parts.netloc.lower()
         self._check_scope(parts.hostname or "", host)
         hdrs = {k: v for k, v in (headers or {}).items()}

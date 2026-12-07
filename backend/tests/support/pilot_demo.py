@@ -4,9 +4,11 @@
         python -m tests.support.pilot_demo --out DIR
 
 1. A company/deal enters Apex and its synthetic data room is ingested.
-2. An approved (two-person) Apify Actor "runs" against a LOOPBACK MOCK of the Apify API
-   (synthetic token, USD 15 budget, no real Actor, no credits) and its dataset enters
-   the common consumer-intelligence ingestion pipeline (matching, dedup, provenance).
+2. The dataset of an existing run of an approved (two-person) Apify Actor is read from a
+   LOOPBACK MOCK of the Apify API (synthetic token, no real Actor, no credits) and enters
+   the common consumer-intelligence ingestion pipeline (matching, dedup, provenance). Starting
+   a run through this connector is disabled by the collection policy (2026-12-07), so the demo
+   reads an existing dataset instead.
 3. Rule-based consumer intelligence is generated from that evidence.
 4. The findings are published into the deal's data room as a consumer evidence pack and
    frozen into the diligence run, where they become cited risks and a memo section.
@@ -129,7 +131,8 @@ def run_pilot(Session, *, out: Path | None = None) -> dict:
     srv = start_mock_apify(SC.dataset())
     sub = m.CISubscription(public_id=str(uuid.uuid4()), workspace_id=ws_id, company_id=co.id, source_id="apify_actor",
                            label="YouTube comments via approved Apify Actor", mode="automated",
-                           config={"actor_entry_id": actor.public_id, "api_base": srv.base}, status="approved",
+                           config={"actor_entry_id": actor.public_id, "api_base": srv.base, "dataset_id": "demo-ds"},
+                           status="approved",
                            legal_basis="Synthetic demo: public comments on the company's own videos.",
                            approved_by=ids["Admin"], approved_at=now, created_by=ids["Analyst"],
                            created_at=now, updated_at=now)

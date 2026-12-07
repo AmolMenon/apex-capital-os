@@ -35,6 +35,7 @@ from consumer_intel.fetcher import dev_environment, is_loopback
 from consumer_intel.health import coverage
 from consumer_intel.pipeline import IngestionRefused, finish_batch, ingest, normalize, require_secure_author_key, start_batch
 from consumer_intel.reporting import monthly_report
+from consumer_intel import collection_policy as CP
 from consumer_intel.runner import SECRET_REF, SUBSCRIPTION_SCOPED
 from consumer_intel.secrets_guard import find_secrets
 from consumer_intel.web.extract import ExtractionInvalid, validate_extraction
@@ -351,6 +352,15 @@ def approve_subscription(sub_id: str, body: Approval, db: Session = Depends(get_
 
 @router.post("/subscriptions/{sub_id}/activate")
 def activate_subscription(sub_id: str, db: Session = Depends(get_db), user=Depends(get_current_active_user)):
+    s, c = access.subscription(db, user, sub_id, "approve")
+    if s.source_id == "apify_actor" and not (s.config or {}).get("dataset_id") and not CP.LEGACY_APIFY_LIVE_STARTS:
+        # it would start live Actor runs; reading an existing dataset (config.dataset_id) is still allowed
+        access.audit(db, user, c.workspace_id, c.id, "activation_refused", subscription=s.public_id,
+                     reason=CP.LEGACY_APIFY_DISABLED_CODE)
+        db.commit()
+        raise Problem(409, "APIFY_LEGACY_LIVE_COLLECTION_DISABLED",
+                      "Live collection through the older Apify connector is disabled", CP.LEGACY_APIFY_DISABLED_REASON,
+                      live_collection=CP.legacy_apify_live_status())
     if settings.CI_LIVE_COLLECTION != "enabled" or not settings.CI_LIVE_COLLECTION_APPROVED_AT:
         s, c = access.subscription(db, user, sub_id, "approve")
         access.audit(db, user, c.workspace_id, c.id, "activation_refused", subscription=s.public_id,
@@ -433,10 +443,12 @@ def _actor_view(a: CIApifyActor) -> dict:
 
 
 def _apify_status_view(db=None) -> dict:
+    live = CP.legacy_apify_live_status()
     out = {"token": apify_credentials.status(), "total_budget_usd": total_budget(),
            "budget_approved_at": settings.APIFY_BUDGET_APPROVED_AT,
-           "runs_blocked": total_budget() <= 0 or not apify_credentials.status()["configured"],
-           "api_contract": "unverified"}
+           "runs_blocked": (live["live_starts"] == "disabled" or total_budget() <= 0
+                            or not apify_credentials.status()["configured"]),
+           "live_collection": live, "api_contract": "unverified"}
     if db is not None:
         spent = total_spend(db)
         out["spent_or_reserved_usd"] = round(spent, 4)

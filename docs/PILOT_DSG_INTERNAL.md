@@ -43,7 +43,7 @@ Generated output is in `docs/examples/pilot/`:
 
 The demo runs through these steps:
 1. The synthetic Brightleaf Oat Co. enters Apex.
-2. An approved (two-person), pay-per-result Apify Actor "runs" against a **loopback mock** of the Apify API. Its dataset has 39 YouTube-style records: 1 is out of scope (Instagram, dropped by the output filter), 1 is an exact repeat (counted once) and 1 is a non-company mention (vetoed by an exclude term). 36 items are stored, with provenance `apify:apexsynthetic~youtube-comments@1.0.0`.
+2. An approved (two-person), pay-per-result Apify Actor's dataset is read from a **loopback mock** of the Apify API. (Until 2026-12-07 the demo started a mock run; starting runs through this connector is now disabled, see `CONSUMER_COLLECTION_POLICY.md`.) Its dataset has 39 YouTube-style records: 1 is out of scope (Instagram, dropped by the output filter), 1 is an exact repeat (counted once) and 1 is a non-company mention (vetoed by an exclude term). 36 items are stored, with provenance `apify:apexsynthetic~youtube-comments@1.0.0`.
 3. 36 items are analysed.
 4. An evidence pack is published.
 5. The snapshot yields three cited consumer risks: packaging complaints, health complaints and switching.
