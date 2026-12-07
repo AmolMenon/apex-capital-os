@@ -28,10 +28,12 @@ from datetime import datetime
 from typing import Optional
 
 from agent_runtime.common import utcnow
+from consumer_intel import evidence_quality as EQ
+from consumer_intel.discovery import evidence_categories as EC
 from consumer_intel.pipeline import normalize
 from db.models import CIItem, CIItemAnalysis, CITerm
 
-ANALYZER_VERSION = "ci-rules-2"   # v2: complaint aspects are clause-level and polarity-aware
+ANALYZER_VERSION = "ci-rules-3"   # v2: clause-level complaint aspects; v3: evidence categories in signals
 METHOD = ("Rule-based lexicon v2 (English + common Hinglish cue phrases, negation-aware, clause-level complaint polarity). No sarcasm or irony "
           "detection, no paraphrase understanding, not calibrated against labelled data. Collected items are not a "
           "representative sample of customers.")
@@ -187,6 +189,9 @@ def analyse_text(text: str, terms: list[CITerm]) -> dict:
         signals["competitor_comparison"] = {"competitors": competitors, "favours": fav}
     if campaigns:
         signals["campaign"] = campaigns
+    cats = EC.categorise(text)
+    if cats:
+        signals["evidence_categories"] = cats
     score = round((p_score - n_score) / max(1.0, p_score + n_score), 3)
     return {"sentiment": sentiment, "score": score, "cues": cues[:20], "aspects": aspects, "signals": signals,
             "products": products}
@@ -264,6 +269,20 @@ def insights(db, company, *, since: Optional[datetime] = None, until: Optional[d
     camps: dict = defaultdict(lambda: {"sentiment": Counter(), **_bucket()})
     pending = db.query(CIItem.id).filter(CIItem.company_id == company.id, CIItem.processing_status == "pending",
                                          CIItem.duplicate_of_id.is_(None)).count()
+    author_items = Counter(it.author_key for it, _ in rows if it.author_key)
+    clusters = EQ.near_identical_clusters([(it.id, it.author_key, f"{it.title or ''} {it.text or ''}")
+                                           for it, _ in rows])
+    cluster_of = {i: n for n, g in enumerate(clusters) for i in g}
+    evidence_rows = []
+    for it, a in rows:
+        cats = (a.signals or {}).get("evidence_categories") or {}
+        q = EQ.item_quality(text=f"{it.title or ''} {it.text or ''}", platform=it.platform, categories=cats,
+                            products=a.products or [], author_items=author_items.get(it.author_key, 0)
+                            if it.author_key else 1, near_identical=it.id in cluster_of)
+        evidence_rows.append({"item_id": it.id, "platform": it.platform, "author_key": it.author_key,
+                              "analysis": {"aspects": a.aspects, "signals": a.signals}, "categories": cats,
+                              "quality": q, "cluster": cluster_of.get(it.id), "example": _example(it, a) |
+                              {"quality": q["score"]}})
     for it, a in rows:
         sent[a.sentiment] += 1
         when = it.published_at or it.collected_at
@@ -323,6 +342,22 @@ def insights(db, company, *, since: Optional[datetime] = None, until: Optional[d
         "switching": {**_close(switching), "to": dict(switch_to)},
         "competitors": {c: {"favours": dict(v["favours"]), **_close(v)} for c, v in sorted(comps.items())},
         "campaigns": {c: {"sentiment": dict(v["sentiment"]), **_close(v)} for c, v in sorted(camps.items())},
+        "evidence_quality": {
+            "version": EQ.QUALITY_VERSION, "disclaimer": EQ.DISCLAIMER,
+            "bands": dict(Counter(r["quality"]["band"] for r in evidence_rows)),
+            "mean_score": round(sum(r["quality"]["score"] for r in evidence_rows) / n, 1) if n else None,
+            "categories": dict(Counter(c for r in evidence_rows for c in r["categories"])),
+            "method": "first-hand +30, 80+ characters +15, names a product +15, author with one item +15, "
+                      "review venue +15 (other +5), near-identical wording -30; high >= 60, medium >= 35",
+        },
+        "near_identical": {
+            "clusters": [{"item_ids": g, "size": len(g)} for g in clusters],
+            "items_in_clusters": len(cluster_of),
+            "independent_evidence_units": n - len(cluster_of) + len(clusters),
+            "note": "near-identical wording is a pattern for review, counted once as evidence; it is not a finding "
+                    "that the items are paid or fake",
+        },
+        "questions": EQ.answer_questions(evidence_rows, total_items=n),
         "flags": flags,
         "not_yet_built": ["model-based sentiment (sarcasm, irony, paraphrase)", "aspect extraction beyond the lexicon",
                           "calibration against human-labelled comments", "statistical significance of trends",
