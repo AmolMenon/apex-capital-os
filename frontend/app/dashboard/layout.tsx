@@ -3,13 +3,14 @@
 import { useEffect } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Home, Target, Activity, Database, Settings, LogOut } from "lucide-react";
+import { Home, Target, ListChecks, Activity, Database, Settings, LogOut } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/context/AuthContext";
 
 const navItems = [
   { name: "Briefing", href: "/dashboard", icon: Home },
   { name: "Deals", href: "/dashboard/deals", icon: Target },
+  { name: "Tasks", href: "/dashboard/tasks", icon: ListChecks },
   { name: "Portfolio", href: "/dashboard/portfolio", icon: Activity },
   { name: "Memory", href: "/dashboard/memory", icon: Database },
   { name: "Settings", href: "/dashboard/settings", icon: Settings },

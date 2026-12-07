@@ -1,6 +1,12 @@
 "use client";
 
 import { DiligenceWorkspace } from "@/components/diligence/DiligenceWorkspace";
+import { DocumentsTab } from "@/components/workspace/DocumentsTab";
+import { FinancialsTab } from "@/components/workspace/FinancialsTab";
+import { ICReviewPanel } from "@/components/workspace/ICReviewPanel";
+import { MarketTab } from "@/components/workspace/MarketTab";
+import { RisksTab } from "@/components/workspace/RisksTab";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
@@ -13,8 +19,10 @@ import { Button } from "@/components/ui/button";
 import type { Claim, Deal, EvidenceItem, WorkQueueItem } from "@/types";
 
 /**
- * Deal workspace (Phase 0).
+ * Deal workspace: one tab per module (overview, data room, financials, market, risks, diligence and IC report).
+ * Every tab shows only what the API returns for this deal; empty states say what is missing.
  *
+ * History (Phase 0):
  * Previously every deal id rendered the same hard-coded "Nova AI Investment
  * Case" with fixed market/financial text and permanent "autonomous agents are
  * compiling data" spinners. This page now shows only data the API returns for
@@ -126,9 +134,27 @@ export default function DealWorkspacePage() {
 
       {notice && <div role="status" className="rounded-md border border-border bg-secondary/40 p-3 text-sm">{notice}</div>}
 
+      <Tabs defaultValue="overview" className="space-y-6">
+        <TabsList className="flex-wrap h-auto">
+          <TabsTrigger value="overview">Overview</TabsTrigger>
+          <TabsTrigger value="dataroom">Data room</TabsTrigger>
+          <TabsTrigger value="financials">Financials</TabsTrigger>
+          <TabsTrigger value="market">Market</TabsTrigger>
+          <TabsTrigger value="risks">Risks</TabsTrigger>
+          <TabsTrigger value="diligence">Diligence &amp; IC report</TabsTrigger>
+        </TabsList>
+        <TabsContent value="dataroom"><DocumentsTab dealId={dealId} /></TabsContent>
+        <TabsContent value="financials"><FinancialsTab dealId={dealId} /></TabsContent>
+        <TabsContent value="market"><MarketTab dealId={dealId} /></TabsContent>
+        <TabsContent value="risks"><RisksTab dealId={dealId} /></TabsContent>
+        <TabsContent value="diligence" className="space-y-8">
+          <DiligenceWorkspace dealId={dealId} />
+          <ICReviewPanel dealId={dealId} />
+        </TabsContent>
+        <TabsContent value="overview" className="space-y-8">
       <section aria-labelledby="docs" className="space-y-3">
         <div className="flex items-center justify-between">
-          <h2 id="docs" className="text-lg font-medium">Documents ({documents.length})</h2>
+          <h2 id="docs" className="text-lg font-medium">Pitch documents ({documents.length})</h2>
           <div>
             <input
               ref={fileInput}
@@ -204,8 +230,8 @@ export default function DealWorkspacePage() {
       )}
 
       <IcDecisionPanel dealId={dealId} current={icDecision} onSaved={reload} />
-
-      <DiligenceWorkspace dealId={dealId} />
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }
@@ -238,7 +264,8 @@ function IcDecisionPanel({ dealId, current, onSaved }: { dealId: string; current
 
   return (
     <section aria-labelledby="ic" className="space-y-3">
-      <h2 id="ic" className="text-lg font-medium">Investment committee decision</h2>
+      <h2 id="ic" className="text-lg font-medium">Decision log</h2>
+      <p className="text-xs text-muted-foreground">Quick record of the deal decision. The IC report review on the Diligence tab records the formal decision against a report version.</p>
       {current ? (
         <p className="text-sm">
           Current: <strong>{current.human_final_decision}</strong> — {current.human_rationale}{" "}

@@ -4,7 +4,10 @@ import { useCallback, useEffect, useState } from "react";
 import { errorMessage } from "@/lib/apiClient";
 import { ICReportService, type EvidenceItem, type ICReportView, type SectionView } from "@/services/icReports";
 
-const CITE = /\[([EFCQ]\d+)\]/g;
+/** Fired after a new report version is created, so other panels (the review panel) can reload. */
+export const IC_REPORT_CHANGED = "apex:ic-report-changed";
+
+const CITE = /\[([EFCQDKRXUTP]\d+)\]/g;
 
 function Markdownish({ text, onCite }: { text: string; onCite: (id: string) => void }) {
   return (
@@ -62,6 +65,7 @@ export function ICReportPanel({ dealId }: { dealId: string }) {
       const r = await ICReportService.generate(dealId, gen);
       setReport(await ICReportService.get(r.id));
       load();
+      window.dispatchEvent(new CustomEvent(IC_REPORT_CHANGED, { detail: { dealId } }));
     } catch (e) {
       setMsg(errorMessage(e, "Could not generate the report."));
     }

@@ -56,6 +56,10 @@ async function toApiError(response: Response): Promise<ApiError> {
   try {
     const body: unknown = await response.json();
     const detail = (body as { detail?: unknown })?.detail;
+    const problemCode = (body as { code?: unknown })?.code;
+    if (typeof problemCode === "string") code = problemCode; // RFC 7807 problem (v2 API)
+    const problemTitle = (body as { title?: unknown })?.title;
+    if (typeof problemTitle === "string" && !detail) message = problemTitle;
     if (typeof detail === "string") {
       message = detail;
     } else if (Array.isArray(detail)) {
