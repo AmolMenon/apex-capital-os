@@ -7,8 +7,11 @@ blocked by the collection policy is no longer recorded with the same status as a
 'unavailable' stays valid for rows written before this migration.
 
 Classification: additive
-Data at risk: none on upgrade (new table, wider constraint). Downgrade drops the reservations and maps the new
-job statuses back to 'unavailable' (the reason text on each job is kept).
+Data at risk: none on upgrade (new table; the wider constraint accepts every existing status). Downgrade is
+refused while any approval reservation or any job with one of the new statuses exists: dropping reservations
+would let a used approval be presented again after a re-upgrade, and folding the new statuses into
+'unavailable' would erase whether a source was blocked by policy, not found, inaccessible or unsupported.
+Only a database without such rows (e.g. a test database) can be downgraded; otherwise forward-fix.
 Forward-fix: correct in a new migration via the approved db-migrate workflow.
 
 Revision ID: m9b0c1d2e3f4
@@ -69,12 +72,23 @@ def upgrade() -> None:
         op.execute("REVOKE UPDATE, DELETE, TRUNCATE ON ci_approval_reservations FROM apex_app")
 
 
+def _refuse_lossy_downgrade() -> None:
+    bind = op.get_bind()
+    reservations = bind.execute(sa.text("SELECT count(*) FROM ci_approval_reservations")).scalar()
+    outcomes = bind.execute(sa.text(
+        "SELECT count(*) FROM ci_collection_jobs WHERE status IN ("
+        + ", ".join(f"'{v}'" for v in NEW_STATUSES[len(OLD_STATUSES):]) + ")")).scalar()
+    if reservations or outcomes:
+        raise RuntimeError(
+            f"Refusing to downgrade m9b0c1d2e3f4: {reservations} approval reservation(s) and {outcomes} job(s) with "
+            "a distinct outcome status would be lost or reclassified. Use a forward-fix migration instead.")
+
+
 def downgrade() -> None:
     """Downgrade schema."""
+    _refuse_lossy_downgrade()
     if op.get_bind().dialect.name == "postgresql":
         op.execute("DROP TRIGGER ci_approval_reservations_append_only ON ci_approval_reservations")
-    op.execute("UPDATE ci_collection_jobs SET status = 'unavailable' "
-               "WHERE status IN ('blocked_policy', 'not_found', 'inaccessible', 'unsupported')")
     with op.batch_alter_table('ci_collection_jobs', schema=None) as batch_op:
         batch_op.drop_constraint('ck_ci_collection_jobs_status', type_='check')
         batch_op.create_check_constraint('ck_ci_collection_jobs_status', _status_check(OLD_STATUSES))

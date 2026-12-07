@@ -24,7 +24,7 @@ from consumer_intel.discovery.mock_apify import FakeApifyTransport
 from tests.test_collection_policy import (REG, UNSUPPORTED, approval, live_env, live_run,  # noqa: F401
                                           live_scripts, started)
 from tests.test_consumer_discovery import INPUTS, TOKEN, _close_sessions, _session, jobs_all, tenant  # noqa: F401
-from tests.test_diligence_workflow import make_tenant
+from tests.test_diligence_workflow import api, make_tenant  # noqa: F401 (fixture)
 
 
 # =========================================================================== outcomes (unit)
@@ -198,3 +198,196 @@ def test_reports_separate_policy_blocks_from_missing_sources_and_failures(tenant
     assert "collection_failed" not in nc and sec["5_collection_failures"] == []      # failures are their own section
     md = RP.to_markdown(rep)
     assert "Outcome" in md and "blocked by policy" in md.lower()
+
+
+# =========================================================================== legacy rows (Postgres)
+def _legacy(s, run, source_kind):
+    """Rewrite one job the way rows recorded before 2026-12-07 look: status 'unavailable'."""
+    j = jobs_all(s, run, source_kind)[0]
+    j.status = "unavailable"
+    s.commit()
+    return j
+
+
+def test_legacy_unavailable_rows_stay_unclassified_in_the_report(tenant):
+    s = _session()
+    run = OR.create_run(s, tenant.user.id, tenant.ws, tenant.decision, dict(INPUTS), "mock")
+    tr = FakeApifyTransport(live_scripts(), token=TOKEN)
+    run = OR.execute(s, run.public_id, lambda r: ApifyApi(TOKEN, transport=tr, sleep=lambda x: None), poll_s=0)
+    baseline = RP.build(s, s.get(m.CICompany, run.company_id), run)["sections"]
+    # a source that WAS collected, and one that was NOT FOUND, are both rewritten as legacy rows
+    collected = _legacy(s, run, "youtube_comments")
+    assert collected.records_retrieved > 0
+    _legacy(s, run, "instagram_ads")
+    sec = RP.build(s, s.get(m.CICompany, run.company_id), run)["sections"]
+    out, before = sec["4_collection_coverage"]["by_outcome"], baseline["4_collection_coverage"]["by_outcome"]
+    assert out["unclassified"] == 2
+    assert out["collected"] == before["collected"] - 1                       # records alone never make "collected"
+    assert out["inaccessible"] == before["inaccessible"] - 1
+    for o in ("not_found", "blocked_by_policy", "not_supported", "collection_failed", "not_run"):
+        assert out[o] == before[o], o
+    unclassified = {j["source"] for j in sec["5b_sources_not_collected"]["unclassified"]}
+    assert unclassified == {"youtube_comments", "instagram_ads"}
+    assert all(j["coverage"] == "unclassified" for j in sec["5b_sources_not_collected"]["unclassified"])
+    for bucket in ("not_found", "inaccessible", "blocked_by_policy", "not_supported"):
+        assert not unclassified & {j["source"] for j in sec["5b_sources_not_collected"][bucket]}, bucket
+    assert "youtube_comments" not in {j["source"] for j in sec["3_sources_accessed"]}
+    assert all(j["source"] not in unclassified for j in sec["5_collection_failures"])
+    md = RP.to_markdown(RP.build(s, s.get(m.CICompany, run.company_id), run))
+    assert "unclassified" in md.lower()
+
+
+def test_legacy_unavailable_rows_stay_unclassified_in_the_api(client, api, monkeypatch):
+    monkeypatch.delenv("APIFY_API_TOKEN", raising=False)
+    monkeypatch.delenv("APIFY_TOKEN", raising=False)
+    h, did = api("cd-legacy")
+    run = client.post(f"/api/v2/decisions/{did}/consumer-discovery/runs", headers=h,
+                      json={**INPUTS, "mode": "mock"}).json()
+    before = run["coverage"]
+    s = _session()
+    r = s.query(m.CIDiscoveryRun).filter_by(public_id=run["id"]).one()
+    _legacy(s, r, "youtube_comments")
+    _legacy(s, r, "instagram_ads")
+    got = client.get(f"/api/v2/consumer-discovery/runs/{run['id']}", headers=h).json()
+    cov = got["coverage"]
+    assert cov["unclassified"] == 2 and cov["collected"] == before["collected"] - 1
+    assert cov["inaccessible"] == before["inaccessible"] - 1 and cov["not_found"] == before["not_found"]
+    assert cov["collection_failed"] == before["collection_failed"] == 0
+    legacy = [j for j in got["jobs"] if j["status"] == "unavailable"]
+    assert {j["source"] for j in legacy} == {"youtube_comments", "instagram_ads"}
+    assert {j["coverage"] for j in legacy} == {"unclassified"}
+    rep = client.get(f"/api/v2/decisions/{did}/consumer-discovery/report", headers=h).json()["sections"]
+    assert rep["4_collection_coverage"]["by_outcome"]["unclassified"] == 2
+    assert {j["source"] for j in rep["5b_sources_not_collected"]["unclassified"]} == {"youtube_comments",
+                                                                                      "instagram_ads"}
+    assert "youtube_comments" not in {j["source"] for j in rep["3_sources_accessed"]}
+
+
+# =========================================================================== budget accounting (Postgres)
+@pytest.mark.parametrize("failure", [503, 0])
+def test_an_ambiguous_start_keeps_its_reservation_and_is_sent_once(tenant, live_env, failure):
+    s, run, t = live_run(tenant, [approval()], live_scripts(start_http_failures=[failure]))
+    rd = [j for j in jobs_all(s, run, "reddit") if j.attempts][0]
+    assert rd.status == "failed" and "whether a run started is unknown" in rd.failure_reason
+    assert Decimal(str(rd.usage_usd)) > 0 and Decimal(run.spend_usd) == Decimal(str(rd.usage_usd))
+    assert Decimal(str(rd.usage_usd)) <= Decimal("0.05")                      # the approval's maximum, not more
+    assert sum(1 for meth, u, _p in t.log if meth == "POST" and u.endswith("/runs")) == 1
+    from consumer_intel.apify.ledger import all_live_spend
+    assert Decimal(str(all_live_spend(s))) >= Decimal(str(rd.usage_usd))  # counted against the ceiling
+
+
+@pytest.mark.parametrize("refusal", [404, 429])
+def test_a_definite_refusal_releases_the_reservation(tenant, live_env, refusal):
+    s, run, t = live_run(tenant, [approval()], live_scripts(start_http_error=refusal))
+    rd = [j for j in jobs_all(s, run, "reddit") if j.attempts][0]
+    assert rd.status == "failed" and rd.usage_usd is None and Decimal(run.spend_usd) == 0
+    assert "unknown" not in rd.failure_reason
+
+
+def test_concurrent_collections_cannot_exceed_the_global_ceiling(tenant, live_env, monkeypatch):
+    """Room for exactly one 0.05 USD run is left under the ceiling. Two collections of different companies reach
+    the spend check at the same moment (the barrier); the budget lock lets exactly one of them reserve."""
+    from consumer_intel.apify.ledger import all_live_spend
+
+    s = _session()
+    other = make_tenant(s, "cd-ceiling")
+    spender = make_tenant(s, "cd-spender")
+    s.commit()
+    earlier = OR.create_run(s, spender.user.id, spender.ws, spender.decision, dict(INPUTS), "live", None, "2.00",
+                            approvals=[approval(ref="CEILING-EARLIER")])
+    earlier.status = "succeeded"
+    earlier.spend_usd = CP.HARD_SPEND_CEILING_USD - CP.PRIOR_UNRECORDED_SPEND_USD - Decimal("0.07")
+    s.commit()
+    runs = [OR.create_run(s, t.user.id, t.ws, t.decision, dict(INPUTS), "live", None, "2.00",
+                          approvals=[approval(ref=f"CEILING-{i}")]).public_id for i, t in enumerate((tenant, other))]
+    barrier = threading.Barrier(2, timeout=30)
+    real_pricing = OR.Executor._current_pricing
+
+    def pricing_then_wait(self, spec):
+        out = real_pricing(self, spec)
+        barrier.wait()                    # both collections hold valid pricing; both now race for the budget
+        return out
+
+    monkeypatch.setattr(OR.Executor, "_current_pricing", pricing_then_wait)
+    transports, errors = [], []
+
+    def collect(pid):
+        try:
+            tr = FakeApifyTransport(live_scripts(), token=TOKEN)
+            transports.append(tr)
+            OR.execute(_session(), pid, lambda r: ApifyApi(TOKEN, transport=tr, sleep=lambda x: None), poll_s=0)
+        except Exception as e:  # pragma: no cover - reported below
+            errors.append(repr(e))
+
+    threads = [threading.Thread(target=collect, args=(p,)) for p in runs]
+    for th in threads:
+        th.start()
+    for th in threads:
+        th.join(120)
+    assert not errors, errors
+    assert sorted(len(started(tr)) for tr in transports) == [0, 1]
+    s2 = _session()
+    jobs = s2.query(m.CICollectionJob).join(m.CIDiscoveryRun).filter(
+        m.CIDiscoveryRun.public_id.in_(runs), m.CICollectionJob.source_kind == "reddit",
+        m.CICollectionJob.attempts > 0).all()
+    blocked = [j for j in s2.query(m.CICollectionJob).join(m.CIDiscoveryRun).filter(
+        m.CIDiscoveryRun.public_id.in_(runs), m.CICollectionJob.failure_reason.like("%hard_spend_ceiling%"))]
+    assert len(jobs) == 1 and len(blocked) >= 1
+    assert Decimal(str(all_live_spend(s2))) <= CP.HARD_SPEND_CEILING_USD
+
+
+# =========================================================================== approval lifecycle (Postgres)
+def test_approvals_are_reserved_all_or_none(tenant, live_env, monkeypatch):
+    live_run(tenant, [approval(ref="LIFECYCLE-USED")])
+    monkeypatch.setattr(OR, "approvals_already_used", lambda db, refs: [])     # only the database decides
+    s = _session()
+    second = approval(ref="LIFECYCLE-NEW", scope=['"Brightleaf Oat Co" Oat Milk'])
+    with pytest.raises(OR.StartError) as e:
+        OR.create_run(s, tenant.user.id, tenant.ws, tenant.decision, dict(INPUTS), "live", None, "2.00",
+                      approvals=[second, approval(ref="LIFECYCLE-USED")])
+    assert e.value.code == "APPROVAL_ALREADY_USED"
+    s.rollback()
+    assert s.query(m.CIApprovalReservation).filter_by(approval_ref="LIFECYCLE-NEW").count() == 0  # no partial use
+    assert s.query(m.CIDiscoveryRun).filter_by(mode="live").count() == 1
+    with pytest.raises(OR.StartError) as e:                                    # a reference twice in one request
+        OR.create_run(s, tenant.user.id, tenant.ws, tenant.decision, dict(INPUTS), "live", None, "2.00",
+                      approvals=[second, dict(second)])
+    assert e.value.code == "APPROVAL_INVALID"
+
+
+def test_a_cancelled_collection_still_uses_up_its_approval(tenant, live_env):
+    s = _session()
+    run = OR.create_run(s, tenant.user.id, tenant.ws, tenant.decision, dict(INPUTS), "live", None, "2.00",
+                        approvals=[approval()])
+    run.status = "cancelled"
+    s.commit()
+    with pytest.raises(OR.StartError) as e:
+        OR.create_run(s, tenant.user.id, tenant.ws, tenant.decision, dict(INPUTS), "live", None, "2.00",
+                      approvals=[approval()])
+    assert e.value.code == "APPROVAL_ALREADY_USED"
+    tr = FakeApifyTransport(live_scripts(), token=TOKEN)
+    out = OR.execute(_session(), run.public_id, lambda r: ApifyApi(TOKEN, transport=tr, sleep=lambda x: None),
+                     poll_s=0)
+    assert out.status == "cancelled" and tr.log == []                          # never executed
+
+
+def test_the_api_accepts_no_approvals_and_a_live_rerun_needs_new_ones(client, api, monkeypatch, live_env):
+    h, did = api("cd-entry")
+    body = {**INPUTS, "mode": "live", "confirm_spend_usd": "2.00"}
+    r = client.post(f"/api/v2/decisions/{did}/consumer-discovery/runs", headers=h,
+                    json={**body, "approvals": [approval()]})
+    assert r.status_code == 422                                                 # unknown field: refused
+    r = client.post(f"/api/v2/decisions/{did}/consumer-discovery/runs", headers=h, json=body)
+    assert r.status_code == 422 and "APPROVAL_REQUIRED" in r.text
+    # a live collection created by an operator cannot be re-run through the API with its approvals
+    s = _session()
+    dec = s.get(m.Decision, did)
+    user_id = s.query(m.WorkspaceMembership.user_id).filter_by(workspace_id=dec.workspace_id).scalar()
+    run = OR.create_run(s, user_id, dec.workspace_id, did, dict(INPUTS), "live", None, "2.00",
+                        approvals=[approval(ref="ENTRY-1")])
+    run.status = "succeeded"
+    s.commit()
+    r = client.post(f"/api/v2/consumer-discovery/runs/{run.public_id}/rerun", headers=h,
+                    json={"confirm_spend_usd": "2.00"})
+    assert r.status_code == 422 and "APPROVAL_REQUIRED" in r.text
+    assert s.query(m.CIApprovalReservation).count() == 1

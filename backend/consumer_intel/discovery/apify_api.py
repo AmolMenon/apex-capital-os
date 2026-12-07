@@ -224,7 +224,9 @@ class ApifyApi:
         self._require_authenticated()
 
     # ------------------------------------------------------------------ transport with retries
-    def _request(self, method: str, path: str, *, params: Optional[dict] = None, json_body=None):
+    def _request(self, method: str, path: str, *, params: Optional[dict] = None, json_body=None, retry: bool = True):
+        """retry=False for requests that are not idempotent (starting a run): a timeout, connection error or 5xx
+        may mean Apify acted on the request, so it is never sent twice."""
         headers = {**self._auth.headers(), "Accept": "application/json"}
         last: Optional[ApifyHTTPError] = None
         for attempt in range(self.max_retries + 1):
@@ -243,7 +245,7 @@ class ApifyApi:
                 last = ApifyHTTPError(status, str(code or "http_error"), str(msg or "")[:300], status in RETRYABLE_HTTP)
                 if status in (401, 403):
                     last.code = "authentication_failed" if status == 401 else (code or "forbidden")
-            if not last.retryable or attempt == self.max_retries:
+            if not retry or not last.retryable or attempt == self.max_retries:
                 raise last
             delay = self.backoff_s * (2 ** attempt)
             logger.info("apify %s %s retry %d after %s (%.1fs)", method, path.split("?")[0], attempt + 1, last.code, delay)
@@ -278,7 +280,7 @@ class ApifyApi:
         params = {"timeout": int(timeout_s), "memory": int(memory_mb), "maxItems": int(max_items),
                   "maxTotalChargeUsd": f"{max_charge_usd:.4f}"}
         return _run(_data(self._request("POST", f"/v2/acts/{actor_path_id(actor_id)}/runs", params=params,
-                                        json_body=run_input)))
+                                        json_body=run_input, retry=False)))
 
     def get_run(self, run_id: str, wait_s: int = 0) -> RunInfo:
         params = {"waitForFinish": int(wait_s)} if wait_s else None

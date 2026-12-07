@@ -113,6 +113,8 @@ When a live collection is created, each of its approvals is **reserved** by a ro
 - Reservations are append-only: the runtime role cannot update or delete them, and a trigger blocks it for every role.
 - The executor reads a collection's approvals from its reservations, not from the request.
 
+Reservations are never removed. A cancelled or failed collection keeps its approvals used. The database migration that created them refuses to be reversed while any exist.
+
 A collection is also **claimed** before it executes: its status moves from `queued` to `discovering` in one atomic update. If the same collection is submitted twice, only one caller executes it.
 
 ## Scale before a platform's terms are verified
@@ -188,7 +190,12 @@ Just before each live Actor run, Apex:
 4. records the run's maximum charge as reserved spend and commits, which releases the lock;
 5. starts the Actor.
 
-The reservation is replaced by Apify's reported cost when the run finishes. If Apify refuses the start with an HTTP error, no run exists and the reservation is released. If the outcome of a start is unknown (a network error or an unexpected response), the maximum charge stays reserved. Apex never assumes a run cost nothing.
+The reservation is replaced by Apify's reported cost when the run finishes. A start request is sent once and never retried, because a timed-out or failed request may still have started a paid run.
+
+- If Apify refuses the start with a 4xx response, no run exists and the reservation is released.
+- If the outcome is unknown (no response, a timeout, a 5xx response or an unexpected body), the maximum charge stays reserved.
+
+Apex never assumes a run cost nothing.
 
 ## Collection outcomes
 

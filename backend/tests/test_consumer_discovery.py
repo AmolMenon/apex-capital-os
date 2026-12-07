@@ -71,19 +71,30 @@ def test_auth_header_start_poll_and_paginated_dataset():
 @pytest.mark.unit
 def test_transient_errors_are_retried_with_backoff_and_auth_errors_are_not():
     sleeps = []
-    t = FakeApifyTransport({A["reddit"]: ActorScript(start_http_failures=[503, 429, 0])}, token=TOKEN)
+    t = FakeApifyTransport({A["reddit"]: ActorScript(items=[{"x": 1}], dataset_http_failures=[503, 429, 502])},
+                           token=TOKEN)
     api_ = ApifyApi(TOKEN, transport=t, sleep=sleeps.append, backoff_s=1.0, max_retries=3)
-    assert api_.start_run(A["reddit"], {}, max_items=1, timeout_s=10, memory_mb=256, max_charge_usd=0.1).run_id
+    run = api_.start_run(A["reddit"], {}, max_items=1, timeout_s=10, memory_mb=256, max_charge_usd=0.1)
+    assert list(api_.dataset_items(run.dataset_id, max_items=1)) == [{"x": 1}]      # reads are retried
     assert sleeps == [1.0, 2.0, 4.0]
     bad = ApifyApi("wrong", transport=t, sleep=sleeps.append)
     with pytest.raises(ApifyHTTPError) as e:
         bad.me()
     assert e.value.status == 401 and e.value.code == "authentication_failed" and not e.value.retryable
-    t2 = FakeApifyTransport({A["reddit"]: ActorScript(start_http_failures=[503] * 9)}, token=TOKEN)
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("failure", [503, 429, 0])
+def test_starting_a_run_is_never_retried(failure):
+    """A timeout, connection error or 5xx may mean Apify started the run: sending the start again could start
+    a second paid run under one spend reservation. Each start is sent once; the caller decides what it means."""
+    sleeps = []
+    t = FakeApifyTransport({A["reddit"]: ActorScript(start_http_failures=[failure])}, token=TOKEN)
     with pytest.raises(ApifyHTTPError) as e:
-        ApifyApi(TOKEN, transport=t2, sleep=lambda s: None, max_retries=2).start_run(
+        ApifyApi(TOKEN, transport=t, sleep=sleeps.append, max_retries=3).start_run(
             A["reddit"], {}, max_items=1, timeout_s=10, memory_mb=256, max_charge_usd=0.1)
-    assert e.value.status == 503
+    assert e.value.status == failure and sleeps == []
+    assert sum(1 for meth, u, _p in t.log if meth == "POST" and u.endswith("/runs")) == 1
 
 
 @pytest.mark.unit

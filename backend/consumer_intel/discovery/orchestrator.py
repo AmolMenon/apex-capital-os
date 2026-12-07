@@ -381,10 +381,11 @@ class Executor:
                 self.halt = "auth"
             elif e.status == 402:
                 self.halt = "budget"
-            if e.status:                                  # Apify answered: no run was started, release the reservation
+            definite = 400 <= e.status < 500              # Apify refused the request: no run was started
+            if definite:
                 self._release(job)
             self._fail(job, f"could not start the Actor ({e})" + (
-                "" if e.status else "; whether a run started is unknown, so its maximum charge stays reserved"))
+                "" if definite else "; whether a run started is unknown, so its maximum charge stays reserved"))
             return None
         except ApifyContractError as e:
             self._fail(job, f"unexpected Apify response when starting the run: {e}; its maximum charge stays reserved")
