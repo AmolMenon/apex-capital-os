@@ -223,15 +223,57 @@ def _review(platform: str, item_type: str, d: dict, *, text_paths, title_paths=(
                   text_of(pick(d, *parent_paths)) if parent_paths else None, d)
 
 
+_REDDIT_THREAD_PATH = re.compile(r"^/r/[^/]+/comments/[a-z0-9]+(?:/|$)", re.I)
+# Fields that may hold a Reddit link, in order of preference. A post's `url` is often the linked content
+# (v.redd.it video, i.redd.it image, an external site), so permalink-style fields are read first.
+REDDIT_URL_FIELDS = ("permalink", "threadUrl", "postPermalink", "url", "postUrl", "link")
+
+
+def reddit_thread_url(v) -> Optional[str]:
+    """Canonical https://www.reddit.com/r/<sub>/comments/<id>/... form of a Reddit thread or comment link.
+
+    Accepts absolute links on any reddit.com host and site-relative permalinks ("/r/..."). Anything else
+    (v.redd.it, i.redd.it, redd.it short links, external sites, non-thread Reddit pages) returns None.
+    """
+    if not isinstance(v, str) or not v.strip():
+        return None
+    s = v.strip()
+    if s.startswith("/r/"):
+        s = "https://www.reddit.com" + s
+    try:
+        parts = urlsplit(s)
+    except ValueError:
+        return None
+    h = (parts.hostname or "").lower()
+    if parts.scheme not in ("http", "https") or not (h == "reddit.com" or h.endswith(".reddit.com")):
+        return None
+    if not _REDDIT_THREAD_PATH.match(parts.path):
+        return None
+    return "https://www.reddit.com" + parts.path
+
+
+def reddit_canonical_url(d: dict) -> tuple[Optional[str], Optional[str]]:
+    """(canonical thread/comment URL, the field it came from); (None, None) if the record has none."""
+    for f in REDDIT_URL_FIELDS:
+        u = reddit_thread_url(d.get(f)) if isinstance(d, dict) else None
+        if u:
+            return u, f
+    return None, None
+
+
 def reddit(d: dict, ctx: dict) -> list[Review]:
-    kind = str(pick(d, "dataType", "type", "kind") or "").lower()
+    kind = str(pick(d, "dataType", "_type", "type", "kind") or "").lower()
     is_comment = "comment" in kind or (pick(d, "parentId", "parent_id") is not None and not pick(d, "title"))
-    return [_review("reddit", "comment" if is_comment else "post", d,
-                    text_paths=("body", "text", "selftext", "comment", "content"),
-                    title_paths=() if is_comment else ("title",), id_paths=("id", "parsedId", "name"),
-                    url_paths=("url", "link", "permalink"), date_paths=("createdAt", "created_utc", "created", "date"),
-                    author_paths=("username", "author", "authorName"), source_url=ctx.get("source_url"),
-                    thread_paths=("postId", "parsedPostId", "link_id"), parent_paths=("parentId", "parent_id"))]
+    r = _review("reddit", "comment" if is_comment else "post", d,
+                text_paths=("body", "text", "selftext", "comment", "content"),
+                title_paths=() if is_comment else ("title",), id_paths=("id", "parsedId", "name"),
+                date_paths=("createdAt", "created_utc", "created", "date"),
+                author_paths=("username", "author", "authorName"), source_url=ctx.get("source_url"),
+                thread_paths=("postId", "parsedPostId", "_post_id", "link_id"), parent_paths=("parentId", "parent_id"))
+    # The evidence link is always the Reddit thread or comment, never the media or external page a post
+    # links to; with no Reddit link in the record it stays None (the raw record keeps whatever was there).
+    r.review_url, _ = reddit_canonical_url(d)
+    return [r]
 
 
 def amazon_reviews(d: dict, ctx: dict) -> list[Review]:

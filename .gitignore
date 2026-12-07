@@ -28,3 +28,6 @@ playwright-report/
 
 # Local document originals (STORAGE_BACKEND=local default path)
 backend/data/blobstore/
+
+# Local consumer evidence (raw social records; never committed, see consumer_intel/discovery/evidence_registry.py)
+backend/data/consumer_evidence/
