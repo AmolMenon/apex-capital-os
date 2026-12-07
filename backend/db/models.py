@@ -2052,7 +2052,7 @@ class DealActivity(Base):
 # every engine run and every calculation it produced is stored append-only with full provenance.
 # ---------------------------------------------------------------------------------------------------------------
 FIN_MODEL_KINDS = ("cap_table_round", "exit_returns", "scenarios", "cohorts", "inventory_ageing", "fx",
-                   "analysis_config")
+                   "analysis_config", "market_sizing")
 FIN_CALC_RUN_KINDS = ("fact_analysis", "model")
 
 
@@ -2135,3 +2135,49 @@ class DocClassification(Base):
     detail = Column(JSONB, nullable=False)
     created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     created_at = Column(DateTime, nullable=False)
+
+
+COMPETITOR_BASIS = ("analyst_input", "management_claim", "third_party", "public_record", "verified")
+COMPETITOR_PRICE_TIERS = ("premium", "mid", "mass", "value")
+
+
+class MarketCompetitor(Base):
+    """A competitor in a deal's competitive landscape. Every entry carries its basis and sources; edits are
+    optimistic-locked and recorded in deal_activity; entries are deactivated, never deleted."""
+    __tablename__ = "market_competitors"
+    __table_args__ = (
+        UniqueConstraint("decision_id", "name_key", name="uq_market_competitors_name"),
+        CheckConstraint(_in("basis", COMPETITOR_BASIS), name="ck_market_competitors_basis"),
+        CheckConstraint("price_tier IS NULL OR " + _in("price_tier", COMPETITOR_PRICE_TIERS),
+                        name="ck_market_competitors_price_tier"),
+    )
+    id = Column(Integer, primary_key=True)
+    public_id = Column(String(36), nullable=False, unique=True)
+    workspace_id = Column(Integer, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    decision_id = Column(Integer, ForeignKey("decisions.id", ondelete="CASCADE"), nullable=False, index=True)
+    name = Column(String(200), nullable=False)
+    name_key = Column(String(200), nullable=False)
+    website = Column(String(300), nullable=True)
+    category = Column(String(120), nullable=True)
+    business_model = Column(String(40), nullable=True)
+    hq_country = Column(String(80), nullable=True)
+    founded_year = Column(Integer, nullable=True)
+    stage = Column(String(60), nullable=True)
+    total_funding = Column(Numeric, nullable=True)
+    revenue = Column(Numeric, nullable=True)
+    revenue_period = Column(String(40), nullable=True)
+    currency = Column(String(3), nullable=True)
+    price_tier = Column(String(10), nullable=True)
+    channels = Column(JSONB, nullable=False)
+    positioning = Column(Text, nullable=True)
+    strengths = Column(Text, nullable=True)
+    weaknesses = Column(Text, nullable=True)
+    is_direct = Column(Boolean, nullable=False)
+    basis = Column(String(20), nullable=False)
+    sources = Column(JSONB, nullable=False)
+    diligence_ref = Column(String(120), nullable=True)
+    active = Column(Boolean, nullable=False)
+    version_no = Column(Integer, nullable=False)
+    created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime, nullable=False)
+    updated_at = Column(DateTime, nullable=False)

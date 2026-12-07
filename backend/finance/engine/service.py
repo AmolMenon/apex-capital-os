@@ -18,6 +18,7 @@ from finance.engine import analysis as AN
 from finance.engine import captable as CT
 from finance.engine import cash as CASH
 from finance.engine import exits as EX
+from finance.engine import market as MK
 from finance.engine import returns as R
 from finance.engine import scenarios as SC
 from finance.engine import unit_economics as UE
@@ -148,6 +149,8 @@ def _compute(kind: str, inputs: dict, resolve_model) -> list[tuple[str, Calc]]:
             out.append(("fx", R.fx_convert(c.get("amount"), c.get("rate"), c.get("from", ""), c.get("to", ""),
                                            _date(c["rate_date"], "rate_date") if c.get("rate_date") else None,
                                            c.get("rate_source"))))
+    elif kind == "market_sizing":
+        out += [("market", c) for c in MK.bottom_up(inputs)]
     elif kind == "analysis_config":
         cm = inputs.get("cm_definition")
         if cm and cm not in UE.DEFINITIONS:

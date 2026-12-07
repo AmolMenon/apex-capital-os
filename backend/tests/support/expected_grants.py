@@ -63,6 +63,7 @@ TABLE_PRIVILEGES = {
     # Financial engine: model versions, calculation runs and calculations are append-only.
     **{t: frozenset({"SELECT", "INSERT"}) for t in ("fin_models", "fin_calc_runs", "fin_calculations")},
     "doc_classifications": frozenset({"SELECT", "INSERT"}),
+    "market_competitors": frozenset({"SELECT", "INSERT", "UPDATE"}),
 }
 
 # Privileges that must never be held on any table by the runtime role.
