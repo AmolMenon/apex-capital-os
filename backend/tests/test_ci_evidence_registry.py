@@ -13,6 +13,7 @@ import glob
 import json
 import os
 import pathlib
+import shutil
 from datetime import datetime, timedelta
 
 import pytest
@@ -228,6 +229,84 @@ def test_default_store_is_git_ignored():
     assert f"{rel}/" in (BACKEND / ".gitignore").read_text().split()
 
 
+# =========================================================================== manifest privacy (synthetic)
+NAMED_SLUG = "jane_doe_claims_her_brand_was_first"
+
+
+def named_evidence(tmp_path):
+    return evidence_file(tmp_path, raw_items=[
+        {"_type": "post", "id": "p9", "title": "Jane Doe claims", "body": "Acme?", "author": "someone",
+         "createdAt": "2026-11-01T10:00:00Z", "url": "https://v.redd.it/q",
+         "threadUrl": f"https://www.reddit.com/r/gossip/comments/p9/{NAMED_SLUG}/"},
+        {"_type": "comment", "id": "c9", "body": "I'd go with Acme", "author": "other", "parentId": "t3_p9",
+         "createdAt": "2026-11-01T11:00:00Z", "threadUrl": "https://www.reddit.com/r/gossip/comments/p9/comment/c9/"}],
+        records_retrieved=2)
+
+
+def test_manifest_and_index_carry_no_url_slug(tmp_path):
+    store = tmp_path / "store"
+    m = ER.register_run_evidence(named_evidence(tmp_path), brand="Acme", store=store)
+    cdir = store / "collections" / m["collection_id"]
+    for f in (cdir / "manifest.json", store / "registry.jsonl"):
+        assert NAMED_SLUG not in f.read_text() and "jane" not in f.read_text().lower()
+    assert m["sources"] == [
+        {"record_key": "reddit:p9", "item_type": "post", "published_at": "2026-11-01T10:00:00Z", "platform": "reddit",
+         "post_id": "p9", "comment_id": None, "community": "gossip", "ref_url": "https://www.reddit.com/r/gossip/comments/p9/"},
+        {"record_key": "reddit:c9", "item_type": "comment", "published_at": "2026-11-01T11:00:00Z", "platform": "reddit",
+         "post_id": "p9", "comment_id": "c9", "community": "gossip",
+         "ref_url": "https://www.reddit.com/r/gossip/comments/p9/comment/c9/"}]
+    norm = json.loads((cdir / "normalised.json").read_text())
+    assert norm["records"][0]["review_url"].endswith(f"/{NAMED_SLUG}/")       # full URL kept in the raw store
+    assert ER.manifest_exposed_slugs(m, norm["records"]) == []
+
+
+def test_user_profile_community_is_not_exposed():
+    ref = ER.reddit_source_ref("https://www.reddit.com/r/u_janedoe/comments/p1/hello/", item_type="post")
+    assert ref == {"platform": "reddit", "post_id": "p1", "comment_id": None, "community": None,
+                   "ref_url": "https://www.reddit.com/comments/p1/"}
+
+
+def _make_v1_manifest(cdir, store):
+    """Rewrite a manifest the way the first version stored it (full URLs in sources), with its index line."""
+    m = json.loads((cdir / "manifest.json").read_text())
+    norm = json.loads((cdir / "normalised.json").read_text())
+    m["sources"] = [{"record_key": r["record_key"], "item_type": r["item_type"], "review_url": r["review_url"],
+                     "published_at": r["published_at"]} for r in norm["records"]]
+    m.pop("privacy")
+    sha = ER._write(cdir / "manifest.json", m)
+    (store / "registry.jsonl").write_text(json.dumps({"collection_id": m["collection_id"], "manifest_sha256": sha}) + "\n")
+    return m
+
+
+def test_revise_old_manifest_without_touching_the_evidence(tmp_path):
+    store = tmp_path / "store"
+    cid = ER.register_run_evidence(named_evidence(tmp_path), brand="Acme", store=store)["collection_id"]
+    cdir = store / "collections" / cid
+    _make_v1_manifest(cdir, store)
+    assert NAMED_SLUG in (cdir / "manifest.json").read_text()
+    before = {n: (cdir / n).read_bytes() for n in ("source_run_evidence.json", "raw_items.json", "normalised.json")}
+    m = ER.revise_manifest_privacy(cid, store)
+    assert NAMED_SLUG not in (cdir / "manifest.json").read_text()
+    assert {n: (cdir / n).read_bytes() for n in before} == before
+    assert [s["post_id"] for s in m["sources"]] == ["p9", "p9"] and m["privacy"]["previous_manifest_sha256"]
+    assert len(ER.registry_entries(store)) == 1
+    assert [e.get("event", "registered") for e in ER.registry_lines(store)] == ["registered", "manifest_revised"]
+    assert ER.verify_collection(cid, store)["ok"]
+    ER.revise_manifest_privacy(cid, store)                                   # idempotent
+    assert len(ER.registry_lines(store)) == 2
+
+
+def test_revise_refuses_when_stored_evidence_changed(tmp_path):
+    store = tmp_path / "store"
+    cid = ER.register_run_evidence(named_evidence(tmp_path), brand="Acme", store=store)["collection_id"]
+    cdir = store / "collections" / cid
+    _make_v1_manifest(cdir, store)
+    (cdir / "raw_items.json").write_text("[]")
+    with pytest.raises(ER.EvidenceError, match="no longer matches"):
+        ER.revise_manifest_privacy(cid, store)
+    assert not ER.verify_collection(cid, store)["ok"]
+
+
 # =========================================================================== the seven live records
 def _live_file():
     env = os.environ.get("APEX_CI_LIVE_EVIDENCE")
@@ -243,9 +322,16 @@ live = pytest.mark.skipif(LIVE is None or not LIVE.exists(),
 
 
 @pytest.fixture(scope="module")
-def live_run(tmp_path_factory):
+def live_store(tmp_path_factory):
+    store = tmp_path_factory.mktemp("store")
+    yield store
+    shutil.rmtree(store, ignore_errors=True)      # never leave copies of consumer records in pytest's temp dirs
+
+
+@pytest.fixture(scope="module")
+def live_run(live_store):
     ev = json.loads(LIVE.read_text())
-    m = ER.register_run_evidence(LIVE, brand="Moromaa", store=tmp_path_factory.mktemp("store"))
+    m = ER.register_run_evidence(LIVE, brand="Moromaa", store=live_store)
     norm = ER.normalise_reddit(ev["raw_items"], actor_id=ev["actor_id"], run_id=ev["run_id"], dataset_id=ev["dataset_id"])
     return ev, m, norm
 
@@ -328,3 +414,13 @@ def test_live_outputs_name_no_verdict_and_no_handle(live_run):
     handles = {it.get("author") for it in ev["raw_items"] if it.get("author")}
     text = json.dumps(norm)
     assert handles and not [h for h in handles if h in text]
+
+
+@live
+def test_live_manifest_exposes_no_url_slug(live_run, live_store):
+    ev, m, norm = live_run
+    assert ER.manifest_exposed_slugs(m, norm["records"]) == []
+    for s in m["sources"]:
+        assert s["platform"] == "reddit" and s["post_id"] and s["published_at"] and s["ref_url"]
+        assert (s["comment_id"] is not None) == (s["item_type"] == "comment")
+    assert ER.verify_collection(m["collection_id"], live_store)["ok"]

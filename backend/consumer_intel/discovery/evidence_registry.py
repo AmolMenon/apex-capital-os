@@ -10,7 +10,13 @@ into a registered evidence source:
         normalised.json            every record normalised with the current adapter, with URL provenance,
                                    evidence categories and promotional-pattern signals; authors pseudonymised
         manifest.json              collection metadata, counts, checks and a SHA-256 for each file above
-    <store>/registry.jsonl         append-only index, one line per registered collection
+    <store>/registry.jsonl         append-only index: one "registered" line per collection, plus a
+                                   "manifest_revised" line whenever a manifest is regenerated
+
+Privacy: full source URLs (Reddit slugs often repeat a post title, which can name a person) are kept only
+in raw_items.json, normalised.json and the source file. The manifest and the index carry a slug-free
+reference per source instead (platform, post id, comment id, community, timestamp and a link that resolves
+by id), so they can be shared or logged as general-purpose metadata.
 
 The store defaults to backend/data/consumer_evidence (git-ignored) and can be moved with
 APEX_CI_EVIDENCE_DIR. Nothing here writes to the database; the normalised fields mirror ci_review_meta so a
@@ -80,6 +86,53 @@ def _published(raw_ts, parsed: Optional[datetime]) -> Optional[str]:
     known = isinstance(raw_ts, (int, float)) and not isinstance(raw_ts, bool) or (
         isinstance(raw_ts, str) and bool(_TZ_SUFFIX.search(raw_ts.strip())))
     return parsed.isoformat() + ("Z" if known else "")
+
+
+_REDDIT_REF = re.compile(r"^https://www\.reddit\.com/r/([^/]+)/comments/([a-z0-9]+)(?:/|$)(?:comment/([a-z0-9]+)/?$)?", re.I)
+
+
+def reddit_source_ref(url: Optional[str], *, item_type: str, source_review_id: Optional[str] = None,
+                      thread_id: Optional[str] = None) -> dict:
+    """Slug-free reference to a Reddit post or comment.
+
+    The post slug (and a user-profile community, r/u_<name>) is dropped; the link keeps only the community,
+    the post id and, for a comment, the comment id, which Reddit resolves by id.
+    """
+    canon = AD.reddit_thread_url(url)
+    m = _REDDIT_REF.match(canon or "")
+    community = m.group(1) if m else None
+    post_id = (m.group(2) if m else None) or thread_id
+    comment_id = None
+    if item_type == "comment":
+        comment_id = (source_review_id or "").split("_")[-1] or (m.group(3) if m else None)
+    if community and community.lower().startswith("u_"):
+        community = None                                   # a user's profile "subreddit" names the user
+    link = None
+    if post_id:
+        base = f"https://www.reddit.com/r/{community}/comments/{post_id}/" if community else \
+            f"https://www.reddit.com/comments/{post_id}/"
+        link = base + (f"comment/{comment_id}/" if comment_id else "")
+    return {"platform": "reddit", "post_id": post_id, "comment_id": comment_id, "community": community,
+            "ref_url": link}
+
+
+def _manifest_sources(records: list[dict]) -> list[dict]:
+    return [{"record_key": r["record_key"], "item_type": r["item_type"], "published_at": r["published_at"],
+             **reddit_source_ref(r.get("review_url"), item_type=r["item_type"],
+                                 source_review_id=r.get("source_review_id"), thread_id=r.get("thread_id"))}
+            for r in records]
+
+
+def manifest_exposed_slugs(manifest: dict, records: list[dict]) -> list[str]:
+    """Slug path segments of the records' full URLs that appear anywhere in the manifest (should be [])."""
+    text = json.dumps(manifest)
+    out = []
+    for r in records:
+        u = r.get("review_url") or ""
+        m = re.match(r"^https://www\.reddit\.com/r/[^/]+/comments/[a-z0-9]+/([^/]+)/", u, re.I)
+        if m and m.group(1) != "comment" and m.group(1) in text:
+            out.append(m.group(1))
+    return out
 
 
 def _int(v) -> Optional[int]:
@@ -214,21 +267,72 @@ def register_run_evidence(evidence_path: os.PathLike, *, brand: str, query: Opti
         "url_check": norm["url_check"], "timestamp_check": norm["timestamp_check"],
         "category_counts": norm["category_counts"], "promotion_attention": norm["promotion"]["attention_counts"],
         "promotion_disclaimer": norm["promotion"]["disclaimer"],
-        "sources": [{"record_key": r["record_key"], "item_type": r["item_type"], "review_url": r["review_url"],
-                     "published_at": r["published_at"]} for r in norm["records"]],
+        "sources": _manifest_sources(norm["records"]),
+        "privacy": {"source_references": "slug-free; full URLs only in normalised.json and raw_items.json"},
         "files": files, "code_version": _code_version(), "registered_at": clock().isoformat(),
         "source_file_name": src.name,
     }
     m_sha = _write(cdir / "manifest.json", manifest)
     root.mkdir(parents=True, exist_ok=True)
     with (root / "registry.jsonl").open("a") as f:
-        f.write(json.dumps({"collection_id": cid, "registered_at": manifest["registered_at"], "platform": "reddit",
+        f.write(json.dumps({"event": "registered", "collection_id": cid, "registered_at": manifest["registered_at"],
+                            "platform": "reddit",
                             "brand": brand, "query": manifest["query"], "actor_id": actor_id, "actor_run_id": run_id,
                             "dataset_id": dataset_id, "records": len(norm["records"]),
                             "path": f"collections/{cid}", "manifest_sha256": m_sha}) + "\n")
     return manifest
 
 
-def registry_entries(store: Optional[os.PathLike] = None) -> list[dict]:
+def registry_lines(store: Optional[os.PathLike] = None) -> list[dict]:
     p = store_dir(store) / "registry.jsonl"
     return [json.loads(line) for line in p.read_text().splitlines() if line.strip()] if p.exists() else []
+
+
+def registry_entries(store: Optional[os.PathLike] = None) -> list[dict]:
+    """One entry per registered collection (lines without an event are registrations from schema v1)."""
+    return [e for e in registry_lines(store) if e.get("event", "registered") == "registered"]
+
+
+def verify_collection(collection_id: str, store: Optional[os.PathLike] = None) -> dict:
+    """Recompute every stored file's SHA-256 and compare with the manifest and the latest index line."""
+    root = store_dir(store)
+    cdir = root / "collections" / collection_id
+    mbytes = (cdir / "manifest.json").read_bytes()
+    m = json.loads(mbytes)
+    files = {n: _sha((cdir / n).read_bytes()) == f["sha256"] for n, f in m["files"].items()}
+    lines = [e for e in registry_lines(root) if e["collection_id"] == collection_id]
+    return {"files": files, "manifest_matches_index": bool(lines) and lines[-1]["manifest_sha256"] == _sha(mbytes),
+            "registrations": sum(1 for e in lines if e.get("event", "registered") == "registered"),
+            "ok": all(files.values()) and bool(lines) and lines[-1]["manifest_sha256"] == _sha(mbytes)}
+
+
+def revise_manifest_privacy(collection_id: str, store: Optional[os.PathLike] = None,
+                            clock=lambda: datetime.now(timezone.utc)) -> dict:
+    """Replace full source URLs in an existing manifest with slug-free references.
+
+    Reads normalised.json, never rewrites it, the raw records or the source file, and refuses if any of
+    their hashes no longer matches the manifest. Appends a "manifest_revised" index line (not a second
+    registration). A manifest that already exposes no slug is left as it is.
+    """
+    root = store_dir(store)
+    cdir = root / "collections" / collection_id
+    m = json.loads((cdir / "manifest.json").read_text())
+    for n, f in m["files"].items():
+        if _sha((cdir / n).read_bytes()) != f["sha256"]:
+            raise EvidenceError(f"{collection_id}/{n} no longer matches its recorded hash; refusing to revise")
+    records = json.loads((cdir / "normalised.json").read_text())["records"]
+    if not manifest_exposed_slugs(m, records) and all("ref_url" in s for s in m.get("sources", [])):
+        return m
+    prev_sha = _sha((cdir / "manifest.json").read_bytes())
+    m["sources"] = _manifest_sources(records)
+    m["privacy"] = {"source_references": "slug-free; full URLs only in normalised.json and raw_items.json",
+                    "revised_at": clock().isoformat(), "revised_by_code": _code_version(),
+                    "previous_manifest_sha256": prev_sha}
+    if manifest_exposed_slugs(m, records):
+        raise EvidenceError("revised manifest still exposes a URL slug")
+    new_sha = _write(cdir / "manifest.json", m)
+    with (root / "registry.jsonl").open("a") as f:
+        f.write(json.dumps({"event": "manifest_revised", "collection_id": collection_id,
+                            "revised_at": m["privacy"]["revised_at"], "reason": "slug-free source references",
+                            "previous_manifest_sha256": prev_sha, "manifest_sha256": new_sha}) + "\n")
+    return m
