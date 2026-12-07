@@ -1896,3 +1896,152 @@ class ICReportSection(Base):
     model = Column(String(80), nullable=True)
     created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     created_at = Column(DateTime, nullable=False)
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Deal workspace (product completion, Stage 2). One profile per deal (decision); team, people, notes, tasks and an
+# append-only activity log. Profile edits are recorded as field-level diffs in deal_activity, so no edit is lost.
+# ---------------------------------------------------------------------------------------------------------------
+DEAL_STAGES = ("sourced", "screening", "first_meeting", "diligence", "ic_review", "term_sheet", "closing",
+               "invested", "passed", "on_hold")
+DEAL_BUSINESS_MODELS = ("d2c_brand", "omnichannel_brand", "marketplace", "subscription", "b2b_saas", "b2b2c",
+                        "retail", "hardware", "services", "other")
+DEAL_TEAM_ROLES = ("lead", "analyst", "partner", "reviewer", "observer")
+DEAL_PERSON_BASIS = ("analyst_input", "management_claim", "verified")
+DEAL_NOTE_KINDS = ("note", "meeting", "call", "research", "reference_call")
+DEAL_TASK_KINDS = ("task", "information_request")
+DEAL_TASK_STATUS = ("open", "in_progress", "waiting_on_company", "done", "cancelled")
+DEAL_TASK_PRIORITY = ("critical", "high", "medium", "low")
+
+
+class DealProfile(Base):
+    __tablename__ = "deal_profiles"
+    __table_args__ = (
+        CheckConstraint(_in("stage", DEAL_STAGES), name="ck_deal_profiles_stage"),
+        CheckConstraint("business_model IS NULL OR " + _in("business_model", DEAL_BUSINESS_MODELS),
+                        name="ck_deal_profiles_business_model"),
+    )
+    id = Column(Integer, primary_key=True)
+    workspace_id = Column(Integer, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    decision_id = Column(Integer, ForeignKey("decisions.id", ondelete="CASCADE"), nullable=False, unique=True)
+    company_name = Column(String(200), nullable=False)
+    legal_name = Column(String(200), nullable=True)
+    website = Column(String(300), nullable=True)
+    country = Column(String(80), nullable=True)
+    city = Column(String(80), nullable=True)
+    founded_year = Column(Integer, nullable=True)
+    sector = Column(String(80), nullable=True)
+    sub_sector = Column(String(120), nullable=True)
+    business_model = Column(String(30), nullable=True)
+    description = Column(Text, nullable=True)
+    stage = Column(String(20), nullable=False)
+    round_name = Column(String(60), nullable=True)
+    instrument = Column(String(60), nullable=True)
+    currency = Column(String(3), nullable=True)
+    round_size = Column(Numeric(20, 2), nullable=True)
+    proposed_cheque = Column(Numeric(20, 2), nullable=True)
+    pre_money_valuation = Column(Numeric(20, 2), nullable=True)
+    target_ownership_pct = Column(Numeric(7, 4), nullable=True)
+    lead_investor = Column(String(200), nullable=True)
+    deal_source = Column(String(200), nullable=True)
+    owner_user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    archived_at = Column(DateTime, nullable=True)
+    archived_reason = Column(Text, nullable=True)
+    version_no = Column(Integer, nullable=False)
+    created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    updated_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime, nullable=False)
+    updated_at = Column(DateTime, nullable=False)
+
+
+class DealTeamMember(Base):
+    __tablename__ = "deal_team_members"
+    __table_args__ = (CheckConstraint(_in("role", DEAL_TEAM_ROLES), name="ck_deal_team_members_role"),)
+    id = Column(Integer, primary_key=True)
+    workspace_id = Column(Integer, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    decision_id = Column(Integer, ForeignKey("decisions.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    role = Column(String(20), nullable=False)
+    added_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    added_at = Column(DateTime, nullable=False)
+    removed_at = Column(DateTime, nullable=True)
+
+
+class DealPerson(Base):
+    """Founders and management. `basis` says whether a fact about the person is the analyst's input, a
+    management claim or independently verified."""
+    __tablename__ = "deal_people"
+    __table_args__ = (CheckConstraint(_in("basis", DEAL_PERSON_BASIS), name="ck_deal_people_basis"),)
+    id = Column(Integer, primary_key=True)
+    public_id = Column(String(36), nullable=False, unique=True)
+    workspace_id = Column(Integer, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    decision_id = Column(Integer, ForeignKey("decisions.id", ondelete="CASCADE"), nullable=False, index=True)
+    name = Column(String(200), nullable=False)
+    title = Column(String(120), nullable=True)
+    is_founder = Column(Boolean, nullable=False)
+    background = Column(Text, nullable=True)
+    profile_url = Column(String(300), nullable=True)
+    equity_pct = Column(Numeric(7, 4), nullable=True)
+    basis = Column(String(20), nullable=False)
+    notes = Column(Text, nullable=True)
+    active = Column(Boolean, nullable=False)
+    created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime, nullable=False)
+    updated_at = Column(DateTime, nullable=False)
+
+
+class DealNote(Base):
+    """Append-only. An edit is a new note that supersedes the earlier one; both stay."""
+    __tablename__ = "deal_notes"
+    __table_args__ = (CheckConstraint(_in("kind", DEAL_NOTE_KINDS), name="ck_deal_notes_kind"),)
+    id = Column(Integer, primary_key=True)
+    public_id = Column(String(36), nullable=False, unique=True)
+    workspace_id = Column(Integer, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    decision_id = Column(Integer, ForeignKey("decisions.id", ondelete="CASCADE"), nullable=False, index=True)
+    kind = Column(String(20), nullable=False)
+    title = Column(String(200), nullable=True)
+    body = Column(Text, nullable=False)
+    supersedes_id = Column(Integer, ForeignKey("deal_notes.id", ondelete="SET NULL"), nullable=True)
+    author_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime, nullable=False)
+
+
+class DealTask(Base):
+    """Diligence tasks and information requests to the company. Never deleted: cancelled instead."""
+    __tablename__ = "deal_tasks"
+    __table_args__ = (
+        CheckConstraint(_in("kind", DEAL_TASK_KINDS), name="ck_deal_tasks_kind"),
+        CheckConstraint(_in("status", DEAL_TASK_STATUS), name="ck_deal_tasks_status"),
+        CheckConstraint(_in("priority", DEAL_TASK_PRIORITY), name="ck_deal_tasks_priority"),
+    )
+    id = Column(Integer, primary_key=True)
+    public_id = Column(String(36), nullable=False, unique=True)
+    workspace_id = Column(Integer, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    decision_id = Column(Integer, ForeignKey("decisions.id", ondelete="CASCADE"), nullable=False, index=True)
+    kind = Column(String(30), nullable=False)
+    title = Column(String(300), nullable=False)
+    description = Column(Text, nullable=True)
+    status = Column(String(30), nullable=False)
+    priority = Column(String(10), nullable=False)
+    workstream = Column(String(40), nullable=True)
+    assignee_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    due_date = Column(Date, nullable=True)
+    source_ref = Column(String(120), nullable=True)          # e.g. coverage requirement or finding it came from
+    resolution = Column(Text, nullable=True)
+    created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime, nullable=False)
+    updated_at = Column(DateTime, nullable=False)
+    closed_at = Column(DateTime, nullable=True)
+
+
+class DealActivity(Base):
+    """Append-only audit trail of everything done to a deal workspace (also enforced by trigger)."""
+    __tablename__ = "deal_activity"
+    id = Column(Integer, primary_key=True)
+    workspace_id = Column(Integer, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    decision_id = Column(Integer, ForeignKey("decisions.id", ondelete="CASCADE"), nullable=False, index=True)
+    actor_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    kind = Column(String(60), nullable=False)
+    summary = Column(Text, nullable=False)
+    detail = Column(JSONB, nullable=True)
+    created_at = Column(DateTime, nullable=False)

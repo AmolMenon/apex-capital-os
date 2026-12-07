@@ -104,6 +104,8 @@ from routes.v2_consumer_discovery import router as v2_consumer_discovery_router 
 app.include_router(v2_consumer_discovery_router, prefix="/api/v2", tags=["v2 Consumer discovery (Apify)"])
 from routes.v2_ic_reports import router as v2_ic_reports_router  # noqa: E402
 app.include_router(v2_ic_reports_router, prefix="/api/v2", tags=["v2 IC reports"])
+from routes.v2_deals import router as v2_deals_router  # noqa: E402
+app.include_router(v2_deals_router, prefix="/api/v2", tags=["v2 Deal workspace"])
 
 @app.get(f"{api_prefix}/health/liveness", tags=["System"])
 def liveness_check():

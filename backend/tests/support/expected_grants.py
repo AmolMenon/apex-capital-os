@@ -56,6 +56,10 @@ TABLE_PRIVILEGES = {
     **{t: frozenset({"SELECT", "INSERT"}) for t in ("ci_review_meta", "ic_report_sections")},
     # Collection-specific approvals are reserved once per live collection and never changed (append-only).
     "ci_approval_reservations": frozenset({"SELECT", "INSERT"}),
+    # Deal workspace: records carry status and are never deleted; notes and activity are append-only.
+    **{t: frozenset({"SELECT", "INSERT", "UPDATE"}) for t in (
+        "deal_profiles", "deal_team_members", "deal_people", "deal_tasks")},
+    **{t: frozenset({"SELECT", "INSERT"}) for t in ("deal_notes", "deal_activity")},
 }
 
 # Privileges that must never be held on any table by the runtime role.
