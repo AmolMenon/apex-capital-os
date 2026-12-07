@@ -147,10 +147,22 @@ LEGACY_APIFY_DISABLED_REASON = (
     "authoritative collection policy or with per-collection approvals and approval reservations. Live "
     "collection runs only through consumer discovery. Existing runs and datasets can still be read.")
 PERMITTED_LIVE_ROUTE = "consumer_discovery"
-# Apify endpoints that start (or restart) a paid run. A GET on run-sync endpoints starts a run too.
-_APIFY_RUN_START = re.compile(r"^/v2/(acts|actor-tasks)/[^/]+/(runs|run-sync|run-sync-get-dataset-items)/?$")
-_APIFY_RUN_SYNC = re.compile(r"^/v2/(acts|actor-tasks)/[^/]+/(run-sync|run-sync-get-dataset-items)/?$")
-_APIFY_RUN_RESTART = re.compile(r"^/v2/actor-runs/[^/]+/(resurrect|metamorph|reboot)/?$")
+# Apify resources whose non-read requests can start, restart, build or change paid work. For the older
+# connector's transport this is fail-closed: anything but GET/HEAD on them is refused, except aborting a run,
+# and a run-sync request (which starts a run even as a GET) is always refused.
+_APIFY_RESOURCES = {"acts", "actor-tasks", "actor-runs", "actor-builds"}
+_APIFY_ABORT = re.compile(r"^/v2/(actor-runs/[^/]+|(acts|actor-tasks)/[^/]+/runs/[^/]+)/abort$")
+
+
+def _normalised_path(url: str) -> str:
+    from urllib.parse import unquote
+
+    path = urlsplit(url).path
+    for _ in range(3):                                   # undo (double) percent-encoding
+        path = unquote(path)
+    path = re.sub(r";[^/]*", "", path.lower())          # path parameters
+    path = re.sub(r"/{2,}", "/", path)
+    return path.rstrip("/") or "/"
 
 
 def legacy_apify_live_status() -> dict:
@@ -162,11 +174,17 @@ def legacy_apify_live_status() -> dict:
 
 
 def is_apify_run_start(method: str, url: str) -> bool:
-    """True for a request that would start or restart an Apify Actor run, whatever the host (mocks included)."""
-    path = urlsplit(url).path
-    if _APIFY_RUN_SYNC.match(path) or _APIFY_RUN_RESTART.match(path):
+    """True for a request the older connector's transport must refuse: one that could start, restart or build an
+    Apify Actor run, whatever the host (mocks included). Reads and aborting a run are not refused."""
+    path = _normalised_path(url)
+    segments = path.split("/")
+    if len(segments) < 3 or segments[1] != "v2" or segments[2] not in _APIFY_RESOURCES:
+        return False
+    if any(seg.startswith("run-sync") for seg in segments):
         return True
-    return method.upper() == "POST" and bool(_APIFY_RUN_START.match(path))
+    if method.upper() in ("GET", "HEAD"):
+        return False
+    return not _APIFY_ABORT.match(path)
 
 
 class PolicyRefusal(Exception):

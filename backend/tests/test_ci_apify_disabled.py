@@ -61,6 +61,40 @@ def test_starts_are_disabled_in_code_not_by_configuration():
     assert "per-collection approvals" in st["reason"] and "consumer discovery" in st["reason"]
 
 
+# Requests that could start, restart or build a run: refused, including variants a careless caller could build.
+MUST_REFUSE = [
+    ("POST", "/v2/acts/u~a/runs"), ("POST", "/v2/acts/u~a/runs/"), ("POST", "/v2/actor-tasks/u~t/runs"),
+    ("POST", "/v2/acts/u~a/run-sync"), ("GET", "/v2/acts/u~a/run-sync"),
+    ("POST", "/v2/acts/u~a/run-sync-get-dataset-items"), ("GET", "/v2/acts/u~a/run-sync-get-dataset-items"),
+    ("GET", "/v2/actor-tasks/u~t/run-sync-get-dataset-items"),
+    ("POST", "/v2/actor-runs/r1/resurrect"), ("POST", "/v2/actor-runs/r1/metamorph"),
+    ("POST", "/v2/actor-runs/r1/reboot"), ("POST", "/v2/acts/u~a/runs/last/resurrect"),
+    ("POST", "/v2/actor-tasks/u~t/runs/last/resurrect"), ("POST", "/v2/acts/u~a/runs/r1/metamorph"),
+    ("POST", "/v2/acts/u~a/builds"), ("POST", "/v2/actor-builds/b1/abort-and-rebuild"),
+    ("POST", "/v2//acts/u~a/runs"), ("POST", "/V2/acts/u~a/runs"), ("POST", "/v2/ACTS/u~a/RUNS"),
+    ("post", "/v2/acts/u~a/runs"), ("PUT", "/v2/acts/u~a/runs"), ("PATCH", "/v2/actor-tasks/u~t"),
+    ("POST", "/v2/acts/u%7Ea/runs"), ("POST", "/v2/acts/u~a/runs;x"), ("POST", "/v2/acts/u~a/runs%2F"),
+    ("POST", "/v2/acts/u~a/runs%252F"),
+]
+# Reads, dataset retrieval, polling and aborting an existing run: never refused.
+MUST_ALLOW = [
+    ("GET", "/v2/acts/u~a"), ("GET", "/v2/acts/u~a/runs"), ("GET", "/v2/actor-runs/r1"),
+    ("GET", "/v2/datasets/ds1/items"), ("GET", "/v2/acts/u~a/runs/last"),
+    ("GET", "/v2/acts/u~a/runs/last/dataset/items"), ("HEAD", "/v2/actor-runs/r1"),
+    ("POST", "/v2/actor-runs/r1/abort"), ("POST", "/v2/acts/u~a/runs/r1/abort"),
+    ("POST", "/v2/acts/u~a/runs/last/abort"), ("GET", "/v2/users/me/limits"), ("GET", "/v2/users/me"),
+    ("GET", "/v2/key-value-stores/k/records/OUTPUT"), ("POST", "/youtube/v3/commentThreads"),
+]
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("host", ["https://api.apify.com", "http://127.0.0.1:8765"])
+def test_the_transport_rule_refuses_every_start_and_allows_reads_and_abort(host):
+    refused = [(m, p) for m, p in MUST_REFUSE if not CP.is_apify_run_start(m, host + p)]
+    allowed = [(m, p) for m, p in MUST_ALLOW if CP.is_apify_run_start(m, host + p)]
+    assert refused == [] and allowed == []
+
+
 def _assert_nothing_started(srv, s):
     assert not [r for r in srv.log if r["method"] == "POST"]                         # no start, nothing else
     assert not [r for r in srv.log if "run-sync" in r["path"]]
