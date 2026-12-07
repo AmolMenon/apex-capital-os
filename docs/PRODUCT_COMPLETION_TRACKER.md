@@ -163,7 +163,11 @@ Commits are local on `claude/loving-albattani-irozvd`. None is pushed.
   - Demo: 8/8 IC reports complete, exported to MD, DOCX and PDF, review workflow decided.
 - **Security audit and limitations:** `docs/PLATFORM_COMPLETION.md` §7–8. All 146 v2 operations require
   authentication.
-- **Final full regression:** see below.
+- **Final full regression on `988ad41`:**
+  - PostgreSQL tier, as the restricted `apex_app` role: **1,403 passed** (16m52s).
+  - Unit tier, no database: **835 passed, 568 skipped** (the skipped tests need PostgreSQL).
+  - Previous full run on `b1683f4`: 1,394 passed.
+  - Baseline: 1,296 passed (PostgreSQL) and 819 passed (unit).
 
 ### Capability changes since baseline (summary)
 
