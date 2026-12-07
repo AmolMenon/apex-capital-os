@@ -16,7 +16,8 @@ pays platform usage), each usable for one collection run. Before every live Acto
 source is in the policy, that the Actor's pricing was reviewed and still matches Apify's current pricing,
 that an approval covers the Actor and the exact query or target with the same cost responsibility, the
 pilot-scale limits for platforms whose terms are not verified, and the hard spend ceiling across all live
-collection. A refused run is recorded as unavailable with the policy's reason; nothing is started.
+collection. A refused run is recorded as blocked_policy (blocked_budget for a spend cap) with the policy's
+reason; nothing is started.
 """
 from __future__ import annotations
 
@@ -29,19 +30,22 @@ from decimal import Decimal
 from typing import Callable, Optional
 
 from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError
 
 from agent_runtime.common import utcnow
 from consumer_intel import analysis as AN
 from consumer_intel import pipeline as PL
 from consumer_intel import collection_policy as CP
-from consumer_intel.apify.ledger import all_live_spend
+from consumer_intel.apify.ledger import acquire_budget_lock, all_live_spend
 from consumer_intel.discovery import adapters as AD
+from consumer_intel.discovery import coverage as CV
 from consumer_intel.discovery import discover as DS
 from consumer_intel.discovery.apify_api import (ApifyApi, ApifyConfigError, ApifyContractError, ApifyHTTPError,
                                                 auth_status)
 from consumer_intel.discovery.config import Limits, load_registry, limits as make_limits
 from core.config import settings
-from db.models import (CICollectionJob, CICompany, CIDiscoveryRun, CIItem, CIReviewMeta, CITerm)
+from db.models import (CIApprovalReservation, CICollectionJob, CICompany, CIDiscoveryRun, CIItem, CIReviewMeta,
+                       CITerm)
 
 logger = logging.getLogger("apex.consumer_discovery")
 POLL_S = 10
@@ -90,13 +94,28 @@ def company_spend(db, company_id: int, exclude_run: Optional[int] = None) -> Dec
 
 # --------------------------------------------------------------------------- create
 def approvals_already_used(db, refs: list[str]) -> list[str]:
-    """Approval references already carried by an earlier live run (any workspace): approvals are single-use."""
-    want, used = set(refs), set()
-    for (inp,) in db.query(CIDiscoveryRun.inputs).filter(CIDiscoveryRun.mode == "live"):
-        for a in (inp or {}).get("approvals") or []:
-            if isinstance(a, dict) and a.get("ref") in want:
-                used.add(a["ref"])
-    return sorted(used)
+    """Approval references already reserved by a live collection (any workspace). A courtesy pre-check for a clear
+    error; the unique approval_ref of ci_approval_reservations is what enforces single use under concurrency."""
+    if not refs:
+        return []
+    return sorted(r for (r,) in db.query(CIApprovalReservation.approval_ref)
+                  .filter(CIApprovalReservation.approval_ref.in_(refs)))
+
+
+def reserve_approvals(db, run: CIDiscoveryRun, approvals: list[CP.CollectionApproval], user_id: Optional[int],
+                      clock=utcnow) -> None:
+    """Atomically reserve every approval for this run: all or none. A concurrent request that reserved one of
+    them first makes this raise APPROVAL_ALREADY_USED (the unique index serialises the two inserts)."""
+    try:
+        with db.begin_nested():
+            for a in approvals:
+                db.add(CIApprovalReservation(approval_ref=a.ref, run_id=run.id, workspace_id=run.workspace_id,
+                                             brand=a.brand, source_kind=a.source_kind, actor_id=a.actor_id,
+                                             approval=a.as_dict(), reserved_by=user_id, reserved_at=clock()))
+            db.flush()
+    except IntegrityError:
+        raise StartError("APPROVAL_ALREADY_USED", "An approval in this request was reserved by another live "
+                                                  "collection; approvals are single-use. No Actor was started.") from None
 
 
 def create_run(db, user_id: int, workspace_id: int, decision_id: int, inputs: dict, mode: str,
@@ -110,7 +129,7 @@ def create_run(db, user_id: int, workspace_id: int, decision_id: int, inputs: di
     if mode == "mock" and settings.APP_ENV not in ("development", "test"):
         raise StartError("MOCK_NOT_ALLOWED", "Mock collection is only available in development and test")
     lim = make_limits(limit_overrides)
-    approved: list[dict] = []
+    approved: list[CP.CollectionApproval] = []
     co = ensure_company(db, workspace_id, decision_id, brand, user_id, clock)
     now = clock()
     run = CIDiscoveryRun(public_id=_uid(), workspace_id=workspace_id, decision_id=decision_id, company_id=co.id,
@@ -136,21 +155,37 @@ def create_run(db, user_id: int, workspace_id: int, decision_id: int, inputs: di
                                  "responsibility). No Actor was started.")
             if any(a.brand.casefold() != brand.casefold() for a in parsed):
                 raise StartError("APPROVAL_BRAND_MISMATCH", "Every approval must name the brand of this collection")
+            registry, _ = load_registry()
+            for a in parsed:
+                spec = registry.get(a.source_kind)
+                try:
+                    if spec is None:
+                        raise CP.PolicyRefusal("approval_unknown_source", a.source_kind)
+                    CP.check_approval_scale(a, spec.platform)     # refused here, long before any Actor could start
+                except CP.PolicyRefusal as e:
+                    raise StartError("APPROVAL_INVALID", f"Collection approval {a.ref} refused: {e}") from None
             used = approvals_already_used(db, [a.ref for a in parsed])
             if used:
                 raise StartError("APPROVAL_ALREADY_USED",
                                  f"Approval(s) already used by an earlier live collection: {', '.join(used)}")
-            approved = [a.as_dict() for a in parsed]
+            approved = parsed
             remaining = lim.max_spend_per_company_usd - company_spend(db, co.id)
             if remaining <= 0:
                 run.status, run.error, run.finished_at = "blocked_config", (
                     f"The company's Apify spend cap ({lim.max_spend_per_company_usd} USD) is used up"), now
             else:
                 run.spend_cap_usd = min(lim.max_spend_per_collection_usd, remaining)
+    approved = approved if run.status == "queued" else []     # a run that cannot start reserves nothing
     if approved:
-        run.inputs = {**run.inputs, "approvals": approved}
+        run.inputs = {**run.inputs, "approvals": [a.as_dict() for a in approved]}
     db.add(run)
     db.flush()
+    if approved:
+        try:
+            reserve_approvals(db, run, approved, user_id, clock)
+        except StartError:
+            db.rollback()
+            raise
     add_terms(db, co, [("brand", brand)] + [("alias", a) for a in DS.aliases(brand) if a != brand] +
               [("product", p) for p in run.inputs["products"]] + [("competitor", c) for c in run.inputs["competitors"]],
               clock)
@@ -180,7 +215,9 @@ class Executor:
         self.method = "apify_live" if run.mode == "live" else "apify_mock"
         self.deadline = monotonic() + self.lim.max_total_runtime_s
         self.halt: Optional[str] = None       # reason to stop starting new runs (auth failure, budget, cancel)
-        self.approvals = CP.parse_approvals((run.inputs or {}).get("approvals")) if run.mode == "live" else []
+        # Live: only approvals this run actually reserved count (the reservation table is authoritative).
+        self.approvals = CP.parse_approvals([r.approval for r in db.query(CIApprovalReservation).filter_by(
+            run_id=run.id).order_by(CIApprovalReservation.id)]) if run.mode == "live" else []
         self.authorised: dict[int, CP.Authorisation] = {}     # job id -> the approval and limits it ran under
         self._pricing: dict[str, CP.Pricing] = {}
 
@@ -258,9 +295,13 @@ class Executor:
             if active:
                 self.sleep(self.poll_s)
 
+    SPEND_LIMIT_CODES = ("hard_spend_ceiling", "company_spend_cap")
+
     def _block(self, job: CICollectionJob, e: CP.PolicyRefusal) -> None:
-        """A run refused by the collection policy: recorded as unavailable with the reason; nothing is started."""
-        job.status, job.finished_at = "unavailable", self.clock()
+        """A run refused by the collection policy before anything was started: blocked_policy (blocked_budget for
+        spend limits), with the policy's reason. Never recorded as a technical failure."""
+        job.status = "blocked_budget" if e.code in self.SPEND_LIMIT_CODES else "blocked_policy"
+        job.finished_at = self.clock()
         job.failure_reason = f"blocked by the collection policy ({e.code})" + (f": {e.detail}" if e.detail else "")
         self.db.commit()
 
@@ -305,17 +346,32 @@ class Executor:
                 if not spec.pricing.reviewed:            # refused before any request to Apify
                     raise CP.PolicyRefusal("pricing_not_reviewed",
                                            "the registry has no reviewed pricing and cost responsibility for this Actor")
+                actual = self._current_pricing(spec)     # read-only request, outside the budget lock
+                # Check-and-reserve is serialised with every other spend reservation (both Apify paths, all
+                # workers) and committed before the run starts, so concurrent collections cannot both fit
+                # under the hard ceiling or the company cap.
+                self.db.commit()
+                if not acquire_budget_lock(self.db):
+                    self.db.rollback()
+                    raise CP.PolicyRefusal("budget_lock_timeout", "another collection is reserving spend")
                 auth = CP.authorise_run(
                     brand=self.run.brand, source_kind=job.source_kind, platform=job.platform, actor_id=spec.actor_id,
                     scope=job.query or params.get("url") or job.target, requested_items=max_items,
-                    requested_charge_usd=reserve, declared=spec.pricing, actual=self._current_pricing(spec),
+                    requested_charge_usd=reserve, declared=spec.pricing, actual=actual,
                     approvals=self.approvals, spent_total_usd=Decimal(str(all_live_spend(self.db))))
+                company_left = self.lim.max_spend_per_company_usd - company_spend(self.db, self.run.company_id)
+                if auth.max_charge_usd > company_left:
+                    raise CP.PolicyRefusal("company_spend_cap", f"{self.lim.max_spend_per_company_usd} USD for this "
+                                                                "company across its live collections")
             except CP.PolicyRefusal as e:
-                self._block(job, e)
+                self._block(job, e)                       # commits: releases the budget lock
                 return None
             max_items, reserve = auth.max_items, auth.max_charge_usd
             self.authorised[job.id] = auth
         job.actor_input, job.attempts, job.started_at, job.status = run_input, job.attempts + 1, self.clock(), "running"
+        job.usage_usd = reserve                           # reserved until Apify reports the real cost
+        self.run.spend_usd = Decimal(str(self.run.spend_usd)) + reserve
+        self.db.commit()                                  # the reservation is durable before anything is spent
         try:
             info = self.api.start_run(spec.actor_id, run_input, max_items=max_items,
                                       timeout_s=min(spec.timeout_s, self.lim.max_runtime_s_per_run),
@@ -325,16 +381,21 @@ class Executor:
                 self.halt = "auth"
             elif e.status == 402:
                 self.halt = "budget"
-            self._fail(job, f"could not start the Actor ({e})")
+            if e.status:                                  # Apify answered: no run was started, release the reservation
+                self._release(job)
+            self._fail(job, f"could not start the Actor ({e})" + (
+                "" if e.status else "; whether a run started is unknown, so its maximum charge stays reserved"))
             return None
         except ApifyContractError as e:
-            self._fail(job, f"unexpected Apify response when starting the run: {e}")
+            self._fail(job, f"unexpected Apify response when starting the run: {e}; its maximum charge stays reserved")
             return None
         job.actor_run_id, job.dataset_id = info.run_id, info.dataset_id
-        job.usage_usd = reserve                         # reserved until Apify reports the real cost
-        self.run.spend_usd = Decimal(str(self.run.spend_usd)) + reserve
         self.db.commit()
         return info
+
+    def _release(self, job: CICollectionJob) -> None:
+        self.run.spend_usd = Decimal(str(self.run.spend_usd)) - Decimal(str(job.usage_usd or 0))
+        job.usage_usd = None
 
     def _fail(self, job: CICollectionJob, reason: str) -> None:
         job.status, job.failure_reason, job.finished_at = "failed", reason[:2000], self.clock()
@@ -481,14 +542,13 @@ class Executor:
             for p in plan:
                 if p.unavailable_reason:
                     self._job("collection", p.source_kind, p.platform, target=p.target, competitor=p.competitor,
-                              query=p.query, status="skipped" if p.unavailable_reason.startswith("skipped") else "unavailable",
-                              reason=p.unavailable_reason)
+                              query=p.query, status=p.blocked_status, reason=p.unavailable_reason)
                     continue
                 params = dict(p.params)
                 if p.source_kind == "instagram_comments":
                     posts = [x["url"] for x in found.instagram_posts][:self.lim.max_instagram_posts]
                     if not posts:
-                        self._job("collection", p.source_kind, p.platform, target=p.target, status="unavailable",
+                        self._job("collection", p.source_kind, p.platform, target=p.target, status="not_found",
                                   reason="no public posts found on the brand's Instagram profile")
                         continue
                     params["urls"] = posts
@@ -516,8 +576,7 @@ class Executor:
     def _finalise(self, analysed: dict) -> None:
         jobs = self.db.query(CICollectionJob).filter_by(run_id=self.run.id).all()
         coll = [j for j in jobs if j.phase == "collection"]
-        by = {s: sum(1 for j in coll if j.status == s) for s in ("succeeded", "partial", "failed", "unavailable",
-                                                                 "skipped", "blocked_budget", "cancelled")}
+        by = {s: sum(1 for j in coll if j.status == s) for s in CV.JOB_STATUSES if s not in ("planned", "running")}
         accepted = sum(j.records_accepted for j in coll)
         failed_any = by["failed"] or by["blocked_budget"] or any(j.status == "failed" for j in jobs if j.phase == "discovery")
         if self.halt == "policy":
@@ -527,15 +586,19 @@ class Executor:
                                      if getattr(self.api, "auth_mode", "token") == "proxy"
                                      else "Apify authentication failed (check APIFY_API_TOKEN)")
         elif accepted == 0:
+            blocked = by["blocked_policy"] + by["blocked_budget"]
             status, err = ("failed", "No consumer records were collected") if (by["failed"] or by["blocked_budget"]) \
-                else ("partial", "No consumer records were found in the available sources")
+                else ("partial", "No consumer records were collected" + (
+                    f": {blocked} source(s) were blocked by the collection policy (not a technical failure)"
+                    if blocked else " from the available sources"))
         else:
             status, err = ("partial" if failed_any or by["partial"] else "succeeded"), None
         self._set(status=status, error=err, stage=None, finished_at=self.clock(),
-                  summary={"jobs": by, "records_accepted": accepted,
+                  summary={"jobs": by, "coverage": CV.counts(j.status for j in coll), "records_accepted": accepted,
                            "policy": {"version": CP.POLICY_VERSION,
-                                      "blocked_by_policy": sum(1 for j in jobs if (j.failure_reason or "").startswith(
-                                          "blocked by the collection policy")),
+                                      "blocked_by_policy": sum(1 for j in jobs if j.status in (
+                                          "blocked_policy", "blocked_budget")
+                                          and (j.failure_reason or "").startswith("blocked by the collection policy")),
                                       "authorisations": [{"job": j.public_id, "source_kind": j.source_kind,
                                                           "approval_ref": self.authorised[j.id].approval_ref,
                                                           "max_items": self.authorised[j.id].max_items,
@@ -549,10 +612,22 @@ class Executor:
                            "spend_usd": str(self.run.spend_usd), "mode": self.run.mode})
 
 
+def claim(db, run_public_id: str) -> bool:
+    """Atomically move a queued run to 'discovering'. Exactly one caller can claim a run, so its reserved
+    approvals are used by one execution only, even if the run is submitted twice."""
+    n = db.query(CIDiscoveryRun).filter(CIDiscoveryRun.public_id == run_public_id,
+                                        CIDiscoveryRun.status == "queued").update(
+        {CIDiscoveryRun.status: "discovering", CIDiscoveryRun.updated_at: utcnow()}, synchronize_session=False)
+    db.commit()
+    return n == 1
+
+
 def execute(db, run_public_id: str, api_factory: Callable[[CIDiscoveryRun], ApifyApi], **kw) -> CIDiscoveryRun:
     run = db.query(CIDiscoveryRun).filter_by(public_id=run_public_id).one()
-    if run.status != "queued":
+    if run.status != "queued" or not claim(db, run_public_id):
+        db.refresh(run)
         return run
+    db.refresh(run)
     try:
         api = api_factory(run)
     except ApifyConfigError as e:

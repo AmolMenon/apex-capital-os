@@ -99,20 +99,57 @@ Example:
 When a run starts:
 
 - Apex sends Apify the lower of the requested limits and the approved limits, as `maxItems` and `maxTotalChargeUsd`.
-- A planned run that no approval covers is recorded as unavailable, with the reason "blocked by the collection policy (no_collection_approval)". Nothing is started for it.
+- A planned run that no approval covers is recorded with status `blocked_policy` and the reason "blocked by the collection policy (no_collection_approval)". Nothing is started for it.
 - The run summary lists which approval authorised which job.
 
 Approvals are supplied by an operator through `python -m scripts.apify_live_test collect --approval <file>`. To check a run without starting it, use `preflight`, which is read-only. The web API does not accept approvals, so a live run started through the API is refused.
+
+### Single use, also under concurrent requests
+
+When a live collection is created, each of its approvals is **reserved** by a row in `ci_approval_reservations`. The approval reference is unique in that table, so the database lets only one collection hold a given approval:
+
+- If two requests present the same approval at the same moment, both may pass the early "already used?" check, but only one can insert the reservation. The other gets `APPROVAL_ALREADY_USED`, and nothing it created is kept.
+- All the approvals of one request are reserved together or not at all.
+- Reservations are append-only: the runtime role cannot update or delete them, and a trigger blocks it for every role.
+- The executor reads a collection's approvals from its reservations, not from the request.
+
+A collection is also **claimed** before it executes: its status moves from `queued` to `discovering` in one atomic update. If the same collection is submitted twice, only one caller executes it.
 
 ## Scale before a platform's terms are verified
 
 While a platform's terms of use have not been verified for commercial use, its collections stay at pilot scale: at most 25 records and USD 0.25 per Actor run.
 
+This is an **internal operating cap**. Apex chose it to keep exposure small while the terms are unverified. It is:
+
+- **not** a finding that the platform's terms permit the collection;
+- **not** permission from the platform;
+- **not** evidence of compliance.
+
+Collecting 25 records is not more permitted than collecting 2,500. The cap only limits how much is collected, and spent, before someone has read and recorded the platform's terms.
+
+The cap is enforced twice, both times before any Actor starts:
+
+1. When the collection is created. An approval whose record limit or maximum spend is above the cap is refused (`APPROVAL_INVALID`, `scale_requires_terms_verification`). No collection is created and no approval is reserved.
+2. Just before each Actor run, inside `authorise_run`. This catches a platform whose verification was withdrawn after the collection was created.
+
+The cap is not changed by configuration. Changing it needs the deal owner's approval and a reviewed change to `collection_policy.py`.
+
 **Reddit's commercial-use terms are not verified** (see `docs/CONSUMER_INTEL_REDDIT_ACCESS.md`). Reddit collection must not scale until they are. The other platforms' terms are not yet recorded as verified either, so the same pilot limits apply to them.
 
 A verification is recorded only through a reviewed change to `collection_policy.py` (`Source.terms_verified`).
 
-## Spend ceiling
+## Spend: the budget hierarchy
+
+Spend is governed by four layers. A run starts only if every layer allows it.
+
+| Layer | What it is | Status |
+|---|---|---|
+| 1. Global ceiling | USD 15.00 on all live Apify spend Apex records | Implemented. Fixed in code. |
+| 2. Per-company budget | the most one company's live collections may spend in total | Implemented as an existing limit, at or below the global ceiling. Not a spending authority. |
+| 3. Per-collection approval | the Actor, exact scope, record limit, maximum spend and cost responsibility for one collection | Implemented. Single use. |
+| 4. Spend ledger | what each run reserved and what Apify reported it cost | Implemented. |
+
+### 1. Global ceiling
 
 USD 15.00 is a **hard ceiling** on all live Apify spend that Apex records. It covers every path and every workspace:
 
@@ -122,7 +159,53 @@ USD 15.00 is a **hard ceiling** on all live Apify spend that Apex records. It co
 
 No setting can raise it. It is a ceiling, not an approval to spend: every live collection still needs its own approvals.
 
-USD 15.00 is appropriate while consumer due diligence runs at pilot scale for one company. Before the same workflow runs across several portfolio companies, the deal owner should decide on a per-company budget. This file and `HARD_SPEND_CEILING_USD` would then change together.
+USD 15.00 is appropriate while consumer due diligence runs at pilot scale for one company.
+
+### 2. Per-company budget
+
+The per-company limit (`max_spend_per_company_usd`) already existed. It defaults to USD 5.00 and can never exceed the global ceiling.
+
+It is a **limit, not an authority**: it never permits a run that the global ceiling or an approval does not. It is checked:
+
+- when a collection is created;
+- again just before each Actor run, under the budget lock, against the company's recorded spend.
+
+No portfolio-wide spending authority exists. Before consumer due diligence runs for several portfolio companies, the deal owner should decide:
+
+- each company's budget;
+- who approves it;
+- whether the global ceiling should change.
+
+This file and `HARD_SPEND_CEILING_USD` would then change together.
+
+### 3 and 4. Approval and ledger, and how they are checked
+
+Just before each live Actor run, Apex:
+
+1. reads the Actor's current pricing (read-only);
+2. takes the budget lock (a database advisory lock shared with the generic connector's ledger, so concurrent collections are serialised);
+3. checks the approval, the pilot cap, the global ceiling and the company budget;
+4. records the run's maximum charge as reserved spend and commits, which releases the lock;
+5. starts the Actor.
+
+The reservation is replaced by Apify's reported cost when the run finishes. If Apify refuses the start with an HTTP error, no run exists and the reservation is released. If the outcome of a start is unknown (a network error or an unexpected response), the maximum charge stays reserved. Apex never assumes a run cost nothing.
+
+## Collection outcomes
+
+Every planned source ends with one status. Each status maps to one coverage outcome, shown in the API (`coverage` on each job and run-level counts) and in the report (`4_collection_coverage.by_outcome` and `5b_sources_not_collected`).
+
+| Status | Coverage outcome | Meaning |
+|---|---|---|
+| `succeeded`, `partial` | collected | the dataset was read |
+| `blocked_policy`, `blocked_budget` | blocked by policy | refused by the collection policy, an approval or a spend limit before anything started. This is a decision, not a failure. |
+| `not_found` | not found | the source was not discovered (no profile, no listing, no posts) |
+| `inaccessible` | inaccessible | it exists but is not publicly accessible (Instagram ad comments) |
+| `unsupported` | not supported | Apex has no collector for it |
+| `failed` | collection failed | a technical failure: start, run, authentication or dataset retrieval |
+| `skipped`, `cancelled` | not run | the job limit was reached, or the analyst cancelled |
+| `unavailable` | unclassified | rows recorded before 2026-12-07, when these outcomes shared one status |
+
+A source blocked by policy is never reported as a technical failure, and a technical failure is never reported as a policy decision.
 
 ## Changing this policy
 

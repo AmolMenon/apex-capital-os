@@ -234,7 +234,7 @@ def jobs_of(s, run):
 
 
 def jobs_all(s, run, kind):
-    return [j for j in s.query(m.CICollectionJob).filter_by(run_id=run.id, source_kind=kind)]
+    return s.query(m.CICollectionJob).filter_by(run_id=run.id, source_kind=kind).order_by(m.CICollectionJob.id).all()
 
 
 def test_full_mock_collection_discovers_collects_dedups_and_analyses(tenant):
@@ -250,7 +250,7 @@ def test_full_mock_collection_discovers_collects_dedups_and_analyses(tenant):
         j = jobs[key]
         assert (j.status, j.collection_mode) == ("succeeded", "mock") and j.actor_run_id and j.dataset_id, key
         assert j.records_retrieved > 0 and j.records_accepted > 0
-    assert jobs[("instagram_ads", None)].status == "unavailable"
+    assert jobs[("instagram_ads", None)].status == "inaccessible"         # a source limitation, not a failure
     metas = s.query(m.CIReviewMeta).filter_by(run_id=run.id).all()
     assert metas and {x.verification_status for x in metas} == {"synthetic"} and \
         {x.collection_method for x in metas} == {"apify_mock"}
@@ -398,7 +398,10 @@ def test_api_mock_run_reviews_report_and_exports(client, api, monkeypatch):
     assert r.status_code == 202, r.text
     run = r.json()
     assert run["status"] == "succeeded" and run["mode"] == "mock" and run["live_verified"] is False
-    assert any(j["status"] == "unavailable" for j in run["jobs"])
+    ads = next(j for j in run["jobs"] if j["source"] == "instagram_ads")
+    assert (ads["status"], ads["coverage"]) == ("inaccessible", "inaccessible")
+    assert run["coverage"]["inaccessible"] >= 1 and run["coverage"]["collected"] >= 1
+    assert run["coverage"]["collection_failed"] == 0 and "blocked_by_policy" in run["coverage_labels"]
     rv = client.get(f"/api/v2/decisions/{did}/consumer-discovery/reviews?platform=amazon&limit=5", headers=h).json()
     assert rv["total"] > 0 and rv["items"][0]["verification_status"] == "synthetic" and \
         rv["items"][0]["collection_method"] == "apify_mock" and rv["items"][0]["actor_run_id"]

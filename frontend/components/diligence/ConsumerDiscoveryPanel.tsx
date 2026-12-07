@@ -15,6 +15,15 @@ const STATUS_STYLE: Record<string, string> = {
   succeeded: "text-green-700", partial: "text-amber-700", failed: "text-red-700", unavailable: "text-gray-500",
   skipped: "text-gray-500", blocked_budget: "text-red-700", blocked_config: "text-red-700", cancelled: "text-gray-500",
   running: "text-blue-700", planned: "text-blue-700",
+  blocked_policy: "text-amber-700", not_found: "text-gray-500", inaccessible: "text-gray-500",
+  unsupported: "text-gray-500",
+};
+// Coverage outcome of a job (backend consumer_intel/discovery/coverage.py). A source blocked by the collection
+// policy is a deliberate decision and is never shown as a technical failure.
+const COVERAGE_TEXT: Record<string, string> = {
+  collected: "collected", blocked_by_policy: "blocked by policy", not_found: "not found", inaccessible: "inaccessible",
+  not_supported: "not supported", collection_failed: "collection failed", not_run: "not run", pending: "pending",
+  unclassified: "unclassified",
 };
 const list = (s: string) => s.split(",").map((x) => x.trim()).filter(Boolean);
 
@@ -229,7 +238,7 @@ function JobsTable({ jobs }: { jobs: CollectionJob[] }) {
   if (!jobs.length) return null;
   return (
     <table className="text-xs w-full">
-      <thead><tr className="text-left"><th>Phase</th><th>Source</th><th>Target</th><th>Mode</th><th>Status</th>
+      <thead><tr className="text-left"><th>Phase</th><th>Source</th><th>Target</th><th>Mode</th><th>Outcome</th><th>Status</th>
         <th>Retrieved</th><th>Accepted</th><th>Dupes</th><th>Rejected</th><th>Actor / run</th><th>Reason</th></tr></thead>
       <tbody>
         {jobs.map((j) => (
@@ -238,6 +247,7 @@ function JobsTable({ jobs }: { jobs: CollectionJob[] }) {
             <td>{j.source}{j.competitor ? ` (${j.competitor})` : ""}</td>
             <td className="max-w-xs truncate">{j.target ?? j.query ?? "—"}</td>
             <td>{j.mode}</td>
+            <td>{COVERAGE_TEXT[j.coverage] ?? j.coverage}</td>
             <td className={STATUS_STYLE[j.status] ?? ""}><b>{j.status}</b>{j.attempts > 1 ? ` (${j.attempts} attempts)` : ""}</td>
             <td>{j.retrieved}</td><td>{j.accepted}</td><td>{j.duplicates}</td><td>{j.rejected}</td>
             <td>{j.actor_id ?? "—"}{j.actor_run_id ? ` / ${j.actor_run_id}` : ""}</td>

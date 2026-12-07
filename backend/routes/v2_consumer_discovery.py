@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 from auth.dependencies import get_current_active_user
 from consumer_intel import collection_policy as CP
 from consumer_intel.discovery import config as CF
+from consumer_intel.discovery import coverage as CV
 from consumer_intel.discovery import orchestrator as OR
 from consumer_intel.discovery import report as RP
 from consumer_intel.discovery import runner
@@ -57,6 +58,8 @@ def _view(db, r: CIDiscoveryRun, jobs: bool = True) -> dict:
     v["live_verified"] = _live_verified(db, r.id)
     if jobs:
         v["jobs"] = [RP._job_view(j) for j in db.query(CICollectionJob).filter_by(run_id=r.id).order_by(CICollectionJob.id)]
+        v["coverage"] = CV.counts(j["status"] for j in v["jobs"] if j["phase"] == "collection")
+        v["coverage_labels"] = dict(CV.COVERAGE_LABELS)
     return v
 
 

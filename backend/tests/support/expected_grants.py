@@ -54,6 +54,8 @@ TABLE_PRIVILEGES = {
     # review metadata and report sections are append-only (versions).
     **{t: frozenset({"SELECT", "INSERT", "UPDATE"}) for t in ("ci_discovery_runs", "ci_collection_jobs", "ic_reports")},
     **{t: frozenset({"SELECT", "INSERT"}) for t in ("ci_review_meta", "ic_report_sections")},
+    # Collection-specific approvals are reserved once per live collection and never changed (append-only).
+    "ci_approval_reservations": frozenset({"SELECT", "INSERT"}),
 }
 
 # Privileges that must never be held on any table by the runtime role.

@@ -87,6 +87,22 @@ def all_live_spend(db, since: Optional[datetime] = None) -> float:
     return total_spend(db, since) + discovery_live_spend(db, since) + _prior_unrecorded(since)
 
 
+def acquire_budget_lock(db) -> bool:
+    """Serialise every spend reservation (this connector and live discovery) until the transaction ends.
+
+    Returns False when the lock could not be taken within 30 seconds (callers fail closed). Not PostgreSQL (unit
+    tier): nothing to serialise against, returns True.
+    """
+    if db.get_bind().dialect.name != "postgresql":
+        return True
+    db.execute(text("SET LOCAL lock_timeout = '30s'"))   # waiting workers fail closed, never hang
+    try:
+        db.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": BUDGET_LOCK_KEY})
+    except OperationalError:
+        return False
+    return True
+
+
 def unreviewed_overruns(db) -> int:
     return db.query(func.count(CIApifyRun.id)).filter(
         CIApifyRun.mode == "run", CIApifyRun.usage_usd > CIApifyRun.charge_cap_usd + TOLERANCE_USD,
@@ -126,11 +142,8 @@ class ApifyLedger:
         budget = total_budget()
         db = self._session()
         try:
-            db.execute(text("SET LOCAL lock_timeout = '30s'"))   # waiting workers fail closed, never hang
-            try:
-                db.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": BUDGET_LOCK_KEY})
-            except OperationalError:
-                raise PolicyBlocked("apify_budget_lock_timeout") from None
+            if not acquire_budget_lock(db):
+                raise PolicyBlocked("apify_budget_lock_timeout")
             now = self.clock()
             if db.query(CIApifyRun.id).filter(CIApifyRun.subscription_id == self.sub, CIApifyRun.mode == "run",
                                               CIApifyRun.status.in_(OPEN_STATES)).first():

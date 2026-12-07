@@ -15,6 +15,8 @@ export interface CollectionJob {
   dataset_id: string | null;
   mode: "live" | "mock";
   status: string;
+  /** collected | blocked_by_policy | not_found | inaccessible | not_supported | collection_failed | not_run | pending | unclassified */
+  coverage: string;
   attempts: number;
   retrieved: number;
   accepted: number;

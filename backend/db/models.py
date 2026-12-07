@@ -1732,8 +1732,10 @@ class FinIngestIssue(Base):
 CI_RUN_MODES = ("live", "mock", "import")
 CI_RUN_STATUS = ("queued", "discovering", "collecting", "analysing", "succeeded", "partial", "failed",
                  "blocked_config", "cancelled")
+# Outcomes are distinguished (consumer_intel/discovery/coverage.py): blocked_policy, not_found, inaccessible and
+# unsupported were added on 2026-12-07; 'unavailable' remains only for rows written before then.
 CI_JOB_STATUS = ("planned", "running", "succeeded", "partial", "failed", "unavailable", "skipped",
-                 "blocked_budget", "cancelled")
+                 "blocked_budget", "cancelled", "blocked_policy", "not_found", "inaccessible", "unsupported")
 CI_COLLECTION_METHODS = ("apify_live", "apify_mock", "csv_import", "manual", "synthetic")
 
 
@@ -1800,6 +1802,25 @@ class CICollectionJob(Base):
     started_at = Column(DateTime, nullable=True)
     finished_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, nullable=False)
+
+
+class CIApprovalReservation(Base):
+    """A collection-specific approval, reserved by exactly one live collection run (append-only).
+
+    The unique approval_ref is what makes an approval single-use: two simultaneous requests presenting the same
+    approval cannot both insert a reservation, whatever the application code does.
+    """
+    __tablename__ = "ci_approval_reservations"
+    id = Column(Integer, primary_key=True)
+    approval_ref = Column(String(100), nullable=False, unique=True, index=True)
+    run_id = Column(Integer, ForeignKey("ci_discovery_runs.id", ondelete="CASCADE"), nullable=False, index=True)
+    workspace_id = Column(Integer, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    brand = Column(String(200), nullable=False)
+    source_kind = Column(String(40), nullable=False)
+    actor_id = Column(String(200), nullable=False)
+    approval = Column(JSONB, nullable=False)          # the approval as validated by the collection policy
+    reserved_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    reserved_at = Column(DateTime, nullable=False)
 
 
 class CIReviewMeta(Base):

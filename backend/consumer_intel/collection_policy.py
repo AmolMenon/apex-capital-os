@@ -24,7 +24,10 @@ Rules that never change by configuration
 * An Actor's pricing must have been reviewed (registry declaration) and must still match Apify's own
   pricing when the run starts; a change refuses the run (fail closed) until it is reviewed again.
 * While a platform's terms of use have not been verified for commercial use, its collections stay at
-  pilot scale (PILOT_MAX_RECORDS_PER_RUN, PILOT_MAX_SPEND_PER_RUN_USD). Reddit is in this state.
+  pilot scale (PILOT_MAX_RECORDS_PER_RUN, PILOT_MAX_SPEND_PER_RUN_USD). Reddit is in this state. This is an
+  internal operating cap that limits exposure while the terms question is open; it is NOT a finding that the
+  platform permits collection at or below it. It is checked when a collection is created and again before each
+  Actor run starts.
 * HARD_SPEND_CEILING_USD caps all live Apify spend recorded by Apex, across every path and workspace. It is
   a ceiling, never an approval to spend.
 """
@@ -385,6 +388,17 @@ def parse_approvals(items: Optional[list], *, today: Optional[date] = None) -> l
     return out
 
 
+def check_approval_scale(a: CollectionApproval, platform: str) -> None:
+    """Internal operating cap while a platform's terms are not verified (see the policy document). It is Apex's own
+    conservative limit, not a statement that the platform permits collection at or below it."""
+    source = source_for_platform(platform)
+    if source is not None and not terms_verified(source) and (
+            a.max_records > PILOT_MAX_RECORDS_PER_RUN or a.max_spend_usd > PILOT_MAX_SPEND_PER_RUN_USD):
+        raise PolicyRefusal("scale_requires_terms_verification",
+                            f"{source.label} terms are not verified: Apex's internal pilot cap is "
+                            f"{PILOT_MAX_RECORDS_PER_RUN} records and {PILOT_MAX_SPEND_PER_RUN_USD} USD per run")
+
+
 @dataclass(frozen=True)
 class Authorisation:
     approval_ref: str
@@ -422,12 +436,7 @@ def authorise_run(*, brand: str, source_kind: str, platform: str, actor_id: str,
     charge = min(Decimal(str(requested_charge_usd)), a.max_spend_usd)
     if items < 1 or charge <= 0:
         raise PolicyRefusal("nothing_left_to_authorise")
-    source = source_for_platform(platform)
-    if source is not None and not terms_verified(source) and (
-            a.max_records > PILOT_MAX_RECORDS_PER_RUN or a.max_spend_usd > PILOT_MAX_SPEND_PER_RUN_USD):
-        raise PolicyRefusal("scale_requires_terms_verification",
-                            f"{source.label} terms are not verified: at most {PILOT_MAX_RECORDS_PER_RUN} records and "
-                            f"{PILOT_MAX_SPEND_PER_RUN_USD} USD per run")
+    check_approval_scale(a, platform)
     if Decimal(str(spent_total_usd)) + charge > HARD_SPEND_CEILING_USD:
         raise PolicyRefusal("hard_spend_ceiling", f"{HARD_SPEND_CEILING_USD} USD across all live collection")
     return Authorisation(a.ref, items, charge, a.cost_responsibility)

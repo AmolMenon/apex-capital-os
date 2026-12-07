@@ -19,6 +19,7 @@ from consumer_intel.apify import policy as GENERIC
 from consumer_intel.discovery import adapters as AD
 from consumer_intel.discovery import discover as DS
 from consumer_intel.discovery import orchestrator as OR
+from consumer_intel.discovery import report as RP
 from consumer_intel.discovery.apify_api import ApifyApi
 from consumer_intel.discovery.config import HARD, Limits, load_registry
 from consumer_intel.discovery.mock_apify import SYNTHETIC_REVIEWED_PRICING, FakeApifyTransport, synthetic_scenario
@@ -336,7 +337,8 @@ def test_only_the_approved_reviewed_actor_runs_within_its_approval(tenant, live_
     approved = [j for j in jobs if j.actor_run_id]
     assert len(approved) == 1 and approved[0].query == BRAND_QUERY and approved[0].records_retrieved > 0
     blocked = [j for j in jobs if (j.failure_reason or "").startswith("blocked by the collection policy")]
-    assert blocked and all(j.status == "unavailable" and not j.actor_run_id for j in blocked)
+    assert blocked and all(j.status == "blocked_policy" and not j.actor_run_id for j in blocked)
+    assert all(RP._job_view(j)["coverage"] == "blocked_by_policy" for j in blocked)   # never a technical failure
     assert any("pricing_not_reviewed" in j.failure_reason for j in blocked)
     assert any("no_collection_approval" in j.failure_reason for j in blocked)     # the product query is not approved
     pol = run.summary["policy"]
@@ -366,7 +368,7 @@ def test_a_pricing_change_refuses_the_run_before_it_starts(tenant, live_env, pri
     s, run, t = live_run(tenant, [approval()], live_scripts(pricing_info=pricing))
     assert started(t) == []
     rd = jobs_all(s, run, "reddit")[0]
-    assert rd.status == "unavailable" and code in rd.failure_reason and Decimal(run.spend_usd) == 0
+    assert rd.status == "blocked_policy" and code in rd.failure_reason and Decimal(run.spend_usd) == 0
 
 
 def test_billing_that_differs_from_the_approval_stops_the_collection(tenant, live_env):

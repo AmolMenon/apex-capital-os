@@ -7,8 +7,8 @@ found is labelled with how it was found; analyst-given products and competitors 
 anything inferred from search results is 'suggested'.
 
 Planning picks only the sources relevant to the category, within the run's limits, and records each
-source that cannot be collected (no configured Actor, not publicly accessible) as 'unavailable' with the
-reason, so coverage gaps are visible rather than silent.
+source that cannot be collected with the reason and a distinct outcome (blocked_policy, not_found, inaccessible
+or unsupported; see coverage.py), so coverage gaps are visible rather than silent.
 """
 from __future__ import annotations
 
@@ -222,6 +222,15 @@ class PlannedJob:
     query: Optional[str] = None
     unavailable_reason: Optional[str] = None
     depends_on: Optional[str] = None     # 'instagram_posts': comments are planned after posts are found
+    # Why the job cannot run (see coverage.JOB_STATUSES): blocked_policy | not_found | inaccessible |
+    # unsupported | skipped. None with an unavailable_reason means unsupported (no collector in Apex).
+    outcome: Optional[str] = None
+
+    @property
+    def blocked_status(self) -> Optional[str]:
+        if not self.unavailable_reason:
+            return None
+        return self.outcome or "unsupported"
 
 
 def plan(d: Discovered, inputs: dict, registry: dict[str, ActorSpec], unsupported: dict[str, str],
@@ -262,7 +271,8 @@ def plan(d: Discovered, inputs: dict, registry: dict[str, ActorSpec], unsupporte
     for c in d.competitors:
         if c["status"] == "confirmed" and c["name"] not in seen_comp:
             jobs.append(PlannedJob("amazon_reviews", "amazon", c["name"], {}, False, competitor=c["name"],
-                                   unavailable_reason="no Amazon listing discovered for this competitor"))
+                                   unavailable_reason="no Amazon listing discovered for this competitor",
+                                   outcome="not_found"))
     ig = next((p for p in d.social_profiles if p["platform"] == "instagram"), None)
     if ig:
         jobs.append(PlannedJob("instagram_comments", "instagram", ig["url"], {"max_items": n}, False,
@@ -270,9 +280,10 @@ def plan(d: Discovered, inputs: dict, registry: dict[str, ActorSpec], unsupporte
                                depends_on="instagram_posts"))
     else:
         jobs.append(PlannedJob("instagram_comments", "instagram", None, {}, False,
-                               unavailable_reason="no public Instagram profile discovered for the brand"))
+                               unavailable_reason="no public Instagram profile discovered for the brand",
+                               outcome="not_found"))
     jobs.append(PlannedJob("instagram_ads", "instagram", None, {}, False,
-                           unavailable_reason=CP.SOURCE_LIMITATIONS["instagram_ads"]))
+                           unavailable_reason=CP.SOURCE_LIMITATIONS["instagram_ads"], outcome="inaccessible"))
     vids = d.youtube_videos[:lim.max_videos]
     if vids:
         jobs.append(PlannedJob("youtube_comments", "youtube", ", ".join(v.get("title") or v["url"] for v in vids)[:300],
@@ -291,10 +302,11 @@ def plan(d: Discovered, inputs: dict, registry: dict[str, ActorSpec], unsupporte
     # The collection policy has the last word: a source outside it is never runnable, whatever is configured.
     for j in jobs:
         why = CP.planning_refusal(j.source_kind, j.platform)
-        if why:
-            j.unavailable_reason = why
+        if why and j.source_kind not in CP.SOURCE_LIMITATIONS:
+            j.unavailable_reason, j.outcome = why, "blocked_policy"
     runnable = [j for j in jobs if not j.unavailable_reason]
     if len(runnable) > lim.max_collection_jobs:
         for j in runnable[lim.max_collection_jobs:]:
             j.unavailable_reason = f"skipped: run limit of {lim.max_collection_jobs} collection jobs reached"
+            j.outcome = "skipped"
     return jobs

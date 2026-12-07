@@ -17,6 +17,7 @@ from typing import Optional
 
 from agent_runtime.common import utcnow
 from consumer_intel import analysis as AN
+from consumer_intel.discovery import coverage as CV
 from db.models import CICollectionJob, CICompany, CIDiscoveryRun, CIItem, CIItemAnalysis, CIReviewMeta
 
 GENERIC_THEMES = {
@@ -192,8 +193,9 @@ def build(db, company: CICompany, run: Optional[CIDiscoveryRun] = None) -> dict:
     coll = [j for j in jobs if j.phase == "collection"]
     sources_discovered = (run.discovered or {}) if run else {}
     accessed = [_job_view(j) for j in coll if j.status in ("succeeded", "partial") and j.records_retrieved]
-    failures = [_job_view(j) for j in jobs if j.status in ("failed", "blocked_budget", "cancelled")]
-    unavailable = [_job_view(j) for j in coll if j.status in ("unavailable", "skipped")]
+    failures = [_job_view(j) for j in jobs if CV.coverage(j.status) == "collection_failed"]
+    by_outcome = {o: [_job_view(j) for j in coll if CV.coverage(j.status) == o]
+                  for o in CV.COVERAGE_OUTCOMES if o not in ("collected", "collection_failed")}
     sent = ins["sentiment"]
 
     implications = _implications(n, sent, neg_themes, pos_themes, ins, synthetic)
@@ -203,8 +205,9 @@ def build(db, company: CICompany, run: Optional[CIDiscoveryRun] = None) -> dict:
         f"Sentiment and themes are rule-based classifications ({AN.METHOD})",
         f"{n} unique records analysed ({dup_count} duplicate copies linked and excluded)."
         + (" Fewer than 30 records: findings are anecdotal." if n < 30 else ""),
-        "Sources that could not be collected are listed under Collection failures and Unavailable sources; their absence "
-        "is a coverage gap, not evidence of no complaints.",
+        "Sources that were not collected are listed by outcome: blocked by the collection policy or a spend limit (a "
+        "deliberate decision, not a technical failure), not found, inaccessible, not supported, collection failed "
+        "(technical) and not run. Their absence is a coverage gap, not evidence of no complaints.",
         "Ratings are shown as reported by each platform; no rating is inferred where a platform does not provide one.",
     ]
     if synthetic:
@@ -224,9 +227,11 @@ def build(db, company: CICompany, run: Optional[CIDiscoveryRun] = None) -> dict:
                 "official_site", "product_pages", "social_profiles", "marketplace_listings", "reddit_threads",
                 "youtube_videos", "review_sites", "instagram_posts", "competitors")},
             "3_sources_accessed": accessed,
-            "4_collection_coverage": {"jobs": [_job_view(j) for j in jobs], "by_method": dict(by_method)},
+            "4_collection_coverage": {"jobs": [_job_view(j) for j in jobs], "by_method": dict(by_method),
+                                      "by_outcome": CV.counts(j.status for j in coll),
+                                      "outcome_labels": dict(CV.COVERAGE_LABELS)},
             "5_collection_failures": failures,
-            "5b_unavailable_sources": unavailable,
+            "5b_sources_not_collected": by_outcome,
             "6_total_reviews": {"unique_records": n, "duplicates_linked": dup_count,
                                 "independent_authors": ins["sample"]["independent_authors"], "synthetic_records": synthetic},
             "7_volume_by_platform": dict(by_platform),
@@ -264,7 +269,8 @@ def build(db, company: CICompany, run: Optional[CIDiscoveryRun] = None) -> dict:
 def _job_view(j: CICollectionJob) -> dict:
     return {"id": j.public_id, "phase": j.phase, "source": j.source_kind, "platform": j.platform, "target": j.target,
             "competitor": j.competitor, "query": j.query, "actor_id": j.actor_id, "actor_run_id": j.actor_run_id,
-            "dataset_id": j.dataset_id, "mode": j.collection_mode, "status": j.status, "attempts": j.attempts,
+            "dataset_id": j.dataset_id, "mode": j.collection_mode, "status": j.status,
+            "coverage": CV.coverage(j.status), "attempts": j.attempts,
             "retrieved": j.records_retrieved, "accepted": j.records_accepted, "rejected": j.records_rejected,
             "duplicates": j.duplicates, "usage_usd": str(j.usage_usd) if j.usage_usd is not None else None,
             "reason": j.failure_reason,
@@ -336,10 +342,13 @@ def to_markdown(rep: dict) -> str:
             (v.get("url") or v.get("name") or "") + (f" [{v.get('status')}]" if v.get("status") else "") for v in vals[:8]))
     L.append("")
     L += ["## 3–5. Sources accessed, coverage and failures", "",
-          "| Source | Platform | Target | Mode | Status | Retrieved | Accepted | Duplicates | Rejected | Actor run | Reason |",
-          "|---|---|---|---|---|---|---|---|---|---|---|"]
+          "Outcomes: " + "; ".join(f"{CV.COVERAGE_LABELS[k]}: {v}" for k, v in
+                                   s["4_collection_coverage"]["by_outcome"].items() if v) + ".", "",
+          "| Source | Platform | Target | Mode | Outcome | Status | Retrieved | Accepted | Duplicates | Rejected | Actor run | Reason |",
+          "|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for j in s["4_collection_coverage"]["jobs"]:
-        L.append(f"| {j['source']} | {j['platform']} | {(j['target'] or '')[:60]} | {j['mode']} | **{j['status']}** | "
+        L.append(f"| {j['source']} | {j['platform']} | {(j['target'] or '')[:60]} | {j['mode']} | "
+                 f"**{j['coverage'].replace('_', ' ')}** | {j['status']} | "
                  f"{j['retrieved']} | {j['accepted']} | {j['duplicates']} | {j['rejected']} | {j['actor_run_id'] or '—'} | "
                  f"{(j['reason'] or '')[:120]} |")
     t = s["6_total_reviews"]
