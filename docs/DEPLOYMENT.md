@@ -5,7 +5,13 @@ before deploying, how to deploy, roll back and restore, and what was rehearsed l
 hosted environment needs the owner's approval: activation, deployment, secrets, a paid database plan and pushes to
 the deployed branch.
 
-## 1. Verdict
+> **Deployment decision on record (2026-12-06): local-first.** The pilot runs on one machine (`docs/LOCAL_SETUP.md`,
+> `scripts/apex_local.sh`, which also runs the worker). This guide covers the hosted path, kept for a future decision.
+> For the local pilot, B1 and B2 below do not apply. B3 applies to any live model use, and B4's values matter only for
+> a staging or production configuration. Before **real deal data**, the local pilot has its own gate:
+> `docs/PILOT_ACTION_PLAN.md` §4B, which requires an encrypted disk, backups and the unbuilt Phase 1 access stages.
+
+## 1. Verdict (hosted deployment)
 
 **Not deployable as a complete product today.** Four items block it:
 

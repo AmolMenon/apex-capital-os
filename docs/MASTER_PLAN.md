@@ -418,3 +418,17 @@ governs. No investment policy or threshold changes with this.
     recommended.
 - **Not deployable as a complete product** until B1–B4 (`DEPLOYMENT.md` §1) are resolved by the owner.
 - **Tests:** `test_preflight_deploy.py` (4) and `test_add_workspace_member.py` (3).
+
+### M13: done (2026-12-08), pilot protocol; no pilot started
+
+- `docs/PILOT_PROTOCOL.md` defines three phases. Each starts only after the previous one passes and its approvals are
+  given:
+  1. an internal synthetic pilot;
+  2. a retrospective validation on 3 sanitised closed deals;
+  3. a shadow pilot on live deals, only after the §4B real-data prerequisites are built.
+- **Measures:** thresholds fixed in advance. Zero unsupported facts, zero M-correct financial differences, all high
+  memo risks raised, at least 30% time saved, blind usefulness of at least 3.5, zero unapproved spend, zero access
+  incidents.
+- **Process:** defect severities with stop rules, approvals A0–A6, and the end-of-phase decision.
+- `docs/DEPLOYMENT.md` now states the local-first decision (2026-12-06) at the top: the hosted blockers B1 and B2
+  apply to a future hosted deployment, not to the local pilot.
