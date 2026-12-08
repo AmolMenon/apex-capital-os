@@ -1,7 +1,7 @@
 {
- "started_at": "2026-12-08T08:47:57Z",
+ "started_at": "2026-12-08T09:21:33Z",
  "api": "http://127.0.0.1:8000",
- "deal_id": 8,
+ "deal_id": 10,
  "steps": [
   {
    "step": 1,
@@ -16,7 +16,7 @@
    ],
    "error": null,
    "notes": [],
-   "seconds": 0.6,
+   "seconds": 0.7,
    "passed": true
   },
   {
@@ -38,7 +38,7 @@
    ],
    "error": null,
    "notes": [],
-   "seconds": 2.6,
+   "seconds": 3.7,
    "passed": true
   },
   {
@@ -96,7 +96,7 @@
     {
      "check": "tax attestation recorded as a new policy version",
      "expected": "{workbook: excl_gst}",
-     "observed": "{'f28ee9ed-3704-4752-879a-35ecf12fb1f3': 'excl_gst'}",
+     "observed": "{'8013632f-2875-439a-bd37-de7a33ec1e45': 'excl_gst'}",
      "passed": true
     },
     {
@@ -199,7 +199,7 @@
     "statements before the diligence run: 0 (the register is built by the diligence run, not at upload)",
     "stage model labels: anthropic/claude-sonnet-5-5, anthropic/red-team-model-test (APEX_LLM_MODE=test: scripted test provider, no external call)"
    ],
-   "seconds": 4.2,
+   "seconds": 3.2,
    "passed": true
   },
   {
@@ -333,7 +333,7 @@
    ],
    "error": null,
    "notes": [],
-   "seconds": 4.1,
+   "seconds": 3.2,
    "passed": true
   },
   {
@@ -389,19 +389,19 @@
     {
      "check": "consumer evidence included in the IC pack",
      "expected": "",
-     "observed": "{'consumer': 29, 'calculation': 24, 'risk_register': 4, 'top_questions': 5, 'evidence_store': 123, 'red_team_rules': 5, 'financial_facts': 18, 'consumer_questions': 6, 'competitor_register': 1, 'information_requests': 6}",
+     "observed": "{'consumer': 29, 'calculation': 24, 'deal_record': 1, 'risk_register': 4, 'top_questions': 5, 'evidence_store': 123, 'red_team_rules': 5, 'financial_facts': 18, 'consumer_questions': 6, 'competitor_register': 1, 'information_requests': 6}",
      "passed": true
     },
     {
      "check": "PDF valid",
      "expected": "",
-     "observed": "680614",
+     "observed": "807905",
      "passed": true
     },
     {
      "check": "DOCX valid",
      "expected": "",
-     "observed": "64200",
+     "observed": "67897",
      "passed": true
     },
     {
@@ -447,15 +447,33 @@
      "passed": true
     },
     {
+     "check": "IC report has the 22 mandated sections in order (M4)",
+     "expected": "22",
+     "observed": "22",
+     "passed": true
+    },
+    {
+     "check": "calculations appendix gives formula and inputs for each computed metric (M4)",
+     "expected": "",
+     "observed": "text search",
+     "passed": true
+    },
+    {
+     "check": "deal stage follows the workflow (F3)",
+     "expected": "diligence or ic_review",
+     "observed": "diligence",
+     "passed": true
+    },
+    {
      "check": "PDF carries every section heading",
      "expected": "",
-     "observed": "16",
+     "observed": "22",
      "passed": true
     },
     {
      "check": "DOCX carries every section heading",
      "expected": "",
-     "observed": "16",
+     "observed": "22",
      "passed": true
     }
    ],
@@ -467,6 +485,6 @@
  ],
  "total_steps": 9,
  "passed_steps": 9,
- "total_checks": 61,
- "passed_checks": 61
+ "total_checks": 64,
+ "passed_checks": 64
 }

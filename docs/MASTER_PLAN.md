@@ -68,7 +68,7 @@ The gates marked ⛔ need your approval; all other work proceeds without it.
 | **M1** ✅ | **Financial correctness, part 1:** analyst attestation of revenue tax treatment (B1); facts re-normalised with the attested treatment; the Financials tab explains unavailable metrics (F4) | M0 | On the Brightleaf case, growth (1.40), CM1 (1,620,000) and gross margin are computed after attestation. Before attestation they show "unavailable: GST treatment not stated" with a call to action. The attestation is versioned, reasoned and in the audit trail, and changes no evidence. | M |
 | **M2** ✅ | **One calculation path:** the diligence commercial and financial stages consume `fin_facts` and engine calculations when the workbook has been ingested, keeping LLM figures only for non-tabular sources; one metric registry | M1 | The memo and the Financials tab report identical values for shared metrics, checked by a test. Analyst corrections to a fact change both. | L |
 | **M3** ✅ | **Evidence as source of truth:** `third_party` basis in diligence; an `assumption` class; diligence market stage reads the analyst market model (F9); corrected evidence used on re-run | M2 | The acceptance case's false "no independent market source" gap disappears when a sourced model exists. A third-party upload is classified as a third-party claim end to end. | M |
-| **M4** | **IC report v2:** the 22-section structure from the mandate (adding GTM, projections, bull/base/bear, counter-thesis, conditions precedent and calculations appendix); unavailable sections stated, never padded; workflow status (F3); memo rendering (F5) | M3 | Every section is present or explicitly unavailable with a reason. Each number in the calculations appendix links to its formula and inputs. Browser test passes. | L |
+| **M4** ✅ | **IC report v2:** the 22-section structure from the mandate (adding GTM, projections, bull/base/bear, counter-thesis, conditions precedent and calculations appendix); unavailable sections stated, never padded; workflow status (F3); memo rendering (F5) | M3 | Every section is present or explicitly unavailable with a reason. Each number in the calculations appendix links to its formula and inputs. Browser test passes. | L |
 | **M5** | **Research-tool layer:** governed tool interface (allowlist, budget, cache, provenance, licence tag); first tool: third-party-report intake; second: an allowlisted web fetch using the existing crawler, off by default; demo stubs fenced out of any non-development build | M3 | Tools are recorded in the ledger. Web fetch is refused without domain approval. Provenance reaches the evidence store. 0 stub data reachable outside development. | M |
 | **M6** | **Bounded agent loop and five specialists:** step cap, retry limit, durable state per step, tool calls logged; Deal, Financial, Market, Consumer and Investment roles over the existing stages, each with its own schema, tools and validation | M2, M5 | Each specialist runs on its own and in the workflow. Exceeding a cap ends the run cleanly with partial results kept. Mock evaluation per specialist. | XL |
 | **M7** | **Consumer intelligence v2:** purchase triggers, rejection reasons, repurchase signals, value perception, promotional-content filter, change over time; an optional model-assisted classification with deterministic checks and a human-review queue | M6 (model path) | Synthetic labelled set: rules and the model path each scored. The model path is used only if it beats the rules on held-out data. | L |
@@ -178,3 +178,46 @@ with a clean full suite.
   - Driver sources in market models are free text, not linked to document segments, so they stay unverified.
   - Classification and verification corrections other than *rejected* do not change diligence inputs.
   - Model assumptions outside market sizing (scenarios, exits) are not yet projected as `assumption` statements.
+
+### M4: done (2026-12-08)
+
+- **Implemented:**
+  - **22-section IC report** in the mandate's order (`reports/ic/sections.py`). New sections: Founders and Team,
+    Product and Business Model, Distribution and Go-to-Market, Financial Projections, Bull/Base/Bear Cases,
+    Counter-Thesis, Diligence Findings, Open Questions, Conditions Precedent and Next Steps, Evidence Appendix and
+    Financial Calculations Appendix. A section without evidence states what is missing and why it matters.
+  - **Projections and scenarios come only from a recorded analyst scenario model** (the finance engine's
+    `scenarios` kind). Each projection is summarised from the engine's rows (end-of-horizon revenue, EBITDA and cash,
+    cash trough); break-even and funding requirement per scenario. Without a model the sections say so; nothing is
+    extrapolated. Management projections stay management claims.
+  - **Conditions precedent** come from the decision rules. When the recommendation is not to invest, the section
+    says conditions do not apply and lists those the workflow recorded for any later proposal.
+  - **Calculations appendix.** Every calculated value with its formula and inputs: diligence metrics cite their
+    input figures by id (from the evidence store's `derived_from` links, now carried in the IC pack); engine
+    calculations list each input's value and cell or assumption; market-model TAM/SAM/SOM cite their drivers,
+    whose values are now recorded on the driver statements.
+  - **Earlier reports keep their 16-section layout**: they read, edit and export as generated; their legacy-only
+    sections are not regenerated (409), and a new report version uses the 22-section layout.
+  - **F3:** the deal stage moves forward on diligence start (Diligence) and IC submission (IC review), and the IC's
+    recorded decision sets its stage (term sheet, diligence or passed). Never backwards otherwise; deals on hold or
+    passed are not moved; each change is in the activity log as automatic, with its cause.
+  - **F5:** one renderer (`components/ui/MarkdownText.tsx`) for the memo and IC sections: headings, lists, tables,
+    emphasis, code and clickable citations, built as React elements (no HTML injection).
+  - Fixes found on the way: engine input locations printed the sheet twice (`P&L!P&L!B2`); the IC "priority
+    requests" filter compared the coverage engine's numeric priority with words.
+- **Tests:**
+  - `test_ic_report_v2.py`: 6 passed (structure and order; conditions; formula and inputs for every computed
+    metric, inputs equal to the metric's `derived_from` links; projections and scenarios from a model, base month-24
+    revenue equal to 300,000 x 1.04^23; legacy layout; determinism).
+  - `test_deal_stage_follows_workflow.py`: 2 passed; the main test fails with the stage hook disabled.
+  - IC, review, diligence, deals, agent-runtime, contract, evidence, market and finance-engine suites: 130 and 149
+    passed in targeted runs.
+  - Acceptance: 9/9 steps, 64/64 checks (new: 22 sections in order, formula and inputs in the appendix, deal stage);
+    UI review passed, with new checks that the memo is rendered (no raw `**`, bold text present).
+- **Not done here:**
+  - The acceptance case has no scenario or exit model, so its sections 11 and 15 are (correctly) unavailable; they
+    are tested with a synthetic model in `test_ic_report_v2.py` only.
+  - Market-model TAM, SAM and SOM each cite all the model's drivers, not only the ones each formula uses.
+  - Model-written (LLM) drafting of the new sections has been tested with the fake gateway only, not a live model.
+  - Section-level free editing exists (versioned); there is no rich-text editor.
+

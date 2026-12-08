@@ -35,7 +35,7 @@ The end-to-end acceptance case passes 10 of 10 steps since M1 (9 of 10 at Stage 
 | IC report AI path (mock providers) | 31/32 evaluation cases pass; 1 known limitation | `docs/AI_EVALUATION.md`, `docs/evaluation/ic_ai_eval.md` |
 | Consumer intelligence pipeline (mock transport) | 36/38 validation cases pass, 2 known limitations; 7 defects fixed | `docs/CONSUMER_VALIDATION.md`, `docs/evaluation/ci_validation.md` |
 | Consumer intelligence (live) | **not validated**; a 10-record, 0.05 USD Reddit test is prepared, approval-gated, not run | `docs/LIVE_COLLECTION_TEST_PLAN.md` |
-| End-to-end acceptance (synthetic case, API and UI) | 10/10 steps pass; 61/61 API checks (M3); UI review passes |
+| End-to-end acceptance (synthetic case, API and UI) | 10/10 steps pass; 64/64 API checks (M4); UI review passes |
 | Evidence as source of truth (M3) | third-party uploads are their own source class; analyst market models reach diligence and the completeness engine (F9); eighth evidence class `assumption`; figures an analyst rejects are not used by the next run | `test_diligence_m3_evidence.py`; acceptance steps 7, 9 |
 | One calculation path (M2) | diligence takes revenue, costs and customers from the normalised finance facts, frozen per run; the memo and the Financials tab agree; held-back facts are held back in both | `test_diligence_ledger.py`; acceptance step 4 | `docs/ACCEPTANCE.md`, `docs/acceptance/` |
 | Financial-analysis tab | revenue with unstated GST treatment is held back until an analyst attests it is net of GST (M1); unavailable metrics show their reason | `docs/ACCEPTANCE.md` F1, F4; `test_finance_tax_attestation.py`; `e2e/gst_attestation.spec.ts` |
@@ -136,9 +136,9 @@ changes were covered by the 527 related tests.
    the diligence "independent market source" gap, so the IC report contradicts itself (F9).
 5. **B5 (medium): citation semantics.** Unsupported non-numerical citations are not detected (evaluation case C4).
    Analyst review is the control.
-6. **B6 (medium): workflow status and explanations.** The deal status does not follow the workflow (F3).
-   (F4, unavailable metrics without their reason, was fixed in M1.)
-7. **B7 (low): UI polish.** The memo shows as raw Markdown (F5); the consumer panel defaults to live mode, and
+6. ~~**B6 (medium): workflow status and explanations.**~~ **Resolved.** The deal stage follows the workflow (F3, M4);
+   unavailable metrics show their reason (F4, M1).
+7. **B7 (low): UI polish.** (The raw-Markdown memo, F5, was fixed in M4.) The consumer panel defaults to live mode, and
    simulated spend is shown (F6); test-provider stages show production model names (F7).
 8. **B8 (low): real-deal validation.** The framework is built but has not been run on a real data room. That
    needs the deal owner's approval to use real data.
