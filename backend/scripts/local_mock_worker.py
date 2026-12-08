@@ -10,7 +10,7 @@ Refuses to start unless every one of these holds:
   * APP_ENV=development
   * DATABASE_URL points at localhost / 127.0.0.1 / ::1
   * STORAGE_BACKEND is not s3
-  * no LLM provider key and no APIFY_TOKEN in the environment (so nothing live can be reached)
+  * no LLM provider key, no APIFY_TOKEN and no APIFY_AUTH_MODE=proxy in the environment (so nothing live can be reached)
 
 Output is produced by a rule-based stand-in tuned to the synthetic Brightleaf data room.
 It demonstrates the workflow mechanics, not model judgement. Never use it on real documents.
@@ -26,6 +26,7 @@ from urllib.parse import urlparse
 
 LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1", ""}
 LIVE_KEYS = ("ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY", "APIFY_TOKEN", "APIFY_API_TOKEN")
+AUTH_MODE_KEY = "APIFY_AUTH_MODE"
 
 
 def refusal(settings) -> str | None:
@@ -39,6 +40,9 @@ def refusal(settings) -> str | None:
     present = [k for k in LIVE_KEYS if os.environ.get(k) or getattr(settings, k, None)]
     if present:
         return "unset live credentials before using the mock worker: " + ", ".join(present)
+    if (os.environ.get(AUTH_MODE_KEY) or "").strip().lower() == "proxy":
+        # Proxy mode is a credential path too: an HTTPS proxy injects the Apify credential.
+        return f"unset {AUTH_MODE_KEY}=proxy before using the mock worker (it lets a proxy supply Apify credentials)"
     return None
 
 

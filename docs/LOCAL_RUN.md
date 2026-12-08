@@ -124,8 +124,11 @@ report generation. If the worker is stopped, uploads stay `queued` and reports s
 - Authentication is on. The JWT secret has at least 32 characters.
 - The database must be local, and `APP_ENV=development`.
 - Documents are stored outside the repository.
-- The mock worker refuses to start if any model key (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`) or
-  Apify token (`APIFY_TOKEN`, `APIFY_API_TOKEN`) is set, so nothing live can be reached by accident.
+- The mock worker, and `preflight`, refuse to start if any model key (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`,
+  `GEMINI_API_KEY`) or Apify token (`APIFY_TOKEN`, `APIFY_API_TOKEN`) is set, or if `APIFY_AUTH_MODE=proxy` is set.
+  Proxy mode lets an HTTPS proxy supply the Apify credential, so it counts as a live credential. Some hosted shells
+  set it for you: check with `printenv APIFY_AUTH_MODE`, and start with
+  `env -u APIFY_AUTH_MODE scripts/apex_local.sh start`.
 - Live AI needs all of the following:
   - `APEX_WORKER=live`;
   - `APEX_LLM_MODE=live`;

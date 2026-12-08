@@ -1,0 +1,442 @@
+{
+ "started_at": "2026-12-08T07:06:24Z",
+ "api": "http://127.0.0.1:8000",
+ "deal_id": 27,
+ "steps": [
+  {
+   "step": 1,
+   "title": "Create a deal",
+   "checks": [
+    {
+     "check": "deal readable by its creator",
+     "expected": "",
+     "observed": "Brightleaf Oat Co. (SYNTHETIC acceptance case)",
+     "passed": true
+    }
+   ],
+   "error": null,
+   "notes": [],
+   "seconds": 0.6,
+   "passed": true
+  },
+  {
+   "step": 2,
+   "title": "Upload the data room (deck, financial workbook, founder bios, customer research)",
+   "checks": [
+    {
+     "check": "4 documents uploaded",
+     "expected": "4",
+     "observed": "['Brightleaf_customer_research_2025.docx', 'Brightleaf_financials_FY2024_FY2025.xlsx', 'Brightleaf_founder_bios.docx', 'Brightleaf_pitch_deck.pptx']",
+     "passed": true
+    },
+    {
+     "check": "every document processed (ready)",
+     "expected": "all ready",
+     "observed": "{'Brightleaf_customer_research_2025.docx': 'ready', 'Brightleaf_financials_FY2024_FY2025.xlsx': 'ready', 'Brightleaf_founder_bios.docx': 'ready', 'Brightleaf_pitch_deck.pptx': 'ready'}",
+     "passed": true
+    }
+   ],
+   "error": null,
+   "notes": [],
+   "seconds": 2.6,
+   "passed": true
+  },
+  {
+   "step": 3,
+   "title": "Extract and reconstruct financial information",
+   "checks": [
+    {
+     "check": "workbook tables found",
+     "expected": ">= 2 (P&L, Customers)",
+     "observed": "2",
+     "passed": true
+    },
+    {
+     "check": "net_revenue FY2024 extracted with its cell reference",
+     "expected": "1,500,000",
+     "observed": "('1500000', 'P&L!B2')",
+     "passed": true
+    },
+    {
+     "check": "net_revenue FY2025 extracted with its cell reference",
+     "expected": "3,600,000",
+     "observed": "('3600000', 'P&L!C2')",
+     "passed": true
+    },
+    {
+     "check": "cogs FY2025 extracted with its cell reference",
+     "expected": "1,980,000",
+     "observed": "('1980000', 'P&L!C3')",
+     "passed": true
+    },
+    {
+     "check": "gross_profit FY2025 extracted with its cell reference",
+     "expected": "1,620,000",
+     "observed": "('1620000', 'P&L!C4')",
+     "passed": true
+    },
+    {
+     "check": "active_customers FY2025 extracted with its cell reference",
+     "expected": "58,000",
+     "observed": "('58000', 'Customers!C3')",
+     "passed": true
+    },
+    {
+     "check": "repeat_customers FY2025 extracted with its cell reference",
+     "expected": "17,980",
+     "observed": "('17980', 'Customers!C4')",
+     "passed": true
+    },
+    {
+     "check": "revenue facts usable by the analysis engine (status normalised)",
+     "expected": "normalised",
+     "observed": "[('FY2024', 'incomplete', ['tax_treatment']), ('FY2025', 'incomplete', ['tax_treatment'])]",
+     "passed": false
+    },
+    {
+     "check": "repeat-customer rate FY2025 recomputed from the workbook (deck claims 45%)",
+     "expected": "0.31",
+     "observed": "0.31",
+     "passed": true
+    },
+    {
+     "check": "revenue growth FY2024 -> FY2025 computed",
+     "expected": "1.40",
+     "observed": "None; {'issues': ['fewer than two periods'], 'status': 'unavailable'}",
+     "passed": false
+    },
+    {
+     "check": "CM1 FY2025 (net revenue - COGS) computed",
+     "expected": "1,620,000",
+     "observed": "None; {'issues': ['net revenue is not available for FY2025'], 'status': 'unavailable'}",
+     "passed": false
+    },
+    {
+     "check": "runway not invented (no cash data in the data room)",
+     "expected": "unavailable",
+     "observed": "{'issues': ['no monthly cash flow data; runway is not estimated from annual figures or from profit'], 'status': 'unavailable'}",
+     "passed": true
+    }
+   ],
+   "error": null,
+   "notes": [],
+   "seconds": 0.2,
+   "passed": false
+  },
+  {
+   "step": 4,
+   "title": "Build the evidence register (ten-stage diligence run over the data room)",
+   "checks": [
+    {
+     "check": "diligence run 1 succeeded",
+     "expected": "",
+     "observed": "succeeded",
+     "passed": true
+    },
+    {
+     "check": "all ten stages completed",
+     "expected": "",
+     "observed": "[('intake', 'completed'), ('business_model', 'completed'), ('market', 'completed'), ('competition', 'completed'), ('commercial', 'completed'), ('financial', 'completed'), ('founders', 'completed'), ('risks', 'completed'), ('red_team', 'completed'), ('memo', 'completed')]",
+     "passed": true
+    },
+    {
+     "check": "statements recorded",
+     "expected": ">= 10",
+     "observed": "115",
+     "passed": true
+    },
+    {
+     "check": "every statement classified",
+     "expected": "0 unclassified",
+     "observed": "0",
+     "passed": true
+    },
+    {
+     "check": "revenue contradiction recorded (deck 4.2M vs workbook 3.6M)",
+     "expected": "",
+     "observed": "memo text",
+     "passed": true
+    },
+    {
+     "check": "repeat-rate contradiction recorded (45% vs 17,980/58,000)",
+     "expected": "",
+     "observed": "memo text",
+     "passed": true
+    },
+    {
+     "check": "SAM contradiction recorded ($6.5B vs third-party $5.1B)",
+     "expected": "",
+     "observed": "memo text",
+     "passed": true
+    },
+    {
+     "check": "cash balance recorded as missing, not estimated",
+     "expected": "",
+     "observed": "memo text",
+     "passed": true
+    }
+   ],
+   "error": null,
+   "notes": [
+    "statements before the diligence run: 0 (the register is built by the diligence run, not at upload)",
+    "stage model labels: anthropic/claude-sonnet-5-5, anthropic/red-team-model-test (APEX_LLM_MODE=test: scripted test provider, no external call)"
+   ],
+   "seconds": 4.1,
+   "passed": true
+  },
+  {
+   "step": 5,
+   "title": "Run market and competitor diligence (analyst market model, competitor register)",
+   "checks": [
+    {
+     "check": "bottom-up TAM from sourced drivers",
+     "expected": "4,000,000 x 0.30 x 24 x 3.5 = 100,800,000",
+     "observed": "100800000",
+     "passed": true
+    },
+    {
+     "check": "every TAM input carries its source",
+     "expected": "",
+     "observed": "4",
+     "passed": true
+    },
+    {
+     "check": "deck SAM compared with the bottom-up SAM",
+     "expected": "",
+     "observed": "['claimed_sam_vs_bottom_up', 'sam', 'som', 'tam_bottom_up', 'tam_by_segment']",
+     "passed": true
+    },
+    {
+     "check": "competitor register",
+     "expected": "",
+     "observed": "['Competitor Alpha Oats (synthetic)']",
+     "passed": true
+    }
+   ],
+   "error": null,
+   "notes": [],
+   "seconds": 0.1,
+   "passed": true
+  },
+  {
+   "step": 6,
+   "title": "Process consumer intelligence (MOCK collection, synthetic records)",
+   "checks": [
+    {
+     "check": "no live collection credential in this instance",
+     "expected": "False",
+     "observed": "(False, 'token')",
+     "passed": true
+    },
+    {
+     "check": "a live run is refused before any network call",
+     "expected": "",
+     "observed": "(202, 'blocked_config')",
+     "passed": true
+    },
+    {
+     "check": "mock collection finished",
+     "expected": "",
+     "observed": "succeeded",
+     "passed": true
+    },
+    {
+     "check": "records accepted",
+     "expected": "",
+     "observed": "{'mode': 'mock', 'rejected': 0, 'spend_usd': '0.23', 'duplicates': 41, 'records_accepted': 60, 'records_retrieved': 70}",
+     "passed": true
+    },
+    {
+     "check": "brand sentiment excludes competitor-listing reviews",
+     "expected": "",
+     "observed": "brand=19 competitor=10 unique=29",
+     "passed": true
+    },
+    {
+     "check": "report labelled synthetic",
+     "expected": "",
+     "observed": "synthetic",
+     "passed": true
+    }
+   ],
+   "error": null,
+   "notes": [
+    "the consumer evidence reaches the diligence memo and the IC pack through the deal's linked consumer company; there is no separate publish step (checked in steps 7 and 9)"
+   ],
+   "seconds": 1.4,
+   "passed": true
+  },
+  {
+   "step": 7,
+   "title": "Generate the thesis and counter-thesis (diligence re-run with market and consumer evidence)",
+   "checks": [
+    {
+     "check": "diligence run 2 succeeded",
+     "expected": "",
+     "observed": "succeeded",
+     "passed": true
+    },
+    {
+     "check": "thesis points present",
+     "expected": "",
+     "observed": "2",
+     "passed": true
+    },
+    {
+     "check": "red-team objections (counter-thesis) present",
+     "expected": "",
+     "observed": "{'objections': 13, 'sources': 4, 'statements_rejected': 1}",
+     "passed": true
+    },
+    {
+     "check": "each objection answered or left open explicitly",
+     "expected": "",
+     "observed": "2",
+     "passed": true
+    },
+    {
+     "check": "recommendation capped by decision gates",
+     "expected": "further_diligence (cash missing)",
+     "observed": "('further_diligence', 10)",
+     "passed": true
+    },
+    {
+     "check": "consumer evidence used in the memo",
+     "expected": "",
+     "observed": "memo section 9a",
+     "passed": true
+    }
+   ],
+   "error": null,
+   "notes": [],
+   "seconds": 2.1,
+   "passed": true
+  },
+  {
+   "step": 8,
+   "title": "Generate the risk register and diligence questions",
+   "checks": [
+    {
+     "check": "rule-based risk suggestions offered",
+     "expected": "",
+     "observed": "['market_claim_unsupported', 'consumer_switching']",
+     "passed": true
+    },
+    {
+     "check": "register holds the adopted and analyst risks",
+     "expected": "3",
+     "observed": "3 items",
+     "passed": true
+    },
+    {
+     "check": "diligence risk register in the memo (incl. co-packer)",
+     "expected": "",
+     "observed": "memo section 10",
+     "passed": true
+    },
+    {
+     "check": "diligence questions and information requests",
+     "expected": "",
+     "observed": "1",
+     "passed": true
+    }
+   ],
+   "error": null,
+   "notes": [],
+   "seconds": 0.1,
+   "passed": true
+  },
+  {
+   "step": 9,
+   "title": "Produce the final IC report in PDF and DOCX",
+   "checks": [
+    {
+     "check": "report complete",
+     "expected": "",
+     "observed": "complete",
+     "passed": true
+    },
+    {
+     "check": "recommendation follows the diligence gates",
+     "expected": "",
+     "observed": "FURTHER DILIGENCE REQUIRED",
+     "passed": true
+    },
+    {
+     "check": "consumer evidence included in the IC pack",
+     "expected": "",
+     "observed": "{'consumer': 29, 'calculation': 8, 'risk_register': 3, 'top_questions': 5, 'evidence_store': 115, 'red_team_rules': 4, 'financial_facts': 16, 'consumer_questions': 6, 'competitor_register': 1, 'information_requests': 7}",
+     "passed": true
+    },
+    {
+     "check": "PDF valid",
+     "expected": "",
+     "observed": "630670",
+     "passed": true
+    },
+    {
+     "check": "DOCX valid",
+     "expected": "",
+     "observed": "61465",
+     "passed": true
+    },
+    {
+     "check": "PDF: revenue contradiction stated",
+     "expected": "",
+     "observed": "text search",
+     "passed": true
+    },
+    {
+     "check": "PDF: synthetic-data label",
+     "expected": "",
+     "observed": "text search",
+     "passed": true
+    },
+    {
+     "check": "PDF: cash balance stated as missing",
+     "expected": "",
+     "observed": "text search",
+     "passed": true
+    },
+    {
+     "check": "DOCX: revenue contradiction stated",
+     "expected": "",
+     "observed": "text search",
+     "passed": true
+    },
+    {
+     "check": "DOCX: synthetic-data label",
+     "expected": "",
+     "observed": "text search",
+     "passed": true
+    },
+    {
+     "check": "DOCX: cash balance stated as missing",
+     "expected": "",
+     "observed": "text search",
+     "passed": true
+    },
+    {
+     "check": "PDF carries every section heading",
+     "expected": "",
+     "observed": "16",
+     "passed": true
+    },
+    {
+     "check": "DOCX carries every section heading",
+     "expected": "",
+     "observed": "16",
+     "passed": true
+    }
+   ],
+   "error": null,
+   "notes": [],
+   "seconds": 3.3,
+   "passed": true
+  }
+ ],
+ "total_steps": 9,
+ "passed_steps": 8,
+ "total_checks": 56,
+ "passed_checks": 53
+}

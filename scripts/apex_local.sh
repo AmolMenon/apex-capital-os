@@ -106,6 +106,8 @@ cmd_preflight() {
       for k in ANTHROPIC_API_KEY OPENAI_API_KEY GEMINI_API_KEY APIFY_TOKEN APIFY_API_TOKEN; do
         if [ -n "$(env_get $k)" ] || [ -n "$(printenv $k 2>/dev/null)" ]; then bad "$k is set: the mock worker refuses live credentials (unset it, or use APEX_WORKER=live with authorisation)"; fi
       done
+      AM="$(env_get APIFY_AUTH_MODE)"; [ -n "$AM" ] || AM="$(printenv APIFY_AUTH_MODE 2>/dev/null)"
+      [ "$AM" = proxy ] && bad "APIFY_AUTH_MODE=proxy is set: a proxy could supply Apify credentials; the mock worker refuses it (unset it)"
       [ "$(env_get APEX_LLM_MODE)" = test ] && ok "APEX_LLM_MODE=test (no model calls)" || warn "APEX_LLM_MODE is not test"
     fi
   fi

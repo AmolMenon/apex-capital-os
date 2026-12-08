@@ -1,7 +1,8 @@
-# Production readiness assessment (sprint stages 1–4)
+# Production readiness assessment (sprint stages 1–6)
 
 **Date:** 2026-12-08.
-**Branch:** `claude/loving-albattani-irozvd`. Local commits only: not pushed, merged or deployed.
+**Branch:** `claude/loving-albattani-irozvd`. Stages 1–4 are pushed (`4e6a2ad`). Stages 5 and 6 are local commits only:
+not pushed, merged or deployed.
 
 **Conditions of this assessment:**
 - synthetic data only;
@@ -11,9 +12,15 @@
 ## Verdict
 
 The platform is **ready for supervised local use on real deals by an analyst, with the IC report in evidence-only
-mode**. It is **not yet ready for unsupervised use of LLM-written IC sections**: the semantic support of citations
-is not checked automatically (see limitations), and no live model has been evaluated. Stages 5 (consumer
-intelligence validation) and 6 (end-to-end acceptance) have not been started.
+mode**, subject to blocker B1 below: revenue whose GST treatment is not stated blocks the financial-analysis tab.
+
+It is **not yet ready** for:
+- **unsupervised use of LLM-written IC sections.** The semantic support of citations is not checked automatically
+  (see limitations), and no live model has been evaluated.
+- **live consumer collection.** The pipeline is validated against the mock transport only. One small, approval-gated
+  live test is prepared but not run.
+
+The end-to-end acceptance case (Stage 6) passes 9 of 10 steps; the failing step is B1.
 
 ## Status by area
 
@@ -26,8 +33,11 @@ intelligence validation) and 6 (end-to-end acceptance) have not been started.
 | Scenario funding requirement | definition v2: reported only when the scenario breaks even; otherwise unavailable, with a labelled lower bound | `test_fin_engine_reference.py`, e2e |
 | Saved-model assumption order | kept as entered (additive migration `s5f6a7b8c9d0`) | `test_fin_engine_api.py`, `test_s5_…migration.py`, e2e |
 | IC report AI path (mock providers) | 31/32 evaluation cases pass; 1 known limitation | `docs/AI_EVALUATION.md`, `docs/evaluation/ic_ai_eval.md` |
-| Consumer intelligence (live) | not validated in this sprint | Stage 5, pending |
-| End-to-end acceptance | not run | Stage 6, pending |
+| Consumer intelligence pipeline (mock transport) | 36/38 validation cases pass, 2 known limitations; 7 defects fixed | `docs/CONSUMER_VALIDATION.md`, `docs/evaluation/ci_validation.md` |
+| Consumer intelligence (live) | **not validated**; a 10-record, 0.05 USD Reddit test is prepared, approval-gated, not run | `docs/LIVE_COLLECTION_TEST_PLAN.md` |
+| End-to-end acceptance (synthetic case, API and UI) | 9/10 steps pass; 53/56 API checks; UI review passes | `docs/ACCEPTANCE.md`, `docs/acceptance/` |
+| Financial-analysis tab | revenue-based metrics blocked when GST treatment is not stated (B1) | `docs/ACCEPTANCE.md` F1 |
+| Local safety guard | now also refuses `APIFY_AUTH_MODE=proxy` | `test_local_mock_worker.py` |
 
 ## Test results (exact)
 
@@ -90,10 +100,47 @@ In the main checkout the file is present, so they run and pass; they only read t
   not how often a real model produces it.
 - **Smoke test:** the first smoke test needs CI/test mode and does not run against a local worker-mode instance.
 - **Not built:** Portfolio and Memory, removed from the navigation (see `docs/ANALYST_SCREENS.md`).
-- **Not started:** stages 5 and 6.
+- **Consumer intelligence:** sarcasm, cue-less complaints, negation reaching across a comma, and earlier items
+  keeping their old duplicate hash; see `docs/CONSUMER_VALIDATION.md`.
+- **Acceptance findings F3–F9** (UI and consistency issues); see `docs/ACCEPTANCE.md`.
+
+## Stage 5 and 6 test results (exact)
+
+| Run | Result |
+|---|---|
+| Stage 5 validation harness (`tests/test_ci_validation.py`) | 36/38 pass (2 known limitations); 29/38 on the code before the fixes |
+| Existing consumer-intelligence tests, plus IC report and diligence tests, after the Stage 5 fixes | 238 CI tests pass; 527 in the affected areas |
+| Stage 6 acceptance, API (`backend/scripts/acceptance_e2e.py`) | 8/9 steps, 53/56 checks; the 3 failed checks are all B1 |
+| Stage 6 acceptance, UI (`frontend/e2e/acceptance.spec.ts`) | passed |
+| `test_local_mock_worker.py`, `test_ci_validation.py`, `test_apify_auth_modes.py` after the guard fix | 32 passed |
+| Production boundary guard; `tsc --noEmit`; `eslint` on the new spec | clean |
+
+The full backend suite was **not** re-run after Stages 5 and 6. Stage 6 changed no application code. Stage 5's
+changes were covered by the 527 related tests.
+
+## Remaining blockers, in priority order
+
+1. **B1 (high): stating the GST treatment of revenue.** An analyst cannot state it, so revenue growth and
+   CM1–CM3 stay unavailable on the Financials tab for any workbook that does not state its GST treatment, while the
+   diligence memo computes them. Needs a design decision, then a versioned analyst attestation (acceptance F1).
+2. **B2 (high): live model evaluation.** No live model has been evaluated. This needs approval, including what
+   deal data may go to which provider.
+3. **B3 (high): live consumer collection.** Never verified live. The prepared Reddit test needs approval, a
+   credential in the operator's shell and a filled approval file. Every other Actor still needs a pricing review.
+4. **B4 (medium): the market model does not feed diligence.** The analyst's sourced market model does not close
+   the diligence "independent market source" gap, so the IC report contradicts itself (F9).
+5. **B5 (medium): citation semantics.** Unsupported non-numerical citations are not detected (evaluation case C4).
+   Analyst review is the control.
+6. **B6 (medium): workflow status and explanations.** The deal status does not follow the workflow (F3).
+   Unavailable metrics do not show their reason on the Financials tab (F4).
+7. **B7 (low): UI polish.** The memo shows as raw Markdown (F5); the consumer panel defaults to live mode, and
+   simulated spend is shown (F6); test-provider stages show production model names (F7).
+8. **B8 (low): real-deal validation.** The framework is built but has not been run on a real data room. That
+   needs the deal owner's approval to use real data.
 
 ## Approvals still needed
 
-- **Push:** pushing the local commits to `claude/loving-albattani-irozvd`.
+- **Push:** pushing the Stage 5 and Stage 6 commits to `claude/loving-albattani-irozvd`.
 - **Live model evaluation:** any live LLM evaluation, including what data may be sent to which provider.
-- **Live collection:** any live Apify collection for Stage 5, within the existing spending limits.
+- **Live collection:** the prepared Reddit test (`docs/LIVE_COLLECTION_TEST_PLAN.md`), or any other live Apify run.
+- **Real data:** running the real-deal validation framework on a real data room.
