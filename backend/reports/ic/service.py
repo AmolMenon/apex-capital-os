@@ -52,6 +52,17 @@ def create(db, workspace_id: int, decision_id: int, user_id: Optional[int], gene
     pack = P.build(db, workspace_id, decision_id)
     rec = C.recommendation(pack)
     last = db.query(func.max(ICReport.version_no)).filter_by(decision_id=decision_id).scalar() or 0
+    if last:
+        # A version under IC review stays the one the review screen shows until the review moves on: a new version
+        # would hide it. The reviewer requests changes, rejects, or records the decision first.
+        from reports.ic import review as RV
+
+        prev = db.query(ICReport).filter_by(decision_id=decision_id, version_no=last).one()
+        under_review = RV.state(RV.trail(db, prev))
+        if under_review in ("submitted", "approved"):
+            raise ReportError("REVIEW_IN_PROGRESS",
+                              f"Report v{last} is {under_review} for IC review. A new version can be generated after "
+                              "a reviewer requests changes, rejects it, or records the decision.")
     now = utcnow()
     r = ICReport(public_id=_uid(), workspace_id=workspace_id, decision_id=decision_id, version_no=last + 1,
                  generator=generator, status="generating", recommendation=rec["category"], recommendation_basis=rec,

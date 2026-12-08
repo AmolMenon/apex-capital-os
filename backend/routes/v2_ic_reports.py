@@ -116,7 +116,10 @@ def generate(decision_id: int, body: GenerateRequest, db: Session = Depends(get_
     ws = _ws(db, user, decision_id, "write")
     if body.generator == "llm":
         _external_llm_guard()
-    r = S.create(db, ws, decision_id, user.id, body.generator)
+    try:
+        r = S.create(db, ws, decision_id, user.id, body.generator)
+    except S.ReportError as e:
+        raise Problem(409 if e.code == "REVIEW_IN_PROGRESS" else 422, e.code, str(e))
     _dispatch(db, user, r)
     db.expire_all()
     return _view(db, db.get(ICReport, r.id), full=False)

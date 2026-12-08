@@ -4,6 +4,7 @@ States, derived from the trail of one report version:
   draft -> submitted -> (changes_requested -> submitted)* -> approved | rejected; approved -> decided.
 Rules:
   - only a finished report (complete or incomplete) can be submitted, and only the deal's latest version;
+  - while the latest version is submitted or approved, no new version is generated (reports/ic/service.create);
   - approve / reject / record a decision: Partner or Admin only, and not the person who submitted it (four eyes);
   - request changes: any write role other than the submitter;
   - a decision needs a rationale; "invest_with_conditions" needs conditions; a decision that differs from the

@@ -250,6 +250,13 @@ def test_ic_review_four_eyes_override_and_append_only_trail(client, team):  # no
     assert rv2(H["Partner2"], action="approved").status_code == 201
     assert client.get(f"{B}/ic-reports/{rid2}/review", headers=H["Outsider"]).status_code == 404
 
+    # while a version is under IC review (submitted or approved), no new version is generated: it would hide the
+    # review. Once the decision is recorded, a new version is allowed.
+    busy = client.post(f"{B}/decisions/{did}/ic-reports", headers=H["Analyst"], json={"generator": "evidence_only"})
+    assert busy.status_code == 409 and busy.json()["code"] == "REVIEW_IN_PROGRESS", busy.text
+    assert rv2(H["Partner2"], action="decision_recorded", decision="further_diligence",
+               rationale="Agree: the runway risk needs answers first").status_code == 201
+
     # only the latest version can be submitted: a superseded draft would be a submission no reviewer is shown
     rid3 = _report(client, H["Analyst"], did)
     rid4 = _report(client, H["Analyst"], did)
@@ -258,6 +265,9 @@ def test_ic_review_four_eyes_override_and_append_only_trail(client, team):  # no
     assert client.get(f"{B}/ic-reports/{rid3}/review", headers=H["Analyst"]).json()["state"] == "draft"
     assert client.post(f"{B}/ic-reports/{rid4}/review", headers=H["Analyst"],
                        json={"action": "submitted"}).status_code == 201
+    again = client.post(f"{B}/decisions/{did}/ic-reports", headers=H["Analyst"], json={"generator": "evidence_only"})
+    assert again.status_code == 409 and "v4 is submitted" in again.json()["title"], \
+        again.text
 
 
 # =========================================================================== durable generation
