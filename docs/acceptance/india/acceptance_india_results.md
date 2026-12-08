@@ -1,6 +1,6 @@
 # M11 acceptance: fictional Indian consumer start-up (Tarangi Millet Foods)
 
-Run 2026-12-08T13:09:01Z against `http://127.0.0.1:8000` (local instance, mock worker, mock consumer transport; all data fictional). **20/20 steps pass; 60/60 checks.**
+Run 2026-12-08T13:28:04Z against `http://127.0.0.1:8000` (local instance, mock worker, mock consumer transport; all data fictional). **20/20 steps pass; 60/60 checks.**
 
 ## Step 1: Register an analyst and create the deal — PASS
 
@@ -148,8 +148,8 @@ Run 2026-12-08T13:09:01Z against `http://127.0.0.1:8000` (local instance, mock w
 
 | Check | Expected | Observed | Result |
 |---|---|---|---|
-| PDF valid |  | 1122945 | PASS |
-| DOCX valid |  | 68846 | PASS |
+| PDF valid |  | 1122731 | PASS |
+| DOCX valid |  | 68825 | PASS |
 | PDF: workbook revenue (₹152,000,000) stated |  | text search | PASS |
 | PDF: synthetic-data label |  | text search | PASS |
 | DOCX: workbook revenue (₹152,000,000) stated |  | text search | PASS |

@@ -1,8 +1,9 @@
 # UX review: every visible action (2026-12-08)
 
 **Question:** does every control a user can see either work, or say plainly that it is unavailable and why?
-**Answer:** yes, after the three fixes in §3. Nothing found was broken. Three controls gave no feedback, or offered
-an action that could only be refused; they are fixed.
+**Answer:** yes, after the fixes in §3 and §6. In the sweep, nothing was broken: three controls gave no feedback,
+or offered an action that could only be refused. Rehearsing the demo then found one real workflow defect in the IC
+review (§6). All are fixed.
 
 ## 1. Method
 
@@ -114,3 +115,28 @@ Page errors in these checks: none.
 - **Explained failure:** against the development-mode instance, the smoke spec stops at claim extraction. That
   instance has no model configured, and the page correctly says "Claim extraction skipped: No language model is
   configured". The spec is written for the CI configuration, where it passes (above).
+
+## 6. The IC review flow, rehearsed as the demo (found after §5)
+
+While the demo guide was being checked, an analyst clicked **Generate IC Report** and then **Submit for review**
+straight away. The older version was submitted, then the new version became the one the review panel shows. The
+Partner saw a draft, and the submitted version appeared on no screen. The same happens with no race at all, when an
+analyst regenerates after submitting.
+
+**Fixed on the server:**
+
+- only the deal's latest version can be submitted (409 `SUPERSEDED`), `db7c81d`;
+- no new version is generated while the latest is submitted, or approved without a decision (409
+  `REVIEW_IN_PROGRESS`), `24f58d1`.
+
+The panel shows the server's message, for example: "Report v5 is approved for IC review. A new version can be
+generated after a reviewer requests changes, rejects it, or records the decision."
+
+**Checked in the browser on the fictional case:**
+
+1. generation while a version was approved: refused, with that message shown;
+2. the Partner recorded the decision;
+3. the analyst generated v6 and submitted it after it finished;
+4. the Partner saw v6 as submitted and approved it.
+
+Browser specs after the fix: CI configuration 4 passed, local instance 3 passed.

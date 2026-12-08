@@ -460,3 +460,17 @@ governs. No investment policy or threshold changes with this.
 - **Result:** both reports now have the same statements and classes as before M7. DEV has 42 cases and scores 1.000.
 - **Lesson:** an acceptance run can pass every check and still lose analysis. The committed outputs are compared
   after every re-run.
+
+### IC review rules (2026-12-08): found while rehearsing the demo
+
+- **Found:** generating a report version while another was submitted, or approved but undecided, hid the pending
+  review from the review panel. A fast "Generate, then Submit" did the same with the older version.
+- **Fixed:**
+  - `db7c81d`: only the latest version can be submitted;
+  - `24f58d1`: no new version while the latest is under IC review.
+- **Checked:**
+  - tests: 45 passed, and the new test fails without the rules;
+  - browser: refusal with the reason shown, Partner decision, submit and approve;
+  - browser specs: CI configuration 4 passed, local 3 passed;
+  - both acceptance cases unchanged.
+- **Final readiness report:** `docs/FINAL_READINESS_REPORT.md`.

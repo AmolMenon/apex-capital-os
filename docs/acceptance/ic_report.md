@@ -1,6 +1,6 @@
 # Investment Committee Report: Brightleaf Oat Co. (SYNTHETIC acceptance case)
 
-Deal: Brightleaf Oat Co. (SYNTHETIC acceptance case) · report version 1 · generated 2026-12-08T13:08:57.516331Z · generator: evidence_only · evidence pack a670617f7f41
+Deal: Brightleaf Oat Co. (SYNTHETIC acceptance case) · report version 1 · generated 2026-12-08T13:28:00.431856Z · generator: evidence_only · evidence pack 3e97b9087b92
 
 **Recommendation: FURTHER DILIGENCE REQUIRED**
 
@@ -230,18 +230,18 @@ Classification key: Verified fact · Management claim · Third-party claim · An
 - fulfillment_cost FY2025: 468000 (Brightleaf_financials_FY2024_FY2025.xlsx) [E19] _(Verified fact, source_verified)_
 
 ### Ingested financial statements (cell-referenced)
-- gross_profit FY ending 2024-03-31: 630000 USD (unknown, unknown) [F1] _(Management claim)_
-- fulfilment FY ending 2025-03-31: 468000 USD (unknown, unknown) [F2] _(Management claim)_
-- active_customers FY ending 2024-03-31: 30000 (unknown, unknown) [F3] _(Management claim)_
-- cogs FY ending 2024-03-31: 870000 USD (unknown, unknown) [F4] _(Management claim)_
-- gross_profit FY ending 2025-03-31: 1620000 USD (unknown, unknown) [F5] _(Management claim)_
-- net_revenue FY ending 2025-03-31: 3600000 USD (unknown, unknown) [F6] _(Management claim)_
-- cogs FY ending 2025-03-31: 1980000 USD (unknown, unknown) [F7] _(Management claim)_
-- net_income FY ending 2025-03-31: -910000 USD (unknown, unknown) [F8] _(Management claim)_
-- marketing FY ending 2024-03-31: 520000 USD (unknown, unknown) [F9] _(Management claim)_
-- net_revenue FY ending 2024-03-31: 1500000 USD (unknown, unknown) [F10] _(Management claim)_
-- active_customers FY ending 2025-03-31: 58000 (unknown, unknown) [F11] _(Management claim)_
-- new_customers FY ending 2025-03-31: 42000 (unknown, unknown) [F12] _(Management claim)_
+- active_customers FY ending 2025-03-31: 58000 (unknown, unknown) [F1] _(Management claim)_
+- gross_profit FY ending 2025-03-31: 1620000 USD (unknown, unknown) [F2] _(Management claim)_
+- new_customers FY ending 2025-03-31: 42000 (unknown, unknown) [F3] _(Management claim)_
+- new_customers FY ending 2024-03-31: 21000 (unknown, unknown) [F4] _(Management claim)_
+- net_revenue FY ending 2025-03-31: 3600000 USD (unknown, unknown) [F5] _(Management claim)_
+- marketing FY ending 2025-03-31: 1260000 USD (unknown, unknown) [F6] _(Management claim)_
+- marketing FY ending 2024-03-31: 520000 USD (unknown, unknown) [F7] _(Management claim)_
+- net_income FY ending 2024-03-31: -640000 USD (unknown, unknown) [F8] _(Management claim)_
+- fulfilment FY ending 2024-03-31: 210000 USD (unknown, unknown) [F9] _(Management claim)_
+- fulfilment FY ending 2025-03-31: 468000 USD (unknown, unknown) [F10] _(Management claim)_
+- active_customers FY ending 2024-03-31: 30000 (unknown, unknown) [F11] _(Management claim)_
+- repeat_customers FY ending 2024-03-31: 8400 (unknown, unknown) [F12] _(Management claim)_
 
 ### Calculated metrics
 - gross_margin FY2025 = 0.4500 ((revenue - cogs) / revenue) — formula: `(revenue - cogs) / revenue` [E62] _(Analyst calculation, source_verified)_
@@ -665,24 +665,24 @@ Conditions the diligence workflow recorded, which would apply to any later inves
 | E121 | Analyst interpretation | unverified | MKT-S1 (TAM) is a management estimate. The analyst's bottom-up TAM (market model 'default' v1) is 100,800,000 USD, so the claim is 377.0x th | — | — |  |
 | E122 | Analyst interpretation | unverified | MKT-S2 (SAM) is a management estimate. The analyst's bottom-up SAM (market model 'default' v1) is 40,320,000 USD, so the claim is 161.2x the | — | — |  |
 | E123 | Analyst interpretation | unverified | MKT-S3 (SAM) is a management estimate. The analyst's bottom-up SAM (market model 'default' v1) is 40,320,000 USD, so the claim is 126.5x the | — | — |  |
-| F1 | Management claim | unverified | gross_profit FY ending 2024-03-31: 630000 USD (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!B4 | Gross profit (USD) / FY2024 / 630000 |
-| F2 | Management claim | unverified | fulfilment FY ending 2025-03-31: 468000 USD (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!C6 | Fulfilment cost (USD) / FY2025 / 468000 |
-| F3 | Management claim | unverified | active_customers FY ending 2024-03-31: 30000 (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | Customers!B3 | Active customers / FY2024 / 30000 |
-| F4 | Management claim | unverified | cogs FY ending 2024-03-31: 870000 USD (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!B3 | COGS (USD) / FY2024 / 870000 |
-| F5 | Management claim | unverified | gross_profit FY ending 2025-03-31: 1620000 USD (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!C4 | Gross profit (USD) / FY2025 / 1620000 |
-| F6 | Management claim | unverified | net_revenue FY ending 2025-03-31: 3600000 USD (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!C2 | Revenue (USD) / FY2025 / 3600000 |
-| F7 | Management claim | unverified | cogs FY ending 2025-03-31: 1980000 USD (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!C3 | COGS (USD) / FY2025 / 1980000 |
-| F8 | Management claim | unverified | net_income FY ending 2025-03-31: -910000 USD (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!C7 | Net income (USD) / FY2025 / -910000 |
-| F9 | Management claim | unverified | marketing FY ending 2024-03-31: 520000 USD (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!B5 | Marketing spend (USD) / FY2024 / 520000 |
-| F10 | Management claim | unverified | net_revenue FY ending 2024-03-31: 1500000 USD (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!B2 | Revenue (USD) / FY2024 / 1500000 |
-| F11 | Management claim | unverified | active_customers FY ending 2025-03-31: 58000 (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | Customers!C3 | Active customers / FY2025 / 58000 |
-| F12 | Management claim | unverified | new_customers FY ending 2025-03-31: 42000 (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | Customers!C2 | New customers / FY2025 / 42000 |
-| F13 | Management claim | unverified | fulfilment FY ending 2024-03-31: 210000 USD (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!B6 | Fulfilment cost (USD) / FY2024 / 210000 |
-| F14 | Management claim | unverified | repeat_customers FY ending 2024-03-31: 8400 (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | Customers!B4 | Repeat customers / FY2024 / 8400 |
-| F15 | Management claim | unverified | new_customers FY ending 2024-03-31: 21000 (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | Customers!B2 | New customers / FY2024 / 21000 |
-| F16 | Management claim | unverified | net_income FY ending 2024-03-31: -640000 USD (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!B7 | Net income (USD) / FY2024 / -640000 |
-| F17 | Management claim | unverified | repeat_customers FY ending 2025-03-31: 17980 (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | Customers!C4 | Repeat customers / FY2025 / 17980 |
-| F18 | Management claim | unverified | marketing FY ending 2025-03-31: 1260000 USD (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!C5 | Marketing spend (USD) / FY2025 / 1260000 |
+| F1 | Management claim | unverified | active_customers FY ending 2025-03-31: 58000 (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | Customers!C3 | Active customers / FY2025 / 58000 |
+| F2 | Management claim | unverified | gross_profit FY ending 2025-03-31: 1620000 USD (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!C4 | Gross profit (USD) / FY2025 / 1620000 |
+| F3 | Management claim | unverified | new_customers FY ending 2025-03-31: 42000 (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | Customers!C2 | New customers / FY2025 / 42000 |
+| F4 | Management claim | unverified | new_customers FY ending 2024-03-31: 21000 (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | Customers!B2 | New customers / FY2024 / 21000 |
+| F5 | Management claim | unverified | net_revenue FY ending 2025-03-31: 3600000 USD (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!C2 | Revenue (USD) / FY2025 / 3600000 |
+| F6 | Management claim | unverified | marketing FY ending 2025-03-31: 1260000 USD (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!C5 | Marketing spend (USD) / FY2025 / 1260000 |
+| F7 | Management claim | unverified | marketing FY ending 2024-03-31: 520000 USD (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!B5 | Marketing spend (USD) / FY2024 / 520000 |
+| F8 | Management claim | unverified | net_income FY ending 2024-03-31: -640000 USD (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!B7 | Net income (USD) / FY2024 / -640000 |
+| F9 | Management claim | unverified | fulfilment FY ending 2024-03-31: 210000 USD (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!B6 | Fulfilment cost (USD) / FY2024 / 210000 |
+| F10 | Management claim | unverified | fulfilment FY ending 2025-03-31: 468000 USD (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!C6 | Fulfilment cost (USD) / FY2025 / 468000 |
+| F11 | Management claim | unverified | active_customers FY ending 2024-03-31: 30000 (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | Customers!B3 | Active customers / FY2024 / 30000 |
+| F12 | Management claim | unverified | repeat_customers FY ending 2024-03-31: 8400 (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | Customers!B4 | Repeat customers / FY2024 / 8400 |
+| F13 | Management claim | unverified | net_revenue FY ending 2024-03-31: 1500000 USD (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!B2 | Revenue (USD) / FY2024 / 1500000 |
+| F14 | Management claim | unverified | cogs FY ending 2024-03-31: 870000 USD (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!B3 | COGS (USD) / FY2024 / 870000 |
+| F15 | Management claim | unverified | gross_profit FY ending 2024-03-31: 630000 USD (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!B4 | Gross profit (USD) / FY2024 / 630000 |
+| F16 | Management claim | unverified | repeat_customers FY ending 2025-03-31: 17980 (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | Customers!C4 | Repeat customers / FY2025 / 17980 |
+| F17 | Management claim | unverified | net_income FY ending 2025-03-31: -910000 USD (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!C7 | Net income (USD) / FY2025 / -910000 |
+| F18 | Management claim | unverified | cogs FY ending 2025-03-31: 1980000 USD (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!C3 | COGS (USD) / FY2025 / 1980000 |
 | C1 | Analyst calculation | unverified | 29 unique public consumer records collected (14 independent authors; 31 duplicates linked; platforms: {'reddit': 9, 'amazon': 20}); syntheti | Consumer Intelligence Report | §6–7 |  |
 | C2 | Analyst interpretation | unverified | Rule-based sentiment of the public sample: {'positive': 8, 'negative': 5, 'neutral': 6} (net sentiment 0.158); platform ratings: 20 ratings, | Consumer Intelligence Report | §10 |  |
 | C3 | Analyst interpretation | unverified | Complaint theme 'value_pricing': 2 negative of 2 records mentioning it (2 authors; platforms {'reddit': 1, 'amazon': 1}). | reddit record | 2025-02-02 | Too expensive for the quantity. The Oat Milk is fine but not worth the price. |
@@ -767,24 +767,24 @@ Conditions the diligence workflow recorded, which would apply to any later inves
 
 ### B. Financial statements ingested
 
-- F1: gross_profit FY ending 2024-03-31: 630000 USD (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx P&L!B4
-- F2: fulfilment FY ending 2025-03-31: 468000 USD (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx P&L!C6
-- F3: active_customers FY ending 2024-03-31: 30000  (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx Customers!B3
-- F4: cogs FY ending 2024-03-31: 870000 USD (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx P&L!B3
-- F5: gross_profit FY ending 2025-03-31: 1620000 USD (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx P&L!C4
-- F6: net_revenue FY ending 2025-03-31: 3600000 USD (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx P&L!C2
-- F7: cogs FY ending 2025-03-31: 1980000 USD (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx P&L!C3
-- F8: net_income FY ending 2025-03-31: -910000 USD (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx P&L!C7
-- F9: marketing FY ending 2024-03-31: 520000 USD (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx P&L!B5
-- F10: net_revenue FY ending 2024-03-31: 1500000 USD (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx P&L!B2
-- F11: active_customers FY ending 2025-03-31: 58000  (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx Customers!C3
-- F12: new_customers FY ending 2025-03-31: 42000  (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx Customers!C2
-- F13: fulfilment FY ending 2024-03-31: 210000 USD (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx P&L!B6
-- F14: repeat_customers FY ending 2024-03-31: 8400  (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx Customers!B4
-- F15: new_customers FY ending 2024-03-31: 21000  (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx Customers!B2
-- F16: net_income FY ending 2024-03-31: -640000 USD (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx P&L!B7
-- F17: repeat_customers FY ending 2025-03-31: 17980  (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx Customers!C4
-- F18: marketing FY ending 2025-03-31: 1260000 USD (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx P&L!C5
+- F1: active_customers FY ending 2025-03-31: 58000  (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx Customers!C3
+- F2: gross_profit FY ending 2025-03-31: 1620000 USD (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx P&L!C4
+- F3: new_customers FY ending 2025-03-31: 42000  (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx Customers!C2
+- F4: new_customers FY ending 2024-03-31: 21000  (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx Customers!B2
+- F5: net_revenue FY ending 2025-03-31: 3600000 USD (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx P&L!C2
+- F6: marketing FY ending 2025-03-31: 1260000 USD (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx P&L!C5
+- F7: marketing FY ending 2024-03-31: 520000 USD (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx P&L!B5
+- F8: net_income FY ending 2024-03-31: -640000 USD (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx P&L!B7
+- F9: fulfilment FY ending 2024-03-31: 210000 USD (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx P&L!B6
+- F10: fulfilment FY ending 2025-03-31: 468000 USD (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx P&L!C6
+- F11: active_customers FY ending 2024-03-31: 30000  (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx Customers!B3
+- F12: repeat_customers FY ending 2024-03-31: 8400  (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx Customers!B4
+- F13: net_revenue FY ending 2024-03-31: 1500000 USD (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx P&L!B2
+- F14: cogs FY ending 2024-03-31: 870000 USD (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx P&L!B3
+- F15: gross_profit FY ending 2024-03-31: 630000 USD (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx P&L!B4
+- F16: repeat_customers FY ending 2025-03-31: 17980  (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx Customers!C4
+- F17: net_income FY ending 2025-03-31: -910000 USD (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx P&L!C7
+- F18: cogs FY ending 2025-03-31: 1980000 USD (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx P&L!C3
 
 ### C. Consumer evidence
 

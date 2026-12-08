@@ -1,3 +1,5 @@
+> **Superseded** by `docs/FINAL_READINESS_REPORT.md` (2026-12-08). Kept for history.
+
 # Production readiness assessment (sprint stages 1–6)
 
 **Date:** 2026-12-08.

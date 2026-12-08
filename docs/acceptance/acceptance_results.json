@@ -1,7 +1,7 @@
 {
- "started_at": "2026-12-08T13:08:41Z",
+ "started_at": "2026-12-08T13:27:48Z",
  "api": "http://127.0.0.1:8000",
- "deal_id": 36,
+ "deal_id": 38,
  "steps": [
   {
    "step": 1,
@@ -38,7 +38,7 @@
    ],
    "error": null,
    "notes": [],
-   "seconds": 3.9,
+   "seconds": 3.1,
    "passed": true
   },
   {
@@ -96,7 +96,7 @@
     {
      "check": "tax attestation recorded as a new policy version",
      "expected": "{workbook: excl_gst}",
-     "observed": "{'7adc0201-a27b-42ec-a260-03db3aa55206': 'excl_gst'}",
+     "observed": "{'44120b15-a2a5-42ed-b4f0-0abddf185b2f': 'excl_gst'}",
      "passed": true
     },
     {
@@ -199,7 +199,7 @@
     "statements before the diligence run: 0 (the register is built by the diligence run, not at upload)",
     "stage model labels: anthropic/claude-sonnet-5-5, anthropic/red-team-model-test (APEX_LLM_MODE=test: scripted test provider, no external call)"
    ],
-   "seconds": 4.3,
+   "seconds": 3.3,
    "passed": true
   },
   {
@@ -281,7 +281,7 @@
    "notes": [
     "the consumer evidence reaches the diligence memo and the IC pack through the deal's linked consumer company; there is no separate publish step (checked in steps 7 and 9)"
    ],
-   "seconds": 1.5,
+   "seconds": 1.4,
    "passed": true
   },
   {
@@ -333,7 +333,7 @@
    ],
    "error": null,
    "notes": [],
-   "seconds": 4.2,
+   "seconds": 2.2,
    "passed": true
   },
   {
@@ -395,13 +395,13 @@
     {
      "check": "PDF valid",
      "expected": "",
-     "observed": "799229",
+     "observed": "799205",
      "passed": true
     },
     {
      "check": "DOCX valid",
      "expected": "",
-     "observed": "67846",
+     "observed": "67807",
      "passed": true
     },
     {
@@ -479,7 +479,7 @@
    ],
    "error": null,
    "notes": [],
-   "seconds": 4.1,
+   "seconds": 3.6,
    "passed": true
   }
  ],
