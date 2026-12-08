@@ -133,6 +133,15 @@ def _no_real_llm_calls():
     requests.adapters.HTTPAdapter.send = original
 
 
+@pytest.fixture(autouse=True)
+def _reset_login_throttle():
+    """The failed-login throttle (M9) is per process; one test's failures must not lock out another's."""
+    from auth import throttle
+
+    throttle.reset()
+    yield
+
+
 @pytest.fixture(scope="module", autouse=True)
 def _fresh_data_per_module(request):
     """Every postgres-tier module starts from an empty, fully migrated database."""

@@ -344,3 +344,24 @@ governs. No investment policy or threshold changes with this.
   is ready and the dummy key never appears in output; unpriced routes and unsafe limits block; cost estimate).
 - **Waiting on approval:** provider and model, a USD 30 evaluation budget, a key via the secret store, the
   deal-data flag for synthetic cases only, and about 2 hours of blind analyst scoring (§6 of the plan).
+
+### M9: done (2026-12-08), security and privacy review; no deployment
+
+- **Review:** an independent read-only review of the backend, frontend, blueprints and dependencies. Every finding
+  was verified in code before it was fixed. Details and the remaining work are in `docs/SECURITY_ASSESSMENT.md`.
+- **Fixed:**
+  - v1 model calls are now budgeted and ledgered per workspace (they were not);
+  - self-registration is restricted (domain or closed) in staging/production;
+  - the v1 deal-decision record is Partner/Admin only, with server-side approvers; the legacy status label is
+    validated and audited;
+  - failed logins are throttled, and timing is the same for known and unknown accounts;
+  - fail-closed checks on `APP_ENV`, `ENABLE_AUTH` and the JWT algorithm;
+  - a password policy;
+  - API docs hidden in staging/production;
+  - security headers on the API and the web app.
+- **Open, with a plan:** HttpOnly-cookie refresh tokens and revocation, a nonce-based CSP, workspace-scoped roles
+  (Stage 1.6), a shared throttle store, and retiring the v1 upload and model endpoints.
+- **Deployment impact:** both blueprints need `REGISTRATION_ALLOWED_DOMAINS` and `BUDGET_DEFAULT_MONTHLY_COST_USD` set
+  by the owner. Staging refuses to start until they are, by design.
+- **Tests:** `tests/test_security_m9.py`. Two existing production-config fixtures gained the two new required settings;
+  the decision-revision test now runs as a Partner and first checks that an analyst is refused.

@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 from typing import List, Any
 from db.database import get_db
@@ -110,21 +110,38 @@ def read_decision(
 @router.patch("/{decision_id}/status", response_model=DecisionResponse)
 def update_decision_status(
     decision_id: int,
-    status: str,
+    status: str = Query(..., min_length=1, max_length=40, pattern=r"^[A-Za-z][A-Za-z0-9 _-]*$"),
     db: Session = Depends(get_db),
-    decision: Decision = Depends(require_decision_write)
+    decision: Decision = Depends(require_decision_write),
+    current_user: Any = Depends(get_current_active_user),
 ):
-    return crud.update_decision_status(db, decision_id, status)
+    """Legacy workflow label (e.g. Framing, Diligence). It is not an approval: the formal IC decision is recorded
+    against a report version in the v2 IC review. M9: the label is validated and every change is audited."""
+    import json
+    import db.models as db_models
 
-from pydantic import BaseModel
-from typing import Optional
+    previous = decision.status
+    out = crud.update_decision_status(db, decision_id, status)
+    db.add(db_models.DomainEvent(decision_id=decision_id, event_type="DecisionStatusChanged", entity_type="Decision",
+                                 entity_id=decision_id, actor=str(current_user.id),
+                                 metadata_json=json.dumps({"from": previous, "to": status})))
+    db.commit()
+    return out
+
+from pydantic import BaseModel, ConfigDict, Field
+from typing import Literal, Optional
+
+# Roles that may record the deal decision (M9): the same roles that may decide an IC report in the v2 review.
+DECISION_RECORDING_ROLES = ("Partner", "Admin")
+
 
 class HumanDecisionInput(BaseModel):
-    human_final_decision: str
-    human_rationale: str
-    override_reason: Optional[str] = None
-    approvers_json: Optional[str] = None
-    conditions_json: Optional[str] = None
+    model_config = ConfigDict(extra="ignore")
+    human_final_decision: Literal["INVEST", "PASS", "HOLD"]
+    human_rationale: str = Field(min_length=1, max_length=5000)
+    override_reason: Optional[str] = Field(None, max_length=5000)
+    conditions_json: Optional[str] = Field(None, max_length=20000)
+    # approvers_json is no longer accepted from the client: the server records who made the decision.
 
 @router.post("/{decision_id}/human_decision")
 def record_human_decision(
@@ -136,7 +153,11 @@ def record_human_decision(
 ):
     import db.models as db_models
     import json
-    
+
+    if getattr(current_user, "role", None) not in DECISION_RECORDING_ROLES:
+        raise HTTPException(status_code=403, detail="Only a partner or an administrator can record the deal decision.")
+    approvers = json.dumps([{"user_id": current_user.id, "name": getattr(current_user, "name", None),
+                             "role": current_user.role}])
     run = db.query(db_models.ReasoningRun).filter_by(decision_id=decision_id).order_by(db_models.ReasoningRun.start_time.desc()).first()
     ai_recommendation = ""
     ai_confidence = 0
@@ -155,7 +176,7 @@ def record_human_decision(
         human_final_decision=decision_input.human_final_decision,
         human_rationale=decision_input.human_rationale,
         override_reason=decision_input.override_reason,
-        approvers_json=decision_input.approvers_json,
+        approvers_json=approvers,
         conditions_json=decision_input.conditions_json,
     )
     # One record per decision (unique constraint). A second POST previously

@@ -173,7 +173,8 @@ def test_storage_settings_validation(env, ok):
 
 
 PROD = {"APP_ENV": "production", "ENABLE_AUTH": True, "ENABLE_WORKSPACES": True, "CORS_ORIGINS": "https://app.example.test",
-        "JWT_SECRET_KEY": "x" * 40, "APEX_LLM_MODE": "live"}
+        "JWT_SECRET_KEY": "x" * 40, "APEX_LLM_MODE": "live", "REGISTRATION_MODE": "closed",
+        "BUDGET_DEFAULT_MONTHLY_COST_USD": 50.0}   # M9: both required in production
 
 
 def test_local_storage_and_plain_http_endpoints_refused_in_production():

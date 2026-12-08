@@ -50,6 +50,13 @@ services:
         sync: false # Must be set to the frontend URL manually
       - key: JWT_SECRET_KEY
         sync: false # must be a unique secret of at least 32 characters
+      # M9: required in staging/production (the service refuses to start without them).
+      - key: REGISTRATION_MODE
+        value: domain
+      - key: REGISTRATION_ALLOWED_DOMAINS
+        sync: false # comma-separated firm email domains
+      - key: BUDGET_DEFAULT_MONTHLY_COST_USD
+        sync: false # default monthly cost cap per workspace (USD), chosen by the owner
       - key: GEMINI_API_KEY
         sync: false
       - key: OPENAI_API_KEY
@@ -96,6 +103,13 @@ services:
         sync: false
       - key: JWT_SECRET_KEY
         sync: false
+      # M9: required in staging/production (the service refuses to start without them).
+      - key: REGISTRATION_MODE
+        value: domain
+      - key: REGISTRATION_ALLOWED_DOMAINS
+        sync: false # comma-separated firm email domains
+      - key: BUDGET_DEFAULT_MONTHLY_COST_USD
+        sync: false # default monthly cost cap per workspace (USD), chosen by the owner
       - key: ANTHROPIC_API_KEY
         sync: false
 

@@ -311,6 +311,16 @@ def test_failed_adaptive_run_is_marked_failed_and_does_not_block_retry(client):
 def test_human_decision_can_be_revised(client):
     t = _tokens(client, "ic@p0.io")
     did = _deal(client, t)["id"]
+    # M9: a self-registered analyst may not record the deal decision; a partner may, and may revise it.
+    r = client.post(f"/api/v1/decisions/{did}/human_decision", headers=_h(t),
+                    json={"human_final_decision": "PASS", "human_rationale": "because"})
+    assert r.status_code == 403, r.text
+    from tests.conftest import TestingSessionLocal
+    import db.models as m
+    s = TestingSessionLocal()
+    s.query(m.User).filter_by(email="ic@p0.io").update({"role": "Partner"})
+    s.commit()
+    s.close()
     for verdict in ("PASS", "INVEST"):
         r = client.post(f"/api/v1/decisions/{did}/human_decision", headers=_h(t),
                         json={"human_final_decision": verdict, "human_rationale": "because"})
@@ -390,7 +400,8 @@ def test_connector_loop_yields_even_when_connectors_fail(monkeypatch):
 # --------------------------------------------------------------------------- configuration guards
 def test_production_rejects_test_llm_mode_and_demo_connectors():
     base = dict(_env_file=None, APP_ENV="production", ENABLE_AUTH=True, ENABLE_WORKSPACES=True,
-                CORS_ORIGINS="https://app.example", JWT_SECRET_KEY="x" * 40, APEX_LLM_MODE="live")
+                CORS_ORIGINS="https://app.example", JWT_SECRET_KEY="x" * 40, APEX_LLM_MODE="live",
+                REGISTRATION_MODE="closed", BUDGET_DEFAULT_MONTHLY_COST_USD=50.0)   # M9: both required
     Settings(**base)  # valid
     with pytest.raises(ValueError):
         Settings(**{**base, "APEX_LLM_MODE": "test"})

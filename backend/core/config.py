@@ -128,6 +128,15 @@ class Settings(BaseSettings):
 
     ENABLE_AUTH: bool = False
     ENABLE_WORKSPACES: bool = False
+    # Self-registration (M9). "open": anyone may register (development/test only). "domain": only emails at
+    # REGISTRATION_ALLOWED_DOMAINS (comma-separated, e.g. "example.com"). "closed": no self-registration; accounts
+    # are created by an operator. Staging/production refuse "open".
+    REGISTRATION_MODE: str = "open"
+    REGISTRATION_ALLOWED_DOMAINS: str = ""
+    # Failed-login throttle (M9): after this many failures for one account or one client address inside the window,
+    # further attempts are refused with 429 until the window passes. Per process.
+    LOGIN_MAX_FAILURES: int = 5
+    LOGIN_FAILURE_WINDOW_SECONDS: int = 900
 
     MAX_UPLOAD_BYTES: int = 25 * 1024 * 1024
 
@@ -218,6 +227,33 @@ class Settings(BaseSettings):
 
     def ci_author_key_secure(self) -> bool:
         return not self.CI_AUTHOR_HMAC_KEY.startswith("dev-only") and len(self.CI_AUTHOR_HMAC_KEY) >= 32
+
+    def registration_domains(self) -> set[str]:
+        return {d.strip().lower().lstrip("@") for d in self.REGISTRATION_ALLOWED_DOMAINS.split(",") if d.strip()}
+
+    @model_validator(mode='after')
+    def validate_security(self) -> 'Settings':
+        """M9: fail closed on settings that would weaken authentication or spending controls."""
+        if self.APP_ENV not in ("development", "test", "staging", "production"):
+            raise ValueError("APP_ENV must be development, test, staging or production")
+        if not self.ENABLE_AUTH and self.APP_ENV not in ("development", "test"):
+            raise ValueError("ENABLE_AUTH=False is only permitted when APP_ENV is development or test")
+        if self.JWT_ALGORITHM not in ("HS256", "HS384", "HS512"):
+            raise ValueError("JWT_ALGORITHM must be HS256, HS384 or HS512")
+        if self.REGISTRATION_MODE not in ("open", "domain", "closed"):
+            raise ValueError("REGISTRATION_MODE must be 'open', 'domain' or 'closed'")
+        if self.REGISTRATION_MODE == "domain" and not self.registration_domains():
+            raise ValueError("REGISTRATION_MODE=domain requires REGISTRATION_ALLOWED_DOMAINS")
+        if self.LOGIN_MAX_FAILURES < 1 or self.LOGIN_FAILURE_WINDOW_SECONDS < 1:
+            raise ValueError("LOGIN_MAX_FAILURES and LOGIN_FAILURE_WINDOW_SECONDS must be positive")
+        if self.APP_ENV in ("staging", "production"):
+            if self.REGISTRATION_MODE == "open":
+                raise ValueError("REGISTRATION_MODE=open is not permitted in staging/production; use 'domain' or "
+                                 "'closed'")
+            if self.APEX_LLM_MODE == "live" and not (self.BUDGET_DEFAULT_MONTHLY_COST_USD or 0) > 0:
+                raise ValueError("live LLM mode in staging/production requires BUDGET_DEFAULT_MONTHLY_COST_USD > 0 "
+                                 "(a workspace without its own budget would otherwise be uncapped)")
+        return self
 
     @model_validator(mode='after')
     def validate_staging_production(self) -> 'Settings':

@@ -173,14 +173,44 @@ class GatewayLLMProvider(BaseLLMProvider):
     def __init__(self, gateway: LLMGateway, purpose: str = "default"):
         self._gateway = gateway
         self._purpose = purpose
+        self._budget = None
+        self._recorder = None
+
+    def bind_workspace(self, workspace_id: int, session_factory, clock=None) -> "GatewayLLMProvider":
+        """M9: every v1 call is reserved against the workspace's monthly budget before it is sent and recorded in
+        the llm_calls ledger (job_id empty), exactly as v2 agent calls are."""
+        from agent_runtime.budget import WorkspaceBudgetGuard
+        from datetime import datetime, timezone
+
+        now = clock or (lambda: datetime.now(timezone.utc))
+        self._budget = WorkspaceBudgetGuard(session_factory, workspace_id)
+
+        def record(rec) -> None:
+            from db.models import LLMCall
+
+            db = session_factory()
+            try:
+                db.add(LLMCall(workspace_id=workspace_id, job_id=None, provider=rec.provider, model=rec.model,
+                               purpose=rec.purpose, attempt=rec.attempt, status=rec.status,
+                               input_tokens=rec.usage.input_tokens, output_tokens=rec.usage.output_tokens,
+                               cost_usd=rec.cost_usd, latency_ms=rec.latency_ms, created_at=now()))
+                db.commit()
+            finally:
+                db.close()
+
+        self._recorder = record
+        return self
+
+    def _generate(self, req: LLMRequest):
+        return self._gateway.generate(req, recorder=self._recorder, budget=self._budget)
 
     def generate_structured(self, system_prompt, user_prompt, schema, model_name=None, **kwargs):
-        r = self._gateway.generate(LLMRequest(system=system_prompt, prompt=user_prompt, json_schema=schema or {},
-                                              purpose=self._purpose, model=model_name))
+        r = self._generate(LLMRequest(system=system_prompt, prompt=user_prompt, json_schema=schema or {},
+                                      purpose=self._purpose, model=model_name))
         return r.data, {"input": r.usage.input_tokens, "output": r.usage.output_tokens, "latency_ms": r.latency_ms,
                         "provider": r.provider, "model": r.model, "cost_usd": r.cost_usd}
 
     def generate_text(self, system_prompt, user_prompt, model_name=None):
-        r = self._gateway.generate(LLMRequest(system=system_prompt, prompt=user_prompt, purpose=self._purpose,
-                                              model=model_name))
+        r = self._generate(LLMRequest(system=system_prompt, prompt=user_prompt, purpose=self._purpose,
+                                      model=model_name))
         return r.data, {"input": r.usage.input_tokens, "output": r.usage.output_tokens, "latency_ms": r.latency_ms}

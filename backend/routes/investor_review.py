@@ -5,6 +5,7 @@ from auth.dependencies import require_decision_access, require_decision_write
 from db.database import get_db
 from db.models import Decision
 from services.investor_review_service import InvestorReviewService
+from routes._llm import decision_llm_provider
 from services.llm_provider import BaseLLMProvider, get_llm_provider
 
 router = APIRouter()
@@ -15,7 +16,7 @@ def run_investor_review(
     decision_id: int,
     db: Session = Depends(get_db),
     decision: Decision = Depends(require_decision_write),
-    llm: BaseLLMProvider = Depends(get_llm_provider),
+    llm: BaseLLMProvider = Depends(decision_llm_provider),
 ):
     # Previously this silently used a canned test memo (about an unrelated
     # company) whenever APEX_LLM_MODE != "live". Now an unconfigured LLM is an

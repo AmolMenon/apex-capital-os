@@ -28,11 +28,28 @@ from core.config import settings
 # head`), in every environment. The application never issues DDL at start-up:
 # it must be able to run as a role without CREATE privileges (Phase 1, Stage 1.0a).
 
+_public_docs = settings.APP_ENV in ("development", "test")   # M9: no API schema or docs UI in staging/production
 app = FastAPI(
     title="Apex Decision Intelligence OS API",
     version="5.0.0",
     description="Production-grade API for Apex Decision Intelligence OS, a universal platform for high-stakes decisions.",
+    openapi_url="/openapi.json" if _public_docs else None,
+    docs_url="/docs" if _public_docs else None,
+    redoc_url="/redoc" if _public_docs else None,
 )
+
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    """M9: conservative headers on every API response (the API serves JSON and file downloads, never HTML pages)."""
+    response = await call_next(request)
+    h = response.headers
+    h.setdefault("X-Content-Type-Options", "nosniff")
+    h.setdefault("X-Frame-Options", "DENY")
+    h.setdefault("Referrer-Policy", "no-referrer")
+    if settings.APP_ENV in ("staging", "production"):
+        h.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+    return response
 
 # Parse CORS origins
 cors_origins = [origin.strip() for origin in settings.CORS_ORIGINS.split(",")] if settings.CORS_ORIGINS else []

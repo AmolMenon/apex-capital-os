@@ -11,6 +11,7 @@ import database.crud as crud
 from schemas.evidence import EvidenceCreate, EvidenceResponse
 import db.models as db_models
 from services.ingestion_service import IngestionService
+from routes._llm import decision_llm_provider
 from services.llm_provider import BaseLLMProvider, get_llm_provider
 from core.config import settings
 
@@ -102,7 +103,7 @@ def extract_claims(
     limit: Optional[int] = Query(None, ge=1, description="Maximum chunks to process (default: all remaining)"),
     db: Session = Depends(get_db),
     decision: Decision = Depends(require_decision_write),
-    llm: BaseLLMProvider = Depends(get_llm_provider),
+    llm: BaseLLMProvider = Depends(decision_llm_provider),
 ):
     from services.extraction_service import ExtractionService
 

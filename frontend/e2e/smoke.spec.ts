@@ -4,7 +4,7 @@ const unique = Date.now();
 const email = `smoke-${unique}@example.com`;
 const password = "Smoke-test-123";
 
-test("register → create deal → upload → extract claims → record IC decision", async ({ page }) => {
+test("register → create deal → upload → extract claims → decision recording limited to partners", async ({ page }) => {
   // Register (logs in automatically) and land on the briefing page.
   await page.goto("/register");
   await page.getByLabel("Full Name").fill("Smoke Tester");
@@ -35,15 +35,11 @@ test("register → create deal → upload → extract claims → record IC decis
   await expect(page.getByText("deck.txt")).toBeVisible();
   await expect(page.getByRole("heading", { name: /Extracted claims \([1-9]\d*\)/ })).toBeVisible();
 
-  // Record, then revise, an IC decision.
-  await page.getByLabel("Decision", { exact: true }).selectOption("PASS");
-  await page.getByLabel("Rationale").fill("Too early.");
-  await page.getByRole("button", { name: "Record decision" }).click();
-  await expect(page.getByText(/Current: PASS/)).toBeVisible();
-  await page.getByLabel("Decision", { exact: true }).selectOption("INVEST");
-  await page.getByLabel("Rationale").fill("Strong retention evidence.");
-  await page.getByRole("button", { name: "Revise decision" }).click();
-  await expect(page.getByText(/Current: INVEST/)).toBeVisible();
+  // M9: a self-registered user is an analyst, and only a partner or an administrator may record the deal decision
+  // (the API refuses it too; recording and revising as a partner is covered by backend/tests/test_security_m9.py and
+  // test_phase0_regressions.py). The analyst sees why, and no form that would fail.
+  await expect(page.getByTestId("decision-not-permitted")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Record decision" })).toHaveCount(0);
 
   // Pipeline lists the deal; sign out returns to login.
   await page.getByRole("link", { name: "Deals" }).click();

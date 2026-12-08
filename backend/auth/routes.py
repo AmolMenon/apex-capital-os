@@ -1,8 +1,11 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 from typing import Any
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, field_validator
+
+from auth import throttle
+from core.config import settings
 
 from db.database import get_db
 from db.models import RoleEnum, User
@@ -30,6 +33,19 @@ class UserCreate(BaseModel):
     password: str
     name: str
 
+    @field_validator("password")
+    @classmethod
+    def _password_policy(cls, v: str) -> str:
+        # bcrypt only uses the first 72 bytes (and the installed version refuses longer input outright)
+        if len(v) < 8 or len(v.encode("utf-8")) > 72:
+            raise ValueError("password must be 8 to 72 bytes long")
+        return v
+
+
+# A real bcrypt hash of a random string: verifying against it for unknown emails keeps the response time the same
+# whether or not the account exists.
+_DUMMY_HASH = get_password_hash("apex-dummy-password-for-timing")
+
 
 class RefreshRequest(BaseModel):
     refresh_token: str
@@ -48,12 +64,20 @@ class UserResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 @router.post("/login", response_model=TokenResponse)
-def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)) -> Any:
+def login(request: Request, form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)) -> Any:
     """
-    OAuth2 compatible token login, get an access token for future requests
+    OAuth2 compatible token login, get an access token for future requests.
+    Failed attempts are throttled per account and per client address (auth/throttle.py).
     """
+    ip = request.client.host if request.client else "unknown"
+    wait = throttle.blocked(form_data.username, ip, settings)
+    if wait:
+        raise HTTPException(status_code=429, detail="Too many failed sign-in attempts. Try again later.",
+                            headers={"Retry-After": str(wait)})
     user = db.query(User).filter(User.email == form_data.username).first()
-    if not user or not verify_password(form_data.password, user.hashed_password):
+    ok = verify_password(form_data.password, user.hashed_password if user else _DUMMY_HASH)
+    if not user or not ok:
+        throttle.failed(form_data.username, ip)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect email or password",
@@ -61,7 +85,7 @@ def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depend
         )
     if not user.is_active:
         raise HTTPException(status_code=400, detail="Inactive user")
-
+    throttle.succeeded(form_data.username)
     return _issue_tokens(user)
 
 
@@ -86,8 +110,14 @@ def refresh_tokens(body: RefreshRequest, db: Session = Depends(get_db)) -> Any:
 @router.post("/register", response_model=UserResponse)
 def register(user_in: UserCreate, db: Session = Depends(get_db)) -> Any:
     """
-    Create new user. (In production, this would be admin-only or invite-only)
+    Self-registration, governed by REGISTRATION_MODE (M9): "open" (development/test only), "domain" (only the
+    configured email domains) or "closed" (accounts are created by an operator).
     """
+    mode = settings.REGISTRATION_MODE
+    domain = user_in.email.rsplit("@", 1)[-1].strip().lower() if "@" in user_in.email else ""
+    if mode == "closed" or (mode == "domain" and domain not in settings.registration_domains()):
+        raise HTTPException(status_code=403, detail="Self-registration is not available for this address. "
+                                                    "Ask an administrator for an account.")
     user = db.query(User).filter(User.email == user_in.email).first()
     if user:
         raise HTTPException(

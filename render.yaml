@@ -38,6 +38,16 @@ services:
         sync: false # Must be set to the frontend URL manually
       - key: JWT_SECRET_KEY
         sync: false # must be a unique secret of at least 32 characters
+      # M9: self-registration only for the firm's email domain(s); the API refuses to start until the domain is set.
+      # Elevated roles are still granted by an operator (backend/scripts/set_user_role.py).
+      - key: REGISTRATION_MODE
+        value: domain
+      - key: REGISTRATION_ALLOWED_DOMAINS
+        sync: false # comma-separated, e.g. "fund.example"
+      # M9: live model mode needs a default monthly cost cap per workspace (USD). Chosen by the owner; the API
+      # refuses to start without it.
+      - key: BUDGET_DEFAULT_MONTHLY_COST_USD
+        sync: false
       - key: GEMINI_API_KEY
         sync: false
       - key: OPENAI_API_KEY

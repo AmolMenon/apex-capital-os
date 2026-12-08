@@ -20,6 +20,7 @@ import { ApiError, errorMessage } from "@/lib/apiClient";
 import { formatDateTime } from "@/lib/format";
 import { ErrorNotice } from "@/components/NotYetAvailable";
 import { Button } from "@/components/ui/button";
+import { useAuth } from "@/context/AuthContext";
 import type { Claim, Deal, EvidenceItem, WorkQueueItem } from "@/types";
 
 /**
@@ -248,7 +249,12 @@ export default function DealWorkspacePage() {
   );
 }
 
+// Who may record the deal decision (the server enforces the same rule; M9).
+const DECISION_ROLES = ["Partner", "Admin"];
+
 function IcDecisionPanel({ dealId, current, onSaved }: { dealId: string; current: HumanDecisionRecord | null; onSaved: () => Promise<void> }) {
+  const { user } = useAuth();
+  const canRecord = !!user && DECISION_ROLES.includes(user.role);
   const [verdict, setVerdict] = useState("INVEST");
   const [rationale, setRationale] = useState("");
   const [saving, setSaving] = useState(false);
@@ -286,6 +292,11 @@ function IcDecisionPanel({ dealId, current, onSaved }: { dealId: string; current
       ) : (
         <p className="text-sm text-muted-foreground">No decision recorded.</p>
       )}
+      {!canRecord ? (
+        <p className="text-sm text-muted-foreground" data-testid="decision-not-permitted">
+          Only a partner or an administrator can record the deal decision.
+        </p>
+      ) : (
       <form onSubmit={save} className="flex flex-col gap-2 max-w-xl">
         <label htmlFor="ic-verdict" className="text-sm font-medium">Decision</label>
         <select id="ic-verdict" value={verdict} onChange={(e) => setVerdict(e.target.value)} className="rounded-md border border-border bg-background px-3 py-2 text-sm">
@@ -300,6 +311,7 @@ function IcDecisionPanel({ dealId, current, onSaved }: { dealId: string; current
           {message && <span role="status" className="text-sm text-muted-foreground">{message}</span>}
         </div>
       </form>
+      )}
     </section>
   );
 }
