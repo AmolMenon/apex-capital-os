@@ -14,7 +14,8 @@ Enforced for every request (tests prove each rule):
 * robots.txt (Protego) for allowlisted web sources, including Crawl-delay.
 * Per-host token bucket (shared, in the database) and a circuit breaker that opens
   after repeated 401/403/429/5xx responses.
-* Retry-After honoured; bounded backoff; response size cap; timeout.
+* Retry-After honoured; bounded backoff; response size cap; a per-read timeout and a total
+  deadline per request (a slow server cannot hold a request open indefinitely).
 * No proxies (environment ignored), no cookies, no Cookie/Proxy-Authorization headers,
   no login flows. Authorization is accepted only from a named secret for sources whose
   catalog entry requires an API key or the company's own OAuth token.
@@ -25,6 +26,7 @@ from __future__ import annotations
 import ipaddress
 import logging
 import socket
+import threading
 import time
 from dataclasses import dataclass, field
 from datetime import timedelta
@@ -133,15 +135,27 @@ class _PinnedAdapter(HTTPAdapter):
         base = pool.__dict__.get("_apex_base_cls") or pool.ConnectionCls
         pool._apex_base_cls = base
         ip = self.pins.get(host)
-        pool.ConnectionCls = _pinned_connection_cls(base, ip) if ip else base
+        pool.ConnectionCls = _pinned_connection_cls(base, ip)
         return pool
 
 
-def _pinned_connection_cls(base, ip: str):
+# Sockets opened by the request running on this thread, so its deadline watchdog can end it (see _send).
+_open_sockets = threading.local()
+
+
+def _pinned_connection_cls(base, ip: Optional[str]):
+    """Connect to the vetted address (when pinned) and record the socket for the deadline watchdog."""
     class Pinned(base):
         def _new_conn(self):
-            return _u3conn.create_connection((ip, self.port), self.timeout, source_address=self.source_address,
-                                             socket_options=self.socket_options)
+            if ip:
+                sock = _u3conn.create_connection((ip, self.port), self.timeout, source_address=self.source_address,
+                                                 socket_options=self.socket_options)
+            else:
+                sock = super()._new_conn()
+            reg = getattr(_open_sockets, "items", None)
+            if reg is not None:
+                reg.append(sock)
+            return sock
     return Pinned
 
 
@@ -382,20 +396,60 @@ class PoliteFetcher:
             db.close()
 
     def _send(self, url, params, headers, method="GET", data=None) -> Response:
+        """One request, bounded twice: each read waits at most CI_REQUEST_TIMEOUT_SECONDS, and the whole request
+        (connect, headers and body) at most CI_REQUEST_DEADLINE_SECONDS. A server that sends a byte just before each
+        read timeout would otherwise hold the request open indefinitely. At the deadline a watchdog shuts the
+        request's sockets down, which ends any blocked read at once."""
+        sockets: list = []
+        expired = threading.Event()
+
+        def _expire():
+            expired.set()
+            for sock in list(sockets):
+                try:
+                    sock.shutdown(socket.SHUT_RDWR)
+                except OSError:
+                    pass
+
+        _open_sockets.items = sockets
+        watchdog = threading.Timer(settings.CI_REQUEST_DEADLINE_SECONDS, _expire)
+        watchdog.daemon = True
+        watchdog.start()
+        try:
+            return self._send_once(url, params, headers, method, data, sockets, expired)
+        finally:
+            watchdog.cancel()
+            _open_sockets.items = None
+
+    def _send_once(self, url, params, headers, method, data, sockets, expired) -> Response:
         try:
             r = self._session.request(method, url, params=params, data=data, headers=headers,
                                       timeout=settings.CI_REQUEST_TIMEOUT_SECONDS, allow_redirects=False,
                                       stream=True)
         except requests.RequestException as exc:
+            if expired.is_set():
+                raise AccessFailed("deadline_exceeded") from None
             # requests' messages embed the full URL (query strings may hold API keys): drop them
             raise AccessFailed("network_error:" + type(exc).__name__) from None
+        conn = getattr(r.raw, "_connection", None)          # a pooled connection opened by an earlier request
+        if conn is not None and getattr(conn, "sock", None) is not None:
+            sockets.append(conn.sock)
+            if expired.is_set():
+                _shutdown(conn.sock)
         try:
             chunks, size = [], 0
-            for chunk in r.iter_content(65536):
-                size += len(chunk)
-                if size > settings.CI_MAX_RESPONSE_BYTES:
-                    raise PolicyBlocked("response_too_large")
-                chunks.append(chunk)
+            try:
+                for chunk in r.iter_content(65536):
+                    size += len(chunk)
+                    if size > settings.CI_MAX_RESPONSE_BYTES:
+                        raise PolicyBlocked("response_too_large")
+                    chunks.append(chunk)
+            except (requests.RequestException, OSError) as exc:
+                if expired.is_set():
+                    raise AccessFailed("deadline_exceeded") from None
+                raise AccessFailed("network_error:" + type(exc).__name__) from None
+            if expired.is_set():                            # the body ended because the watchdog cut it
+                raise AccessFailed("deadline_exceeded")
         finally:
             r.close()
         if 300 <= r.status_code < 400:   # redirects are not followed: they could leave the approved scope
@@ -415,6 +469,13 @@ class PoliteFetcher:
         if self.scope.obey_robots:
             self._check_robots(parts)
         self._acquire(parts.netloc.lower())
+
+
+def _shutdown(sock) -> None:
+    try:
+        sock.shutdown(socket.SHUT_RDWR)
+    except OSError:
+        pass
 
 
 def _redact(url: str) -> str:

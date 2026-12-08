@@ -120,6 +120,8 @@ def start_run(db, decision: Decision, user, connector_key: str, query: dict, *, 
             page_no += 1
             run.cost_usd = (run.cost_usd or Decimal(0)) + Decimal(str(page.cost_usd))
             _log(run, "page", page=page_no, items=len(page.items), next_cursor=page.cursor, note=page.note)
+            if page.not_fetched:                 # counted so the run cannot read as complete (M10)
+                _count(run, "not_fetched", page.not_fetched)
             for raw in page.items:
                 if taken >= max_items:
                     break
@@ -136,7 +138,10 @@ def start_run(db, decision: Decision, user, connector_key: str, query: dict, *, 
         status = "refused" if e.code == "policy_blocked" and not (run.counts or {}).get("stored") else (
             "partial" if (run.counts or {}).get("stored") else "failed")
         return _finish(db, run, status, f"{e.code}: {e.detail}")
-    failed = (run.counts or {}).get("failed", 0)
+    failed = (run.counts or {}).get("failed", 0) + (run.counts or {}).get("not_fetched", 0)
+    if failed and not (run.counts or {}).get("stored"):
+        return _finish(db, run, "failed", "nothing collected: " + "; ".join(
+            str(e.get("note")) for e in (run.log or []) if e.get("note"))[:500])
     return _finish(db, run, "partial" if failed else "succeeded", None)
 
 

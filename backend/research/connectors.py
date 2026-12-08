@@ -54,6 +54,7 @@ class Page:
     cursor: Optional[str]          # next page, or None
     cost_usd: float = 0.0
     note: Optional[str] = None
+    not_fetched: int = 0           # listed items the connector could not or would not fetch (reasons in note)
 
 
 CATALOG = [
@@ -130,6 +131,13 @@ class OfflineFixtureConnector:
                          licence=i.get("licence"), claims=list(i.get("claims") or []), data_status="synthetic")
 
 
+# Refusals that concern one page, not the run's scope or safety: that URL is skipped and logged, the others are
+# still fetched. Every other policy refusal (live collection disabled, a host outside the allowlist, an internal
+# destination, a bad scheme, credentials in a URL) stops the whole run.
+PER_URL_REFUSALS = frozenset({"robots_disallow", "robots_unavailable", "response_too_large", "redirect_not_followed",
+                              "circuit_open"})
+
+
 class WebPageConnector:
     """Analyst-listed URLs, fetched politely. Scope and approval are enforced by PoliteFetcher itself."""
     key = "web_page"
@@ -152,7 +160,10 @@ class WebPageConnector:
                 try:
                     r = self.fetcher.get(url)
                 except PolicyBlocked as e:
-                    raise ConnectorError("policy_blocked", f"{e.code}: {e}") from None
+                    if e.code not in PER_URL_REFUSALS:   # scope and safety: the whole run stops
+                        raise ConnectorError("policy_blocked", f"{e.code}: {e}") from None
+                    notes.append(f"{url}: not fetched ({e.code})")   # this page only; it is never fetched
+                    continue
                 except AccessFailed as e:
                     notes.append(f"{url}: {e}")
                     continue
@@ -163,7 +174,8 @@ class WebPageConnector:
                 items.append(RawSource(source_type=stype, url=r.url, title=title or url, content=txt,
                                        publisher=urlsplit(r.url).hostname, data_status="live"))
             nxt = start + page_size
-            yield Page(items=items, cursor=str(nxt) if nxt < len(urls) else None, note="; ".join(notes) or None)
+            yield Page(items=items, cursor=str(nxt) if nxt < len(urls) else None, note="; ".join(notes) or None,
+                       not_fetched=len(notes))
 
 
 def _html_text(html: str) -> tuple[str, str]:

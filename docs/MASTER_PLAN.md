@@ -366,6 +366,21 @@ governs. No investment policy or threshold changes with this.
 - **Tests:** `tests/test_security_m9.py`. Two existing production-config fixtures gained the two new required settings;
   the decision-revision test now runs as a Partner and first checks that an analyst is refused.
 
+### M10: done (2026-12-08), research pipeline end to end with mock collection; no live collection
+
+- **Tested:** data room, then offline and web research (loopback mock web), analyst rejection, a diligence run and
+  an IC report, all on one deal (`backend/tests/test_research_pipeline_e2e.py`). Details are in
+  `docs/RESEARCH_PIPELINE.md`.
+- **Found and fixed:**
+  - R1 (high): the IC report cited figures from analyst-excluded documents;
+  - R2: one page's `robots.txt` refusal stopped a whole web run;
+  - R3: a run with unfetched pages said `succeeded`;
+  - R4: no total request deadline (closes L6 of M9).
+
+  Each fix has a test. The R1 test fails against the old code.
+- **Waiting on approval:** (A) a first live web research run of at most 5 public pages on a synthetic test deal, no
+  fees; (B) the prepared 10-record, 0.05 USD Reddit collection. Both are in §4 of `docs/RESEARCH_PIPELINE.md`.
+
 ### M11: done (2026-12-08), a fictional Indian consumer case; synthetic only
 
 - **Case:** Tarangi Millet Foods Pvt. Ltd., entirely fictional. It has a ₹-lakh workbook net of GST, an April–March

@@ -39,7 +39,7 @@ Every fix has a regression test in `backend/tests/test_security_m9.py`.
 | L3 | Low | `/docs` and `/openapi.json` were public in production. | **Fixed** | Served only in development/test. |
 | L4 | Low | v1 PDF parsing has no page or time limit, only the 25 MB cap. | Open | The v1 upload path is legacy; v2 document intelligence has unit, segment and zip limits. Retire v1 upload (§3). |
 | L5 | Low | Users are hard-deleted (`DELETE /users`); the admin create/update schemas are empty. | Open | Not exploitable (Admin only). Deactivate instead of deleting (§3). |
-| L6 | Low | The fetcher timeout is per read, not a total deadline. | Open | Size is capped; live collection is disabled. Add a total deadline before live collection is enabled (M10). |
+| L6 | Low | The fetcher timeout is per read, not a total deadline. | **Fixed (M10)** | `CI_REQUEST_DEADLINE_SECONDS` (60 s) bounds each request end to end; a watchdog shuts the sockets at the deadline. Tests cover slow headers and a slow body (`docs/RESEARCH_PIPELINE.md`). |
 | D1 | Info | `formerly` and `frostwork` are pinned without being imported. | **Not a finding** | The installed package metadata shows both are dependencies of Scrapy (and `frostwork` also of `w3lib`). |
 | D2 | Info | Pins have no hashes. | Open | Add `--require-hashes` when the lock script is next run (§3). |
 
@@ -88,8 +88,7 @@ These were checked in code during the review and are unchanged.
 3. **Workspace-scoped roles** (Phase 1 Stage 1.6, M5): authorise on membership, not on the global role.
 4. **A shared login-throttle store** (database or cache). The current throttle is per process.
 5. **Retire the v1 upload and model endpoints** in favour of v2 (L4). Until then they are budgeted and ledgered.
-6. **Soft-delete users** (L5). **Hash-pinned requirements** (D2). **A total fetch deadline** (L6, before live
-   collection).
+6. **Soft-delete users** (L5). **Hash-pinned requirements** (D2).
 
 ## 4. Deployment changes this requires (no deployment was made)
 

@@ -84,10 +84,14 @@ def build(db, workspace_id: int, decision_id: int) -> dict:
              .order_by(FinFact.fact_key, FinFact.version_no.desc()).all())
     seen, fn = set(), 0
     docs = {x.id: x for x in db.query(DocDocument).filter_by(decision_id=decision_id)}
+    from docintel.exclusions import excluded_ids
+    gone = excluded_ids(db, workspace_id, set(docs)) if docs else set()   # analyst-excluded documents (M10)
     for f in facts:
         if f.fact_key in seen:
             continue
         seen.add(f.fact_key)
+        if f.document_id in gone:            # same rule as the finance store: an excluded document is not used
+            continue
         fn += 1
         doc = docs.get(f.document_id)
         cls = "verified_fact" if f.source_tier == "record" and f.audit_status == "audited" else (
@@ -206,7 +210,7 @@ def build(db, workspace_id: int, decision_id: int) -> dict:
     for doc in docs.values():
         v = (db.query(DocVersion).filter_by(document_id=doc.id).order_by(DocVersion.version_no.desc()).first())
         documents.append({"filename": doc.filename, "provenance": doc.provenance, "version": v.version_no if v else None,
-                          "status": v.status if v else None})
+                          "status": v.status if v else None, "excluded": doc.id in gone})
     pack = {"deal": {"id": decision_id, "title": d.title if d else None, "company": subj.name if subj else None},
             "documents": sorted(documents, key=lambda x: x["filename"]), "items": items, "memo": memo,
             "consumer": consumer, "counts": {"evidence_store": n, "financial_facts": fn,

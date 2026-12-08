@@ -13,7 +13,7 @@ none may be run without separate approval.
 | Connector | Status | What it does |
 |---|---|---|
 | `offline_fixture` | implemented | Reads synthetic packs from `research/fixtures/*.json`, in pages. No network, no cost. Refused outside development and test. |
-| `web_page` | implemented, **never run live** | Fetches analyst-listed URLs through the consumer-intelligence `PoliteFetcher`: no cookies or login, robots.txt obeyed, per-host rate limit, and destinations re-checked on every request. External hosts are refused until live collection is approved (`CI_LIVE_COLLECTION=enabled` plus a recorded approval timestamp) and the host is on the run's allowlist. In development and test it reaches loopback hosts only. |
+| `web_page` | implemented, **never run live** | Fetches analyst-listed URLs through the consumer-intelligence `PoliteFetcher`: no cookies or login, robots.txt obeyed, per-host rate limit, and destinations re-checked on every request. External hosts are refused until live collection is approved (`CI_LIVE_COLLECTION=enabled` plus a recorded approval timestamp) and the host is on the run's allowlist. In development and test it reaches loopback hosts only. A page refused by `robots.txt`, too large, redirected or behind an open circuit is skipped and logged, and the run continues; scope and safety refusals stop the run. Each request has a total deadline (`CI_REQUEST_DEADLINE_SECONDS`). Pages not fetched are counted (`not_fetched`) and make the run `partial` (M10, `docs/RESEARCH_PIPELINE.md`). |
 | `consumer_intel` | delegated | Reviews, Reddit, YouTube and social media are collected by the Consumer Intelligence module, which has its own approval gate and budget. Its results reach the data room as that module's evidence pack. |
 | `news_api`, `industry_reports`, `regulatory_registry`, `founder_registry` | not implemented | No provider has been chosen or approved. They are listed so the gap stays visible, and attempting a run returns 409. |
 
@@ -111,6 +111,8 @@ Downgrade refuses while any of the four tables holds rows.
 
 - No live provider for news, industry reports, registries or founder background. Each needs a chosen provider, its
   terms and cost, and approval.
-- The web connector has been tested against a loopback server only.
+- The web connector has been tested against loopback servers only. The end-to-end path (research, review,
+  diligence, IC report) is tested with mock collection in `docs/RESEARCH_PIPELINE.md`; a first live run awaits
+  approval there.
 - Claims come from what each connector supplies with a source (synthetic packs carry them). Extracting claims from
   a fetched web page needs a model, which comes with the M6 specialists and is not done here.

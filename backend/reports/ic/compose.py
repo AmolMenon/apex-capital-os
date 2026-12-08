@@ -477,7 +477,8 @@ def evidence_appendix(pack: dict) -> dict:
     L += ["", "### D. Outstanding information requests", ""]
     L += [f"- {i['id']}: {i['text']}" for i in pack["items"] if i["kind"] in ("information_request", "gap")] or ["- None."]
     L += ["", "### E. Documents", ""] + ([f"- {d['filename']} (v{d['version']}, {d['provenance'] or 'provenance not set'}, "
-                                          f"{d['status']})" for d in pack["documents"]] or ["- None."])
+                                          f"{d['status']})" + ("; **excluded by the analyst, not used in this report**" if d.get("excluded") else "")
+                                          for d in pack["documents"]] or ["- None."])
     L += ["", "### F. Method", "",
           "- Evidence classes: verified fact, management claim, third-party claim, analyst calculation, analyst "
           "interpretation, analyst assumption, hypothesis, unavailable. This report never upgrades a classification.",

@@ -81,6 +81,7 @@ class Settings(BaseSettings):
     CI_BROWSER_EXECUTABLE: Optional[str] = None
     CI_MAX_RESPONSE_BYTES: int = 5 * 1024 * 1024
     CI_REQUEST_TIMEOUT_SECONDS: float = 20.0
+    CI_REQUEST_DEADLINE_SECONDS: float = 60.0   # total per request: connect, headers and body (M10)
     # Apify (Phase 4C). The token is NEVER a setting: it is read from the APIFY_TOKEN
     # environment variable of the collection worker at run time only. The hard TOTAL
     # (lifetime, all workspaces) spending cap defaults to 0, which blocks every run; it is

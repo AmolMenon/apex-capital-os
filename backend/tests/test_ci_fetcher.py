@@ -303,3 +303,82 @@ def test_credentials_in_urls_are_refused_and_never_logged(srv):
     assert e.value.code == "credentials_in_url" and srv.log == [] and f.requests_made == []
     from consumer_intel.fetcher import _redact
     assert _redact(f"http://user:pw@{srv.host}/u?key=1") == f"{srv.base}/u"
+
+
+# ------------------------------------------------------------------ total deadline (M10, closes L6)
+class _DripServer:
+    """Loopback server that sends one byte at a time, each well inside the per-read timeout."""
+
+    def __init__(self, phase):
+        import socket as _s
+        import threading as _t
+
+        self.phase, self.stop = phase, _t.Event()
+        self.sock = _s.socket()
+        self.sock.bind(("127.0.0.1", 0))
+        self.sock.listen(4)
+        self.port = self.sock.getsockname()[1]
+        self.thread = _t.Thread(target=self._serve, daemon=True)
+
+    def _serve(self):
+        import time as _time
+
+        self.sock.settimeout(0.2)
+        while not self.stop.is_set():
+            try:
+                c, _ = self.sock.accept()
+            except OSError:
+                continue
+            try:
+                req = c.recv(65536)
+                if req.startswith(b"GET /robots.txt"):     # robots.txt answers at once (missing: crawling allowed)
+                    c.sendall(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+                    continue
+                head = b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 100000\r\n\r\n"
+                if self.phase == "body":
+                    c.sendall(head)
+                    payload = b"x" * 100000
+                else:                                   # headers dripped one byte at a time
+                    payload = head + b"x" * 100000
+                for i in range(len(payload)):
+                    if self.stop.is_set():
+                        break
+                    c.sendall(payload[i:i + 1])
+                    _time.sleep(0.05)
+            except OSError:
+                pass
+            finally:
+                c.close()
+
+    def __enter__(self):
+        self.thread.start()
+        return self
+
+    def __exit__(self, *a):
+        self.stop.set()
+        self.sock.close()
+        self.thread.join(timeout=5)
+
+
+@pytest.mark.parametrize("phase", ["body", "headers"])
+def test_a_slow_drip_server_cannot_hold_a_request_past_the_total_deadline(guard, monkeypatch, phase):
+    import time as _time
+
+    monkeypatch.setattr(settings, "CI_REQUEST_TIMEOUT_SECONDS", 2.0)     # each byte arrives well inside this
+    monkeypatch.setattr(settings, "CI_REQUEST_DEADLINE_SECONDS", 0.8)
+    with _DripServer(phase) as d:
+        f = PoliteFetcher(TestingSessionLocal, Scope(api_hosts=(f"127.0.0.1:{d.port}",)), sleep=lambda s: None)
+        t0 = _time.monotonic()
+        with pytest.raises(AccessFailed) as e:
+            f.get(f"http://127.0.0.1:{d.port}/slow")
+        elapsed = _time.monotonic() - t0
+    assert e.value.code == "deadline_exceeded"
+    assert elapsed < 2.5, elapsed                      # ended by the deadline, not by a read timeout
+
+
+def test_a_normal_response_is_unaffected_by_the_deadline(srv, monkeypatch):
+    monkeypatch.setattr(settings, "CI_REQUEST_DEADLINE_SECONDS", 5.0)
+    srv.route("/ok", json_ok({"ok": 1}))
+    f, _ = fetcher(srv)
+    for _ in range(3):                                 # reused connections stay usable after the watchdog ends
+        assert f.get(f"{srv.base}/ok").json() == {"ok": 1}
