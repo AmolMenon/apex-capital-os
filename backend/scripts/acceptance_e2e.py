@@ -198,6 +198,20 @@ def run(a: Acceptance, out: pathlib.Path, session_file: pathlib.Path) -> None:
                 [(s["stage"], s["status"]) for s in dr["stages"]])
         a.note("stage model labels: " + ", ".join(sorted({s.get("model") or "-" for s in dr["stages"]}))
                + " (APEX_LLM_MODE=test: scripted test provider, no external call)")
+        # One calculation path (M2): the memo's revenue growth is the Financials tab's, computed from ledger facts.
+        fin = a.j("GET", f"/api/v2/diligence-runs/{dr['id']}/stages/financial", "04_financial_stage")
+        figs = {f["id"]: f for f in fin["figures"]}
+        figs.update({f["id"]: f for st in ("intake", "commercial") for f in
+                     a.j("GET", f"/api/v2/diligence-runs/{dr['id']}/stages/{st}")["figures"]})
+        g = next((m for m in fin["metrics"] if m["name"] == "revenue_growth" and m["period"] == "FY2025"), None)
+        eng = a.j("GET", f"/api/v2/decisions/{did}/financial-analysis")["run"]
+        eg = next(c for sec in eng["sections"].values() for c in sec if c["metric"] == "net_revenue_growth")
+        ev = Decimal(str(eg["value"]["FY2025"])).quantize(Decimal("0.0001")) if eg.get("value") else None
+        a.check("memo revenue growth equals the Financials tab (same ledger facts)",
+                g is not None and g["status"] == "computed" and ev is not None and Decimal(g["value"]) == ev
+                and all(figs.get(i, {}).get("ledger_fact") for i in g["inputs"]),
+                g and (g["value"], [figs.get(i, {}).get("ledger_fact") is not None for i in g["inputs"]], str(ev)),
+                "equal; inputs are ledger facts")
         reg = a.j("GET", f"/api/v2/decisions/{did}/statements?limit=2000", "04_statements")
         items = reg["items"]
         a.check("statements recorded", len(items) >= 10, len(items), ">= 10")

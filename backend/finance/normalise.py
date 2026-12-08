@@ -44,6 +44,7 @@ SEVERITY = {
     "POSSIBLE_YTD_COLUMN": "material", "POSSIBLE_YTD_SERIES": "material", "HIDDEN_SHEET": "info",
     "TABLE_NOT_PERIODIC": "info", "PLACEHOLDER_POLICY": "info",
     "FORMULA_ERROR": "material", "MERGED_PERIOD_HEADER": "material", "MERGED_VALUE": "material",
+    "NET_REVENUE_INCLUDES_GST": "material",
 }
 # Excel error values as cached by the workbook (openpyxl returns them as text)
 EXCEL_ERRORS = frozenset({"#REF!", "#DIV/0!", "#VALUE!", "#N/A", "#NAME?", "#NUM!", "#NULL!", "#SPILL!", "#CALC!",
@@ -512,6 +513,12 @@ def _fact(t, sheet, br, cell, label, lnorm, section, occurrence, col_occ, pp, mp
             codes.append("TAX_TREATMENT_UNKNOWN")         # reported once per table
         if tax == "unknown":
             missing.append("tax_treatment")
+        elif tax == "incl_gst" and li.id == "net_revenue":
+            # Net revenue excludes indirect taxes by definition. A "net revenue" stated including GST cannot be
+            # used as net revenue, and the GST cannot be removed without the applicable rates (they differ by
+            # product), so the fact is held back rather than converted with a guessed rate.
+            missing.append("net_of_gst")
+            issue("NET_REVENUE_INCLUDES_GST")
     else:
         tax = "n/a"
     # ---- sign

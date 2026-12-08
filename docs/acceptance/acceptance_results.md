@@ -1,6 +1,6 @@
 # Stage 6 acceptance test: synthetic consumer-company case
 
-Run 2026-12-08T08:02:35Z against `http://127.0.0.1:8000` (local instance, mock worker, mock Apify transport). **9/9 API steps pass; 58/58 checks.**
+Run 2026-12-08T08:20:28Z against `http://127.0.0.1:8000` (local instance, mock worker, mock Apify transport). **9/9 API steps pass; 59/59 checks.**
 
 ## Step 1: Create a deal — PASS
 
@@ -27,7 +27,7 @@ Run 2026-12-08T08:02:35Z against `http://127.0.0.1:8000` (local instance, mock w
 | active_customers FY2025 extracted with its cell reference | 58,000 | ('58000', 'Customers!C3') | PASS |
 | repeat_customers FY2025 extracted with its cell reference | 17,980 | ('17980', 'Customers!C4') | PASS |
 | revenue with unstated GST treatment held back (incomplete, tax_treatment missing) | incomplete, tax_treatment | [('FY2024', 'incomplete', ['tax_treatment']), ('FY2025', 'incomplete', ['tax_treatment'])] | PASS |
-| tax attestation recorded as a new policy version | {workbook: excl_gst} | {'badaf3be-b1bb-4b7e-9361-9989cc6212e6': 'excl_gst'} | PASS |
+| tax attestation recorded as a new policy version | {workbook: excl_gst} | {'63ec3c06-8db7-4bd2-bfe4-30d4b3f1e1e0': 'excl_gst'} | PASS |
 | after attestation, revenue facts normalised and flagged TAX_ATTESTED | normalised, TAX_ATTESTED | [('FY2024', 'normalised', ['PLACEHOLDER_POLICY', 'TAX_ATTESTED']), ('FY2025', 'normalised', ['PLACEHOLDER_POLICY', 'TAX_ATTESTED'])] | PASS |
 | repeat-customer rate FY2025 recomputed from the workbook (deck claims 45%) | 0.31 | 0.31 | PASS |
 | revenue growth FY2024 -> FY2025 computed | 1.40 | 1.4; {'issues': [], 'status': 'valid'} | PASS |
@@ -40,6 +40,7 @@ Run 2026-12-08T08:02:35Z against `http://127.0.0.1:8000` (local instance, mock w
 |---|---|---|---|
 | diligence run 1 succeeded |  | succeeded | PASS |
 | all ten stages completed |  | [('intake', 'completed'), ('business_model', 'completed'), ('market', 'completed'), ('competition', 'completed'), ('commercial', 'completed'), ('financial', 'completed'), ('founders', 'completed'), (' | PASS |
+| memo revenue growth equals the Financials tab (same ledger facts) | equal; inputs are ledger facts | ('1.4000', [True, True], '1.4000') | PASS |
 | statements recorded | >= 10 | 115 | PASS |
 | every statement classified | 0 unclassified | 0 | PASS |
 | revenue contradiction recorded (deck 4.2M vs workbook 3.6M) |  | memo text | PASS |
@@ -100,8 +101,8 @@ Run 2026-12-08T08:02:35Z against `http://127.0.0.1:8000` (local instance, mock w
 | report complete |  | complete | PASS |
 | recommendation follows the diligence gates |  | FURTHER DILIGENCE REQUIRED | PASS |
 | consumer evidence included in the IC pack |  | {'consumer': 29, 'calculation': 24, 'risk_register': 4, 'top_questions': 5, 'evidence_store': 115, 'red_team_rules': 5, 'financial_facts': 18, 'consumer_questions': 6, 'competitor_register': 1, 'infor | PASS |
-| PDF valid |  | 672384 | PASS |
-| DOCX valid |  | 63514 | PASS |
+| PDF valid |  | 672894 | PASS |
+| DOCX valid |  | 63793 | PASS |
 | PDF: revenue contradiction stated |  | text search | PASS |
 | PDF: synthetic-data label |  | text search | PASS |
 | PDF: cash balance stated as missing |  | text search | PASS |

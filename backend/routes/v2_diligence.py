@@ -137,8 +137,12 @@ def start_run(decision_id: int, body: RunCreate, db: Session = Depends(get_db), 
         raise _problem(exc)
     from consumer_intel.diligence_bridge import snapshot_for_decision
 
+    from diligence.ledger import snapshot as ledger_snapshot
+
     snap = snapshot_for_decision(db, workspace_id, decision_id)
-    return _view(db, store.create_run(db, user, decision_id, workspace_id, body.playbook, consumer_snapshot=snap))
+    ledger = ledger_snapshot(db, workspace_id, decision_id)
+    return _view(db, store.create_run(db, user, decision_id, workspace_id, body.playbook, consumer_snapshot=snap,
+                                      ledger_snapshot=ledger))
 
 
 @router.get("/decisions/{decision_id}/diligence-runs", response_model=list[RunView])

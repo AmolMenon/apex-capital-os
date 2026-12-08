@@ -40,6 +40,7 @@ class RunState:
     def __init__(self, outputs: list[StageOutput]):
         self.outputs = {o.stage: o for o in outputs}
         self.consumer: dict | None = None     # consumer-intelligence snapshot frozen at run start
+        self.ledger: dict | None = None       # normalised finance facts frozen at run start (diligence/ledger.py)
         self.numbers_by_id: dict[str, set[Decimal]] = {}
         self.global_numbers: set[Decimal] = set()
         self.seen_segments: set[int] = set()

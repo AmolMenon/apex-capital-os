@@ -182,7 +182,8 @@ def render_markdown(memo: Memo, state: RunState, own_sources: dict) -> str:
     if figs:
         L += ["", "Reported figures:", ""]
         for f in figs:
-            L.append(f"- {f.id}: {f.metric} {f.period} = {fmt_value(f.value)} ({f.source_class})"
+            origin = f"{f.source_class}, normalised finance fact" if f.ledger_fact else f.source_class
+            L.append(f"- {f.id}: {f.metric} {f.period} = {fmt_value(f.value)} ({origin})"
                      f"{cite(Statement(text='', basis='evidence', evidence=[f.evidence]))}")
     L.append("")
 

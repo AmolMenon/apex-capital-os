@@ -35,7 +35,8 @@ The end-to-end acceptance case passes 10 of 10 steps since M1 (9 of 10 at Stage 
 | IC report AI path (mock providers) | 31/32 evaluation cases pass; 1 known limitation | `docs/AI_EVALUATION.md`, `docs/evaluation/ic_ai_eval.md` |
 | Consumer intelligence pipeline (mock transport) | 36/38 validation cases pass, 2 known limitations; 7 defects fixed | `docs/CONSUMER_VALIDATION.md`, `docs/evaluation/ci_validation.md` |
 | Consumer intelligence (live) | **not validated**; a 10-record, 0.05 USD Reddit test is prepared, approval-gated, not run | `docs/LIVE_COLLECTION_TEST_PLAN.md` |
-| End-to-end acceptance (synthetic case, API and UI) | 10/10 steps pass; 58/58 API checks (M1); UI review passes | `docs/ACCEPTANCE.md`, `docs/acceptance/` |
+| End-to-end acceptance (synthetic case, API and UI) | 10/10 steps pass; 59/59 API checks (M2); UI review passes |
+| One calculation path (M2) | diligence takes revenue, costs and customers from the normalised finance facts, frozen per run; the memo and the Financials tab agree; held-back facts are held back in both | `test_diligence_ledger.py`; acceptance step 4 | `docs/ACCEPTANCE.md`, `docs/acceptance/` |
 | Financial-analysis tab | revenue with unstated GST treatment is held back until an analyst attests it is net of GST (M1); unavailable metrics show their reason | `docs/ACCEPTANCE.md` F1, F4; `test_finance_tax_attestation.py`; `e2e/gst_attestation.spec.ts` |
 | Local safety guard | now also refuses `APIFY_AUTH_MODE=proxy` | `test_local_mock_worker.py` |
 
@@ -123,7 +124,8 @@ changes were covered by the 527 related tests.
 1. ~~**B1 (high): stating the GST treatment of revenue.**~~ **Resolved in M1.** An Analyst attests, per workbook
    and with a reason, that revenue is stated net of GST; the attestation is a policy version, applies at
    re-ingestion, flags the facts `TAX_ATTESTED` and can be withdrawn. Revenue stated *including* GST cannot be
-   attested (its correct handling is part of M2). The diligence memo still computes metrics on its own path (M2).
+   attested (its correct handling is part of M2). Since M2 the diligence memo uses the same facts. Net revenue stated *including* GST is held back
+   (`NET_REVENUE_INCLUDES_GST`), never converted with a guessed rate.
 2. **B2 (high): live model evaluation.** No live model has been evaluated. This needs approval, including what
    deal data may go to which provider.
 3. **B3 (high): live consumer collection.** Never run live through the governed pipeline (one live Reddit Actor

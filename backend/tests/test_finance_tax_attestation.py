@@ -113,3 +113,38 @@ def test_attestation_unblocks_revenue_metrics_and_can_be_withdrawn(client, team,
     assert r.status_code == 201 and "tax_attestations" not in r.json()["body"]
     assert ingest().status_code in (200, 201)
     assert {f["status"] for f in _revenue(client, H["Analyst"], did).values()} == {"incomplete"}
+
+
+# ------------------------------------------------------------------ net revenue stated including GST (pure)
+def _workbook(revenue_label):
+    import io
+
+    import openpyxl
+
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "P&L"
+    for row in (["USD", "FY2024", "FY2025"], [revenue_label, 1500000, 3600000], ["Gross sales (incl. GST)", 1800000, 4300000],
+                ["COGS", 900000, 1980000]):
+        ws.append(row)
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
+@pytest.mark.parametrize("label, status, missing", [
+    ("Net revenue (incl. GST)", "incomplete", "net_of_gst"),     # net revenue cannot include GST: held back
+    ("Net revenue (excl. GST)", "normalised", None),
+])
+def test_net_revenue_stated_including_gst_is_not_used_as_net_revenue(label, status, missing):
+    from finance import ingest
+    from finance import normalise as NZ
+
+    r = ingest.run(_workbook(label), "xlsx", NZ.DocContext("wb", "wb.xlsx", "record"), policy_status="placeholder")
+    rev = [f for f in r.facts if f.line_item == "net_revenue"]
+    assert rev and {f.status for f in rev} == {status}
+    if missing:
+        assert all(missing in f.missing for f in rev)
+        assert "NET_REVENUE_INCLUDES_GST" in {i.code for i in r.issues}
+    gross = [f for f in r.facts if f.line_item == "gross_sales"]
+    assert gross and all(f.tax_treatment == "incl_gst" and "net_of_gst" not in f.missing for f in gross)

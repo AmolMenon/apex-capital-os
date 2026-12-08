@@ -1249,6 +1249,17 @@ class DiligenceConsumerSnapshot(Base):
     created_at = Column(DateTime, nullable=False)
 
 
+class DiligenceLedgerSnapshot(Base):
+    """Normalised finance facts frozen when a diligence run starts (insert-only): the run's figures for revenue,
+    costs and customers come from them, so diligence and the financial-analysis engine use the same numbers."""
+    __tablename__ = "diligence_ledger_snapshots"
+    id = Column(Integer, primary_key=True)
+    run_id = Column(Integer, ForeignKey("diligence_runs.id", ondelete="CASCADE"), nullable=False, unique=True)
+    workspace_id = Column(Integer, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    snapshot = Column(JSONB, nullable=False)
+    created_at = Column(DateTime, nullable=False)
+
+
 # --------------------------------------------------------------------------- Evidence store (Report platform Phase 1)
 # The central, append-only record of every material statement Apex extracts, calculates or
 # an analyst adds, with its classification, exact source location, verification state,

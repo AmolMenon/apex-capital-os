@@ -1,7 +1,7 @@
 {
- "started_at": "2026-12-08T08:02:35Z",
+ "started_at": "2026-12-08T08:20:28Z",
  "api": "http://127.0.0.1:8000",
- "deal_id": 3,
+ "deal_id": 5,
  "steps": [
   {
    "step": 1,
@@ -38,7 +38,7 @@
    ],
    "error": null,
    "notes": [],
-   "seconds": 2.5,
+   "seconds": 1.5,
    "passed": true
   },
   {
@@ -96,7 +96,7 @@
     {
      "check": "tax attestation recorded as a new policy version",
      "expected": "{workbook: excl_gst}",
-     "observed": "{'badaf3be-b1bb-4b7e-9361-9989cc6212e6': 'excl_gst'}",
+     "observed": "{'63ec3c06-8db7-4bd2-bfe4-30d4b3f1e1e0': 'excl_gst'}",
      "passed": true
     },
     {
@@ -132,7 +132,7 @@
    ],
    "error": null,
    "notes": [],
-   "seconds": 0.6,
+   "seconds": 0.3,
    "passed": true
   },
   {
@@ -149,6 +149,12 @@
      "check": "all ten stages completed",
      "expected": "",
      "observed": "[('intake', 'completed'), ('business_model', 'completed'), ('market', 'completed'), ('competition', 'completed'), ('commercial', 'completed'), ('financial', 'completed'), ('founders', 'completed'), ('risks', 'completed'), ('red_team', 'completed'), ('memo', 'completed')]",
+     "passed": true
+    },
+    {
+     "check": "memo revenue growth equals the Financials tab (same ledger facts)",
+     "expected": "equal; inputs are ledger facts",
+     "observed": "('1.4000', [True, True], '1.4000')",
      "passed": true
     },
     {
@@ -193,7 +199,7 @@
     "statements before the diligence run: 0 (the register is built by the diligence run, not at upload)",
     "stage model labels: anthropic/claude-sonnet-5-5, anthropic/red-team-model-test (APEX_LLM_MODE=test: scripted test provider, no external call)"
    ],
-   "seconds": 4.1,
+   "seconds": 3.2,
    "passed": true
   },
   {
@@ -383,13 +389,13 @@
     {
      "check": "PDF valid",
      "expected": "",
-     "observed": "672384",
+     "observed": "672894",
      "passed": true
     },
     {
      "check": "DOCX valid",
      "expected": "",
-     "observed": "63514",
+     "observed": "63793",
      "passed": true
     },
     {
@@ -443,12 +449,12 @@
    ],
    "error": null,
    "notes": [],
-   "seconds": 2.1,
+   "seconds": 3.4,
    "passed": true
   }
  ],
  "total_steps": 9,
  "passed_steps": 9,
- "total_checks": 58,
- "passed_checks": 58
+ "total_checks": 59,
+ "passed_checks": 59
 }

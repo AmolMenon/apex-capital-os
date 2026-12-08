@@ -22,7 +22,7 @@
 - The test passes 3/3 in isolation, and all 200 tests in the `test_d*` files pass.
 - A clean full run on `b9337b5`, in a separate worktree, is in progress.
 
-**Schema:** 31 Alembic revisions; head `s5f6a7b8c9d0`.
+**Schema:** 31 Alembic revisions at the baseline; head `s5f6a7b8c9d0`. M2 added `t6a7b8c9d0e1` (32).
 
 **Capability state:** see `docs/STAGE7_AUDIT.md` §1–§3. In summary:
 - the document-centred diligence workbench is proven on synthetic data with scripted model output;
@@ -66,7 +66,7 @@ The gates marked ⛔ need your approval; all other work proceeds without it.
 |---|---|---|---|---|
 | **M0** | Baseline, this plan, the test-fixture fix | — | A clean full suite on the committed HEAD | S (in progress) |
 | **M1** ✅ | **Financial correctness, part 1:** analyst attestation of revenue tax treatment (B1); facts re-normalised with the attested treatment; the Financials tab explains unavailable metrics (F4) | M0 | On the Brightleaf case, growth (1.40), CM1 (1,620,000) and gross margin are computed after attestation. Before attestation they show "unavailable: GST treatment not stated" with a call to action. The attestation is versioned, reasoned and in the audit trail, and changes no evidence. | M |
-| **M2** | **One calculation path:** the diligence commercial and financial stages consume `fin_facts` and engine calculations when the workbook has been ingested, keeping LLM figures only for non-tabular sources; one metric registry | M1 | The memo and the Financials tab report identical values for shared metrics, checked by a test. Analyst corrections to a fact change both. | L |
+| **M2** ✅ | **One calculation path:** the diligence commercial and financial stages consume `fin_facts` and engine calculations when the workbook has been ingested, keeping LLM figures only for non-tabular sources; one metric registry | M1 | The memo and the Financials tab report identical values for shared metrics, checked by a test. Analyst corrections to a fact change both. | L |
 | **M3** | **Evidence as source of truth:** `third_party` basis in diligence; an `assumption` class; diligence market stage reads the analyst market model (F9); corrected evidence used on re-run | M2 | The acceptance case's false "no independent market source" gap disappears when a sourced model exists. A third-party upload is classified as a third-party claim end to end. | M |
 | **M4** | **IC report v2:** the 22-section structure from the mandate (adding GTM, projections, bull/base/bear, counter-thesis, conditions precedent and calculations appendix); unavailable sections stated, never padded; workflow status (F3); memo rendering (F5) | M3 | Every section is present or explicitly unavailable with a reason. Each number in the calculations appendix links to its formula and inputs. Browser test passes. | L |
 | **M5** | **Research-tool layer:** governed tool interface (allowlist, budget, cache, provenance, licence tag); first tool: third-party-report intake; second: an allowlisted web fetch using the existing crawler, off by default; demo stubs fenced out of any non-development build | M3 | Tools are recorded in the ledger. Web fetch is refused without domain approval. Provenance reaches the evidence store. 0 stub data reachable outside development. | M |
@@ -110,3 +110,36 @@ with a clean full suite.
 - **Not done here:**
   - revenue stated *including* GST is still not converted to net (M2);
   - the diligence memo keeps its own metric path (M2).
+
+### M2: done (2026-12-08)
+
+- **Implemented:**
+  - `diligence/ledger.py` builds a **ledger snapshot** when a diligence run starts:
+    - the deal's normalised finance facts, resolved by the engine's own `build_periods` (scope, conflicts,
+      forward-looking and channel rows);
+    - mapped to diligence metrics;
+    - each cited to its spreadsheet row in the hash-checked segment;
+    - stored with the run in `diligence_ledger_snapshots` (additive migration `t6a7b8c9d0e1`).
+  - The first figure-recording stage adds the ledger figures. They are validated verbatim like every citation.
+  - Diligence metric selection prefers ledger figures, and two ledger facts that disagree stay a conflict.
+  - A model-extracted figure for a cell the ledger covers is dropped. **Facts the ledger withholds** (for example
+    revenue whose GST treatment is not stated) are withheld from diligence too, with a deterministic gap
+    (`GAP-ledger-<metric>`) that says why and what to do.
+  - Analyst corrections (label mappings, policy, attestations) reach diligence at the next run, through
+    re-ingestion.
+  - **Net revenue stated including GST** is now `incomplete` (`NET_REVENUE_INCLUDES_GST`, material). Previously it
+    was used as net revenue. Gross sales and GMV including GST are unchanged.
+- **Tests:**
+  - `test_diligence_ledger.py`: 5 passed. Growth and repeat rate are equal to the engine's; gross margin ×
+    revenue = engine CM1; an "Orders" mapping makes the memo's AOV equal the engine's; withheld revenue is not
+    used.
+  - `test_finance_tax_attestation.py`: 8 passed. The including-GST test fails on the old code.
+  - Diligence, evidence, IC report, finance and migration tests: 346 passed before the module move; the one
+    failure, an architecture rule (no database in `finance/`), led to moving the module into `diligence/`.
+  - Acceptance: 9/9 steps, 59/59 checks.
+- **Not done here:**
+  - The engine has no gross-margin ratio or diligence-style CAC payback; shared metrics are matched where both
+    exist.
+  - Contribution margin is defined differently in the two paths: diligence's single ratio versus the engine's
+    CM1–CM3. Diligence's version is not replaced.
+  - Model-extracted figures from PDFs are unchanged: the ledger covers spreadsheets only.

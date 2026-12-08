@@ -28,6 +28,7 @@ class Fig:
     unit: str               # currency | count | percent
     source_class: str       # data_room | presentation
     document: str           # version/document id, to tell sources apart
+    ledger: bool = False    # a normalised finance fact (diligence/ledger.py): preferred over every other source
 
 
 def normalize_period(period: str) -> str:
@@ -82,8 +83,9 @@ def select(figs: list[Fig], metric: str, period: str) -> tuple[Optional[Fig], Op
     cands = [f for f in figs if f.metric == metric and normalize_period(f.period) == period]
     if not cands:
         return None, "missing"
+    ledger = [f for f in cands if f.ledger]
     records = [f for f in cands if f.source_class == "data_room"]
-    pool = records or cands
+    pool = ledger or records or cands
     if any(_differs(as_fraction(pool[0]), as_fraction(f)) for f in pool[1:]):
         return None, "conflicting"
     return sorted(pool, key=lambda f: f.id)[0], None

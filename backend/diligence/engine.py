@@ -192,7 +192,7 @@ class _Builder:
         if isinstance(d, IntakeDraft):
             out.profile = self._profile(d)
         if isinstance(d, (IntakeDraft, FiguresDraft)):
-            out.figures = self._figures(d.figures)
+            out.figures = self._ledger_figures() + self._figures(d.figures)
             self._register(out)   # figure values become citable numbers for this stage's statements
         if self.cfg.id in ("commercial", "financial"):
             out.metrics = self._metrics(out.figures)
@@ -211,6 +211,8 @@ class _Builder:
                                             importance=f.importance, statement=s))
         out.contradictions = self._contradictions(d) + self._figure_conflicts(out.figures)
         out.gaps = self._gaps(d) + self._requirement_gaps(out)
+        if self.cfg.id == "financial":
+            out.gaps += self._ledger_gaps()
         if isinstance(d, RiskDraft):
             self._register(out)
             out.gaps += self._check_gaps()
@@ -236,8 +238,52 @@ class _Builder:
                 out.append(ProfileField(field=p.field, statement=s))
         return out
 
+    def _ledger_keys(self) -> set[tuple[str, str, str]]:
+        led = self.state.ledger or {}
+        return {(f["metric"], f["period"], f["document_version"]) for f in [*led.get("facts", []), *led.get("withheld", [])]}
+
+    def _ledger_gaps(self) -> list[Gap]:
+        """One gap per metric the ledger withholds (e.g. revenue whose GST treatment is not stated)."""
+        by_metric: dict[str, list[dict]] = {}
+        for w in (self.state.ledger or {}).get("withheld", []):
+            by_metric.setdefault(w["metric"], []).append(w)
+        gaps = []
+        for metric, ws in sorted(by_metric.items()):
+            missing = sorted({x for w in ws for x in w["missing"]}) or sorted({w["status"] for w in ws})
+            where = sorted({f"{w['document']} {w['cell']}" for w in ws})
+            gaps.append(Gap(id=f"GAP-ledger-{metric}", item=f"{metric} usable in the finance ledger",
+                            why_it_matters=(f"The workbook states {metric} ({', '.join(where[:4])}), but the finance "
+                                            f"ledger cannot use it: {', '.join(missing)} not established. Diligence "
+                                            "does not use it either, so the memo and the Financials tab agree."),
+                            request=(f"Confirm {', '.join(missing)} for {metric} and record it on the Financials tab "
+                                     "(for GST: attest the treatment), then re-run diligence."),
+                            critical=metric == "revenue", origin="deterministic", search_status="found_unextracted",
+                            candidate_locations=where[:5]))
+        return gaps
+
+    def _ledger_figures(self) -> list[Figure]:
+        """The deal's normalised finance facts (frozen at run start) as figures, once per run, in the first stage
+        that records figures. Each is cited to its spreadsheet row and checked verbatim like any citation; the
+        value is the normalised one (scale, sign and GST treatment already resolved by the finance ledger)."""
+        facts = (self.state.ledger or {}).get("facts", [])
+        if not facts or any(f.ledger_fact for f in self.state.figures()):
+            return []
+        out = []
+        for f in facts:
+            if f["metric"] not in self.pb.figure_metrics or len(f["quote"]) > 600:
+                self.v.drop("ledger_figure_not_usable")
+                continue
+            q = self.v.ref(DraftRef(segment_id=f["segment_id"], quote=f["quote"]))
+            if q is None:
+                self.v.drop("ledger_figure_unverified")
+                continue
+            out.append(Figure(id=self.nid("LF"), metric=f["metric"], period=f["period"], value=float(Decimal(f["value"])),
+                              unit=f["unit"], evidence=q, source_class=self.v.ref_class(q), ledger_fact=f["fact_id"]))
+        return out
+
     def _figures(self, drafts) -> list[Figure]:
         out = []
+        ledger = self._ledger_keys()
         for f in drafts:
             unit = self.pb.figure_metrics.get(f.metric)
             if unit is None:
@@ -252,6 +298,9 @@ class _Builder:
                 continue
             if not N.value_in_quote(f.value, q.quote):
                 self.v.drop("figure_value_not_in_quote")
+                continue
+            if (f.metric, FX.normalize_period(f.period), self.v.sources[str(q.segment_id)].version_id) in ledger:
+                self.v.drop("figure_in_ledger")   # the finance ledger decides this cell: used or withheld
                 continue
             seg = self.v.segment(q.segment_id) or {}
             problem = figure_checks.check(seg.get("text", ""), q.quote, f.metric, f.period, f.value,
@@ -269,10 +318,14 @@ class _Builder:
     def _all_figs(self, own: list[Figure]) -> list[FX.Fig]:
         figs = {f.id: f for f in self.state.figures()}
         figs.update({f.id: f for f in own})
-        return [FX.Fig(id=f.id, metric=f.metric, period=f.period, value=Decimal(str(f.value)), unit=f.unit,
-                       source_class=f.source_class, document=self.v.sources[str(f.evidence.segment_id)].version_id
-                       if str(f.evidence.segment_id) in self.v.sources else str(f.evidence.segment_id))
-                for f in figs.values()]
+        out = [FX.Fig(id=f.id, metric=f.metric, period=f.period, value=Decimal(str(f.value)), unit=f.unit,
+                      source_class=f.source_class, document=self.v.sources[str(f.evidence.segment_id)].version_id
+                      if str(f.evidence.segment_id) in self.v.sources else str(f.evidence.segment_id),
+                      ledger=bool(f.ledger_fact))
+               for f in figs.values()]
+        # A model-extracted figure for a cell the ledger covers (e.g. from an earlier run state) is not used.
+        covered = {(f.metric, FX.normalize_period(f.period), f.document) for f in out if f.ledger}
+        return [f for f in out if f.ledger or (f.metric, FX.normalize_period(f.period), f.document) not in covered]
 
     def _metrics(self, own: list[Figure]) -> list[Metric]:
         out = []

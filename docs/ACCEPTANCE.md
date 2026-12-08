@@ -38,12 +38,13 @@ ACCEPTANCE_SESSION=<file> ACCEPTANCE_SHOTS=<dir> npx playwright test e2e/accepta
 
 ## Result
 
-**Steps 1–9 (API): 9 of 9 pass, 58 of 58 checks. Step 10 (UI review): passes.** (Re-run after M1, 2026-12-08.)
+**Steps 1–9 (API): 9 of 9 pass, 59 of 59 checks. Step 10 (UI review): passes.** (Re-run after M2, 2026-12-08.)
 
 At Stage 6, step 3 failed 3 checks, all caused by F1. Since M1 the analyst attests the GST treatment in step 3, so
 the step now checks both the hold-back before attestation and the computed metrics after it. The outputs in
 `docs/acceptance/` are from the re-run. Because CM1–CM3 are now computed, the IC report also carries an engine
-red-team point (contribution after marketing is negative in FY2025).
+red-team point (contribution after marketing is negative in FY2025). Since M2, step 4 also checks that the
+diligence memo's revenue growth equals the Financials tab's and is computed from the same ledger facts.
 
 | # | Step | Result | What was checked |
 |---|---|---|---|

@@ -146,7 +146,8 @@ class _Projector:
             self.put(f.id, f"figure:{f.metric}:{f.period}:{doc}", kind="figure", metric=f.metric, period=f.period,
                      text_=f"{f.metric} {f.period}: {f.value:g} ({evs[0]['_file'] if evs else 'unknown source'})",
                      classification=C.classify("evidence", self.provs(evs)), evidence=evs, value=f.value, unit=f.unit,
-                     attributes={"source_class": f.source_class})
+                     attributes={"source_class": f.source_class,
+                                 **({"ledger_fact": f.ledger_fact} if f.ledger_fact else {})})
         if self.stage == METRICS_FINAL_STAGE:
             # Earlier stages compute provisional metrics over the figures extracted so far (e.g. CAC is
             # "unavailable" in the commercial stage because marketing spend is extracted later). The

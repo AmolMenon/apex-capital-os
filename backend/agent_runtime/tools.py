@@ -126,13 +126,14 @@ def diligence_run(ctx, run_id: str) -> dict:
     """A diligence run of the job's own decision with its validated stage outputs."""
     from diligence import store
 
-    from db.models import DiligenceConsumerSnapshot
+    from db.models import DiligenceConsumerSnapshot, DiligenceLedgerSnapshot
 
     run = _run(ctx, run_id)
     snap = ctx.db.query(DiligenceConsumerSnapshot).filter_by(run_id=run.id, workspace_id=run.workspace_id).first()
+    ledger = ctx.db.query(DiligenceLedgerSnapshot).filter_by(run_id=run.id, workspace_id=run.workspace_id).first()
     return {"run_id": run.public_id, "playbook_id": run.playbook_id, "status": run.status,
             "stages": {r.stage: r.output for r in store.stage_rows(ctx.db, run)},
-            "consumer": snap.snapshot if snap else None}
+            "consumer": snap.snapshot if snap else None, "ledger": ledger.snapshot if ledger else None}
 
 
 def diligence_save_stage(ctx, run_id: str, stage: str, seq: int, output: dict, model: str | None = None) -> None:

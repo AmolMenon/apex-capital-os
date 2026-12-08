@@ -214,6 +214,7 @@ class Figure(_Strict):
     unit: str
     evidence: QuoteRef
     source_class: str
+    ledger_fact: Optional[str] = None   # public id of the normalised finance fact this figure is taken from
 
 
 class Metric(_Strict):

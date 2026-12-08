@@ -57,7 +57,7 @@ def stage_rows(db, run: DiligenceRun) -> list[DiligenceStageResult]:
 
 
 def create_run(db, user, decision_id: int, workspace_id: int, playbook_id: str, clock=utcnow,
-               consumer_snapshot: dict | None = None) -> DiligenceRun:
+               consumer_snapshot: dict | None = None, ledger_snapshot: dict | None = None) -> DiligenceRun:
     from agent_runtime.service import JobService
 
     pb = load_playbook(playbook_id)
@@ -77,8 +77,14 @@ def create_run(db, user, decision_id: int, workspace_id: int, playbook_id: str, 
         db.add(DiligenceConsumerSnapshot(run_id=run.id, workspace_id=workspace_id, ci_company_id=co.id if co else None,
                                          evidence_document_id=consumer_snapshot.get("evidence_document_id"),
                                          snapshot=consumer_snapshot, created_at=now))
+    if ledger_snapshot is not None:     # the normalised finance facts this run uses (one calculation path)
+        from db.models import DiligenceLedgerSnapshot
+
+        db.add(DiligenceLedgerSnapshot(run_id=run.id, workspace_id=workspace_id, snapshot=ledger_snapshot,
+                                       created_at=now))
     record(db, run, f"user:{user.id}", "run_started", playbook=f"{pb.id}@{pb.version}", job=job.public_id,
-           consumer_snapshot=bool(consumer_snapshot))
+           consumer_snapshot=bool(consumer_snapshot),
+           ledger_facts=len(ledger_snapshot["facts"]) if ledger_snapshot else 0)
     db.commit()
     return run
 

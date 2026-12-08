@@ -173,7 +173,7 @@ Apply all pending migrations:
 alembic upgrade head
 ```
 
-Confirm it now shows `s5f6a7b8c9d0 (head)` (the latest revision as of 2026-12-08):
+Confirm it now shows `t6a7b8c9d0e1 (head)` (the latest revision as of 2026-12-08, M2):
 
 ```bash
 alembic current
