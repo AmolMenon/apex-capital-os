@@ -394,3 +394,27 @@ governs. No investment policy or threshold changes with this.
 - **Found on the way:** no product defect. Three bugs in the new acceptance script itself were fixed (the currency
   field shape, the specialist key name, and a wrong model-label check).
 - **Not shown:** messy real Indian data rooms, live-model quality, and real consumer evidence.
+
+### M12: done (2026-12-08), deployment readiness; nothing deployed
+
+- **Delivered:**
+  - `docs/DEPLOYMENT.md`: verdict and blockers, architecture, configuration reference, preflight, deploy order,
+    rollback and restore, monitoring, and the local rehearsal;
+  - `docs/ADMIN_GUIDE.md` and `docs/ANALYST_GUIDE.md`;
+  - `backend/scripts/preflight_deploy.py`: offline; lists every problem at once; prints no values;
+  - `backend/scripts/add_workspace_member.py`.
+- **Rehearsed locally:**
+  - empty database to head;
+  - API start and a 7/7 smoke test;
+  - `pg_dump`/`pg_restore` with identical counts and hashes, and the API working on the restored copy;
+  - migration rollback on empty and populated databases;
+  - preflight against a complete synthetic staging file.
+- **Found:**
+  - **B1:** the active blueprint has no agent worker, so diligence, specialists and IC reports would stay queued in
+    a deployment of it. The cutover blueprint has one. Documented as a blocker.
+  - **Teams:** there was no way to put two users in one workspace, so a team could not share deals and IC
+    four-eyes approval was impossible. Fixed with the operator tool and tests.
+  - **`closed` registration:** it has no supported account-creation path yet. Documented; `domain` is
+    recommended.
+- **Not deployable as a complete product** until B1–B4 (`DEPLOYMENT.md` §1) are resolved by the owner.
+- **Tests:** `test_preflight_deploy.py` (4) and `test_add_workspace_member.py` (3).
