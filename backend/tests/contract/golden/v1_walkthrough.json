@@ -225,7 +225,20 @@
   },
   {
     "body": {
-      "timeline": []
+      "timeline": [
+        {
+          "actor": "<id>",
+          "created_at": "<datetime>",
+          "entity_id": "<id>",
+          "entity_type": "Decision",
+          "event_type": "DecisionStatusChanged",
+          "id": "<id>",
+          "metadata": {
+            "from": "Framing",
+            "to": "Diligence"
+          }
+        }
+      ]
     },
     "status": 200,
     "step": "timeline_empty"
@@ -389,6 +402,13 @@
   },
   {
     "body": {
+      "detail": "Only a partner or an administrator can record the deal decision."
+    },
+    "status": 403,
+    "step": "human_decision_as_analyst"
+  },
+  {
+    "body": {
       "record_id": "<id>",
       "status": "success"
     },
@@ -407,7 +427,7 @@
     "body": {
       "ai_confidence": 0,
       "ai_recommendation": "",
-      "approvers_json": null,
+      "approvers_json": "[{\"name\": \"Contract Analyst\", \"role\": \"Partner\", \"user_id\": \"<id>\"}]",
       "conditions_json": null,
       "created_at": "<datetime>",
       "decision_id": "<id>",
@@ -422,6 +442,18 @@
   {
     "body": {
       "timeline": [
+        {
+          "actor": "<id>",
+          "created_at": "<datetime>",
+          "entity_id": "<id>",
+          "entity_type": "Decision",
+          "event_type": "DecisionStatusChanged",
+          "id": "<id>",
+          "metadata": {
+            "from": "Framing",
+            "to": "Diligence"
+          }
+        },
         {
           "actor": "<id>",
           "created_at": "<datetime>",

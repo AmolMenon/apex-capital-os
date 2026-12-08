@@ -35,6 +35,7 @@ PASSWORD = "pw-Contract-123"
 _ISO_DT = re.compile(r"^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$")
 _VOLATILE_KEYS = {"access_token", "refresh_token", "content_hash", "run_key", "evaluation_run_id",
                   "trigger_fingerprint", "generated_at", "timestamp"}
+_JSON_STRING_KEYS = {"approvers_json"}
 
 
 def _is_id_key(key):
@@ -49,6 +50,9 @@ def normalise(value, key=None):
         return [normalise(v, key) for v in value]
     if key in _VOLATILE_KEYS:
         return f"<{key}>" if value is not None else None
+    if key in _JSON_STRING_KEYS and isinstance(value, str):
+        # server-written JSON text (M9: approvers are set by the server); normalise the ids inside it
+        return json.dumps(normalise(json.loads(value)), sort_keys=True)
     if key is not None and _is_id_key(key) and isinstance(value, int) and not isinstance(value, bool):
         return "<id>"
     if isinstance(value, str) and _ISO_DT.match(value):
@@ -66,6 +70,16 @@ def _compare_or_write(name, actual):
         pytest.skip(f"wrote golden {path.name}")
     expected = json.loads(path.read_text())
     assert actual == expected, f"v1 contract changed vs {path.name}; see diff above"
+
+
+def _set_role(email, role):
+    from db.models import User
+    from tests.conftest import TestingSessionLocal
+
+    s = TestingSessionLocal()
+    s.query(User).filter_by(email=email).one().role = role
+    s.commit()
+    s.close()
 
 
 # --------------------------------------------------------------------------- OpenAPI
@@ -165,6 +179,11 @@ def test_v1_walkthrough_responses_are_unchanged(client, monkeypatch):
 
         # --- IC decision (record, revise)
         call("human_decision_missing", "GET", f"/api/v1/decisions/{did}/human_decision", headers=h)
+        # M9: only a Partner or Admin records the deal decision. The analyst is refused; the same account is then
+        # promoted (the role is re-read on every request) and records and revises it, with server-set approvers.
+        call("human_decision_as_analyst", "POST", f"/api/v1/decisions/{did}/human_decision", headers=h,
+             json={"human_final_decision": "PASS", "human_rationale": "Synthetic rationale"})
+        _set_role("contract.analyst@example.test", "Partner")
         call("human_decision_pass", "POST", f"/api/v1/decisions/{did}/human_decision", headers=h,
              json={"human_final_decision": "PASS", "human_rationale": "Synthetic rationale"})
         call("human_decision_invest", "POST", f"/api/v1/decisions/{did}/human_decision", headers=h,

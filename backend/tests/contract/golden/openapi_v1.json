@@ -449,20 +449,10 @@
       },
       "HumanDecisionInput": {
         "properties": {
-          "approvers_json": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Approvers Json"
-          },
           "conditions_json": {
             "anyOf": [
               {
+                "maxLength": 20000,
                 "type": "string"
               },
               {
@@ -472,16 +462,24 @@
             "title": "Conditions Json"
           },
           "human_final_decision": {
+            "enum": [
+              "INVEST",
+              "PASS",
+              "HOLD"
+            ],
             "title": "Human Final Decision",
             "type": "string"
           },
           "human_rationale": {
+            "maxLength": 5000,
+            "minLength": 1,
             "title": "Human Rationale",
             "type": "string"
           },
           "override_reason": {
             "anyOf": [
               {
+                "maxLength": 5000,
                 "type": "string"
               },
               {
@@ -682,7 +680,7 @@
   "paths": {
     "/api/v1/auth/login": {
       "post": {
-        "description": "OAuth2 compatible token login, get an access token for future requests",
+        "description": "OAuth2 compatible token login, get an access token for future requests.\nFailed attempts are throttled per account and per client address (auth/throttle.py).",
         "operationId": "login_api_v1_auth_login_post",
         "requestBody": {
           "content": {
@@ -793,7 +791,7 @@
     },
     "/api/v1/auth/register": {
       "post": {
-        "description": "Create new user. (In production, this would be admin-only or invite-only)",
+        "description": "Self-registration, governed by REGISTRATION_MODE (M9): \"open\" (development/test only), \"domain\" (only the\nconfigured email domains) or \"closed\" (accounts are created by an operator).",
         "operationId": "register_api_v1_auth_register_post",
         "requestBody": {
           "content": {
@@ -1933,6 +1931,7 @@
         ]
       },
       "patch": {
+        "description": "Legacy workflow label (e.g. Framing, Diligence). It is not an approval: the formal IC decision is recorded\nagainst a report version in the v2 IC review. M9: the label is validated and every change is audited.",
         "operationId": "update_decision_status_api_v1_decisions__decision_id__status_patch",
         "parameters": [
           {
@@ -1949,6 +1948,9 @@
             "name": "status",
             "required": true,
             "schema": {
+              "maxLength": 40,
+              "minLength": 1,
+              "pattern": "^[A-Za-z][A-Za-z0-9 _-]*$",
               "title": "Status",
               "type": "string"
             }
