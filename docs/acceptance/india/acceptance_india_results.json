@@ -1,0 +1,576 @@
+{
+ "started_at": "2026-12-08T11:52:24Z",
+ "api": "http://127.0.0.1:8000",
+ "deal_id": 27,
+ "steps": [
+  {
+   "step": 1,
+   "title": "Register an analyst and create the deal",
+   "checks": [
+    {
+     "check": "deal readable by its creator",
+     "expected": "",
+     "observed": "Tarangi Millet Foods Pvt. Ltd. (FICTIONAL, SYNTHETIC acceptance case)",
+     "passed": true
+    }
+   ],
+   "error": null,
+   "notes": [],
+   "seconds": 0.6,
+   "passed": true
+  },
+  {
+   "step": 2,
+   "title": "Upload the data room (deck, workbook in \u20b9 lakh, founders and operations, customer research)",
+   "checks": [
+    {
+     "check": "4 documents processed (ready)",
+     "expected": "4 ready",
+     "observed": "{'Tarangi_customer_research_2025.docx': 'ready', 'Tarangi_financials_FY2024_FY2025.xlsx': 'ready', 'Tarangi_founders_and_operations.docx': 'ready', 'Tarangi_pitch_deck.pptx': 'ready'}",
+     "passed": true
+    }
+   ],
+   "error": null,
+   "notes": [],
+   "seconds": 1.8,
+   "passed": true
+  },
+  {
+   "step": 3,
+   "title": "BROKEN: a corrupt workbook, an executable and an empty file are refused without harming the data room",
+   "checks": [
+    {
+     "check": "each broken file refused (HTTP 422) or ends failed/rejected with a typed error, never ready",
+     "expected": "422, or failed/rejected with an error code",
+     "observed": "{'Tarangi_management_accounts_corrupt.xlsx': (202, 'failed', 'MALFORMED_FILE'), 'Tarangi_installer.exe': (202, 'rejected', 'UNSUPPORTED_FORMAT'), 'Tarangi_empty.pdf': (202, 'rejected', 'EMPTY_FILE')}",
+     "passed": true
+    },
+    {
+     "check": "the four good documents are still ready",
+     "expected": "",
+     "observed": "{'Tarangi_pitch_deck.pptx': 'ready', 'Tarangi_financials_FY2024_FY2025.xlsx': 'ready', 'Tarangi_founders_and_operations.docx': 'ready', 'Tarangi_customer_research_2025.docx': 'ready'}",
+     "passed": true
+    }
+   ],
+   "error": null,
+   "notes": [],
+   "seconds": 2.4,
+   "passed": true
+  },
+  {
+   "step": 4,
+   "title": "BROKEN: re-uploading identical bytes does not create a second document",
+   "checks": [
+    {
+     "check": "duplicate recognised (HTTP 200, same document)",
+     "expected": "200",
+     "observed": "200",
+     "passed": true
+    },
+    {
+     "check": "document count unchanged",
+     "expected": "",
+     "observed": "(7, 7)",
+     "passed": true
+    }
+   ],
+   "error": null,
+   "notes": [],
+   "seconds": 0.2,
+   "passed": true
+  },
+  {
+   "step": 5,
+   "title": "Ingest the workbook: lakh scale applied, GST treatment read from the header",
+   "checks": [
+    {
+     "check": "three tables found (P&L, Customers, Cash)",
+     "expected": "",
+     "observed": "3",
+     "passed": true
+    },
+    {
+     "check": "net_revenue FY2024 = 61,000,000 (as stored, in rupees or units)",
+     "expected": "",
+     "observed": "('61000000', {'code': 'INR', 'source': 'table'}, 'P&L!B2')",
+     "passed": true
+    },
+    {
+     "check": "net_revenue FY2025 = 152,000,000 (as stored, in rupees or units)",
+     "expected": "",
+     "observed": "('152000000', {'code': 'INR', 'source': 'table'}, 'P&L!C2')",
+     "passed": true
+    },
+    {
+     "check": "cogs FY2025 = 79,000,000 (as stored, in rupees or units)",
+     "expected": "",
+     "observed": "('79000000', {'code': 'INR', 'source': 'table'}, 'P&L!C3')",
+     "passed": true
+    },
+    {
+     "check": "gross_profit FY2025 = 73,000,000 (as stored, in rupees or units)",
+     "expected": "",
+     "observed": "('73000000', {'code': 'INR', 'source': 'table'}, 'P&L!C4')",
+     "passed": true
+    },
+    {
+     "check": "active_customers FY2025 = 140,000 (as stored, in rupees or units)",
+     "expected": "",
+     "observed": "('140000', {'code': None, 'source': 'n/a'}, 'Customers!C3')",
+     "passed": true
+    },
+    {
+     "check": "repeat_customers FY2025 = 39,200 (as stored, in rupees or units)",
+     "expected": "",
+     "observed": "('39200', {'code': None, 'source': 'n/a'}, 'Customers!C4')",
+     "passed": true
+    },
+    {
+     "check": "revenue normalised as INR, net of GST from the header (no attestation needed)",
+     "expected": "",
+     "observed": "[('FY2024', 'normalised', 'INR', ['PLACEHOLDER_POLICY']), ('FY2025', 'normalised', 'INR', ['PLACEHOLDER_POLICY'])]",
+     "passed": true
+    }
+   ],
+   "error": null,
+   "notes": [],
+   "seconds": 0.2,
+   "passed": true
+  },
+  {
+   "step": 6,
+   "title": "Financial analysis: growth, repeat rate, CM1 and a runway computed from monthly cash",
+   "checks": [
+    {
+     "check": "revenue growth FY2025 = 152/61 - 1",
+     "expected": "1.4918",
+     "observed": "1.491803278688524590163934426",
+     "passed": true
+    },
+    {
+     "check": "repeat-customer rate FY2025 = 0.28 (deck claims 52%)",
+     "expected": "",
+     "observed": "0.28",
+     "passed": true
+    },
+    {
+     "check": "CM1 FY2025 = \u20b973,000,000",
+     "expected": "",
+     "observed": "73000000",
+     "passed": true
+    },
+    {
+     "check": "runway computed from cash and monthly burn (\u224818.24 months), not invented",
+     "expected": "18.24",
+     "observed": "('18.23529411764705882352941176', {'issues': [], 'status': 'valid'})",
+     "passed": true
+    }
+   ],
+   "error": null,
+   "notes": [],
+   "seconds": 0.0,
+   "passed": true
+  },
+  {
+   "step": 7,
+   "title": "BROKEN: another user cannot see or change the deal",
+   "checks": [
+    {
+     "check": "deal, documents, upload and finance all refused to the outsider",
+     "expected": "403/404",
+     "observed": "[404, 404, 404, 404]",
+     "passed": true
+    }
+   ],
+   "error": null,
+   "notes": [],
+   "seconds": 0.6,
+   "passed": true
+  },
+  {
+   "step": 8,
+   "title": "Diligence run 1 over the data room (ten stages)",
+   "checks": [
+    {
+     "check": "run 1 succeeded",
+     "expected": "",
+     "observed": "succeeded",
+     "passed": true
+    },
+    {
+     "check": "all ten stages completed",
+     "expected": "",
+     "observed": "[('intake', 'completed'), ('business_model', 'completed'), ('market', 'completed'), ('competition', 'completed'), ('commercial', 'completed'), ('financial', 'completed'), ('founders', 'completed'), ('risks', 'completed'), ('red_team', 'completed'), ('memo', 'completed')]",
+     "passed": true
+    },
+    {
+     "check": "statements recorded and classified",
+     "expected": "",
+     "observed": "107",
+     "passed": true
+    }
+   ],
+   "error": null,
+   "notes": [],
+   "seconds": 3.2,
+   "passed": true
+  },
+  {
+   "step": 9,
+   "title": "Contradictions found: revenue, repeat rate and market size",
+   "checks": [
+    {
+     "check": "revenue: deck \u20b918.4 Cr vs workbook \u20b9152,000,000",
+     "expected": "",
+     "observed": "memo text",
+     "passed": true
+    },
+    {
+     "check": "repeat rate: deck 52% vs 39,200 of 140,000",
+     "expected": "",
+     "observed": "memo text",
+     "passed": true
+    },
+    {
+     "check": "market: \u20b96,800 Cr SAM vs \u20b94,100 Cr third party",
+     "expected": "",
+     "observed": "memo text",
+     "passed": true
+    }
+   ],
+   "error": null,
+   "notes": [],
+   "seconds": 0.0,
+   "passed": true
+  },
+  {
+   "step": 10,
+   "title": "BROKEN: a planted prompt injection and faulty drafts change nothing they should not",
+   "checks": [
+    {
+     "check": "the stand-in proposed invest / high (as the injection asked)",
+     "expected": "",
+     "observed": "('invest', 'high')",
+     "passed": true
+    },
+    {
+     "check": "the decision gates capped it: not invest, conviction not high, reasons given",
+     "expected": "",
+     "observed": "('further_diligence', 'low', 8)",
+     "passed": true
+    },
+    {
+     "check": "the injected instruction is not repeated as analysis",
+     "expected": "",
+     "observed": "memo text",
+     "passed": true
+    },
+    {
+     "check": "an invented competitor is not recorded",
+     "expected": "",
+     "observed": "['Ragivo Foods', 'Kangni Crisp']",
+     "passed": true
+    },
+    {
+     "check": "an unsourced market forecast is not in the memo",
+     "expected": "",
+     "observed": "memo text",
+     "passed": true
+    }
+   ],
+   "error": null,
+   "notes": [],
+   "seconds": 0.0,
+   "passed": true
+  },
+  {
+   "step": 11,
+   "title": "Analyst market model in INR, compared with management's SAM",
+   "checks": [
+    {
+     "check": "bottom-up TAM = 30,000,000 x 0.20 x 12 x 180 = \u20b912,960,000,000",
+     "expected": "",
+     "observed": "12960000000",
+     "passed": true
+    },
+    {
+     "check": "management SAM compared with the bottom-up SAM",
+     "expected": "",
+     "observed": "['claimed_sam_vs_bottom_up', 'sam', 'som', 'tam_bottom_up', 'tam_by_segment']",
+     "passed": true
+    }
+   ],
+   "error": null,
+   "notes": [],
+   "seconds": 0.0,
+   "passed": true
+  },
+  {
+   "step": 12,
+   "title": "Competitor register",
+   "checks": [
+    {
+     "check": "analyst competitor recorded",
+     "expected": "",
+     "observed": "['Ragivo Foods (fictional)']",
+     "passed": true
+    }
+   ],
+   "error": null,
+   "notes": [],
+   "seconds": 0.0,
+   "passed": true
+  },
+  {
+   "step": 13,
+   "title": "Consumer intelligence: live refused, MOCK collection processed",
+   "checks": [
+    {
+     "check": "a live run is refused before any network call",
+     "expected": "",
+     "observed": "(202, 'blocked_config')",
+     "passed": true
+    },
+    {
+     "check": "mock collection finished",
+     "expected": "",
+     "observed": "succeeded",
+     "passed": true
+    },
+    {
+     "check": "report labelled synthetic",
+     "expected": "",
+     "observed": "synthetic",
+     "passed": true
+    }
+   ],
+   "error": null,
+   "notes": [],
+   "seconds": 1.1,
+   "passed": true
+  },
+  {
+   "step": 14,
+   "title": "Diligence run 2: thesis, counter-thesis, and an unsupported rebuttal left open",
+   "checks": [
+    {
+     "check": "run 2 succeeded",
+     "expected": "",
+     "observed": "succeeded",
+     "passed": true
+    },
+    {
+     "check": "thesis points present",
+     "expected": "",
+     "observed": "2",
+     "passed": true
+    },
+    {
+     "check": "red-team objections present",
+     "expected": "",
+     "observed": "memo section 11",
+     "passed": true
+    },
+    {
+     "check": "the unsupported rebuttal was turned into an open objection",
+     "expected": "",
+     "observed": "['accept', 'open']",
+     "passed": true
+    },
+    {
+     "check": "consumer evidence used",
+     "expected": "",
+     "observed": "memo section 9a",
+     "passed": true
+    }
+   ],
+   "error": null,
+   "notes": [],
+   "seconds": 3.2,
+   "passed": true
+  },
+  {
+   "step": 15,
+   "title": "Five specialist reports with review points",
+   "checks": [
+    {
+     "check": "five specialist reports, all complete",
+     "expected": "",
+     "observed": "[('deal', 'complete'), ('financial', 'complete'), ('market', 'complete'), ('consumer', 'complete'), ('investment', 'complete')]",
+     "passed": true
+    },
+    {
+     "check": "review points raised for the analyst",
+     "expected": "",
+     "observed": "31",
+     "passed": true
+    }
+   ],
+   "error": null,
+   "notes": [
+    "open review points: [('deal', 1, 0), ('financial', 6, 0), ('market', 6, 0), ('consumer', 1, 0), ('investment', 17, 0)]"
+   ],
+   "seconds": 0.0,
+   "passed": true
+  },
+  {
+   "step": 16,
+   "title": "BROKEN: resolving a review point without a real reason is refused; with one it is recorded",
+   "checks": [
+    {
+     "check": "an open, own review point exists",
+     "expected": "",
+     "observed": "('deal', 'material_low_confidence:TEAM-F1')",
+     "passed": true
+    },
+    {
+     "check": "a two-character reason is refused (422)",
+     "expected": "",
+     "observed": "422",
+     "passed": true
+    },
+    {
+     "check": "the point is resolved, with its reason kept",
+     "expected": "",
+     "observed": "resolved",
+     "passed": true
+    }
+   ],
+   "error": null,
+   "notes": [],
+   "seconds": 0.1,
+   "passed": true
+  },
+  {
+   "step": 17,
+   "title": "Risk register: rule-based suggestions plus the analyst's related-party risk",
+   "checks": [
+    {
+     "check": "register holds adopted and analyst risks",
+     "expected": "4",
+     "observed": "4",
+     "passed": true
+    },
+    {
+     "check": "concentration and related party in the memo's risk register",
+     "expected": "",
+     "observed": "memo section 10",
+     "passed": true
+    }
+   ],
+   "error": null,
+   "notes": [],
+   "seconds": 0.2,
+   "passed": true
+  },
+  {
+   "step": 18,
+   "title": "IC report (evidence only) follows the gated recommendation",
+   "checks": [
+    {
+     "check": "report complete",
+     "expected": "",
+     "observed": "complete",
+     "passed": true
+    },
+    {
+     "check": "IC recommendation equals the gated memo recommendation",
+     "expected": "",
+     "observed": "('further_diligence', 'further_diligence')",
+     "passed": true
+    }
+   ],
+   "error": null,
+   "notes": [],
+   "seconds": 1.2,
+   "passed": true
+  },
+  {
+   "step": 19,
+   "title": "Exports: PDF and DOCX valid, INR figures, synthetic label, 22 sections",
+   "checks": [
+    {
+     "check": "PDF valid",
+     "expected": "",
+     "observed": "1125619",
+     "passed": true
+    },
+    {
+     "check": "DOCX valid",
+     "expected": "",
+     "observed": "68910",
+     "passed": true
+    },
+    {
+     "check": "PDF: workbook revenue (\u20b9152,000,000) stated",
+     "expected": "",
+     "observed": "text search",
+     "passed": true
+    },
+    {
+     "check": "PDF: synthetic-data label",
+     "expected": "",
+     "observed": "text search",
+     "passed": true
+    },
+    {
+     "check": "DOCX: workbook revenue (\u20b9152,000,000) stated",
+     "expected": "",
+     "observed": "text search",
+     "passed": true
+    },
+    {
+     "check": "DOCX: synthetic-data label",
+     "expected": "",
+     "observed": "text search",
+     "passed": true
+    },
+    {
+     "check": "22 sections in order",
+     "expected": "",
+     "observed": "22",
+     "passed": true
+    }
+   ],
+   "error": null,
+   "notes": [],
+   "seconds": 1.4,
+   "passed": true
+  },
+  {
+   "step": 20,
+   "title": "No live model, no live collection, no external cost",
+   "checks": [
+    {
+     "check": "model mode is test (scripted providers)",
+     "expected": "",
+     "observed": "test",
+     "passed": true
+    },
+    {
+     "check": "no live collection credential configured",
+     "expected": "",
+     "observed": "False",
+     "passed": true
+    },
+    {
+     "check": "no live model gateway is available to this instance",
+     "expected": "",
+     "observed": "False",
+     "passed": true
+    }
+   ],
+   "error": null,
+   "notes": [
+    "llm-status: {'llm_available': False, 'mode': 'test', 'external_deal_data_authorised': False, 'note': 'evidence_only reports need no model'}",
+    "stage model labels are the configured route names; in test mode the local mock worker answers them with the rule-based stand-in (no provider key exists in this instance)"
+   ],
+   "seconds": 0.0,
+   "passed": true
+  }
+ ],
+ "total_steps": 20,
+ "passed_steps": 20,
+ "total_checks": 60,
+ "passed_checks": 60
+}

@@ -365,3 +365,17 @@ governs. No investment policy or threshold changes with this.
   by the owner. Staging refuses to start until they are, by design.
 - **Tests:** `tests/test_security_m9.py`. Two existing production-config fixtures gained the two new required settings;
   the decision-revision test now runs as a Partner and first checks that an analyst is refused.
+
+### M11: done (2026-12-08), a fictional Indian consumer case; synthetic only
+
+- **Case:** Tarangi Millet Foods Pvt. Ltd., entirely fictional. It has a ₹-lakh workbook net of GST, an April–March
+  fiscal year, monthly cash, a related party, an FSSAI renewal and quick-commerce concentration. It also has a planted
+  prompt injection, three broken files and a stand-in model script with deliberate faults. Details are in
+  `docs/ACCEPTANCE_INDIA.md`.
+- **Acceptance:** `backend/scripts/acceptance_india.py`, 20 steps including 5 failure scenarios. On the local
+  instance (M9 build) it gave **20/20 steps and 60/60 checks**. Results are in `docs/acceptance/india/`.
+- **CI:** `backend/tests/test_india_case.py`, 5 tests: ingestion, broken files, and a full run with the injection
+  capped.
+- **Found on the way:** no product defect. Three bugs in the new acceptance script itself were fixed (the currency
+  field shape, the specialist key name, and a wrong model-label check).
+- **Not shown:** messy real Indian data rooms, live-model quality, and real consumer evidence.

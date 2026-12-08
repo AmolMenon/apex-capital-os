@@ -44,7 +44,10 @@ class RuleBasedAnalyst(Provider):
         self.calls.append((stage, c.model))
         self.segs = [(int(i), f.strip(), t) for i, f, t in _PACK.findall(c.prompt)]
         self.ctx = c.prompt.split("</validated_context>")[0]
-        data = getattr(self, f"_{stage}")()
+        from tests.support import diligence_fakes_india as IN   # second synthetic case (M11); lazy: it subclasses this
+
+        script = IN.TarangiAnalyst if IN.MARKER in c.prompt else type(self)
+        data = getattr(script, f"_{stage}")(self)
         return ProviderResponse(text=None, data=data, input_tokens=max(1, len(c.prompt) // 4), output_tokens=400)
 
     # ------------------------------------------------------------------ helpers
