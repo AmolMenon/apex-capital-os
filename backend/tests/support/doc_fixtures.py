@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import io
+from datetime import datetime
 import zipfile
 
 import docx
@@ -55,8 +56,25 @@ def docx_file() -> bytes:
     t.cell(0, 0).text, t.cell(0, 1).text = "Metric", "Value"
     t.cell(1, 0).text, t.cell(1, 1).text = "Net revenue retention", "128%"
     d.add_paragraph("Payback period is 14 months.")
+    # python-docx stamps the save time into docProps/core.xml: pin it, so "the same file" is the same bytes
+    # (otherwise two uploads a second apart are different versions and the idempotency tests flake)
+    cp = d.core_properties
+    cp.created = cp.modified = cp.last_printed = datetime(2026, 1, 1)
     out = io.BytesIO()
     d.save(out)
+    return _pin_zip_times(out.getvalue())
+
+
+def _pin_zip_times(data: bytes) -> bytes:
+    """Zip members carry their write time (2-second resolution): rewrite them with a fixed time so identical
+    content gives identical bytes whenever it is generated."""
+    src = zipfile.ZipFile(io.BytesIO(data))
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as dst:
+        for info in src.infolist():
+            fixed = zipfile.ZipInfo(info.filename, date_time=(2026, 1, 1, 0, 0, 0))
+            fixed.compress_type, fixed.external_attr = info.compress_type, info.external_attr
+            dst.writestr(fixed, src.read(info.filename))
     return out.getvalue()
 
 

@@ -3,6 +3,7 @@
 import { MarkdownText } from "@/components/ui/MarkdownText";
 import { ConsumerDiscoveryPanel } from "@/components/diligence/ConsumerDiscoveryPanel";
 import { ICReportPanel } from "@/components/diligence/ICReportPanel";
+import { SpecialistsPanel } from "@/components/diligence/SpecialistsPanel";
 import { useCallback, useEffect, useState } from "react";
 
 import { apiRequest, errorMessage } from "@/lib/apiClient";
@@ -192,6 +193,8 @@ export function DiligenceWorkspace({ dealId }: { dealId: string }) {
           <article className="border rounded p-4 max-h-[70vh] overflow-auto" data-testid="diligence-memo"><MarkdownText text={memo} /></article>
         </div>
       )}
+
+      {run && !active && <SpecialistsPanel key={run.id} runId={run.id} />}
 
       <ConsumerDiscoveryPanel dealId={dealId} />
 

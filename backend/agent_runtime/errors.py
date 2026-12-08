@@ -43,3 +43,9 @@ class RetryableAgentError(AgentRuntimeError):
     """Raise from an agent for a transient failure that should be retried."""
     code = "AGENT_TRANSIENT"
     retryable = True
+
+
+class StepLimitExceeded(AgentRuntimeError):
+    """The job reached its agent's cap on tool calls (a bounded loop). Not retried: the run ends cleanly and every
+    checkpoint written before the cap is kept."""
+    code = "STEP_LIMIT"

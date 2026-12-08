@@ -256,3 +256,30 @@ with a clean full suite.
   - no live provider for news, reports, registries or founders;
   - the web connector has been tested on loopback only;
   - claim extraction from fetched pages needs a model (M6).
+
+### M6: done (2026-12-08), scripted model and synthetic data only
+
+- **Implemented** (details in `docs/SPECIALISTS.md`):
+  - five specialists (Deal, Financial, Market Intelligence, Consumer Intelligence, Investment Analyst) with a
+    versioned report schema, citations, confidence grades with reasons, build logs and rule-based review points;
+  - the Investment Analyst synthesises the other four and inherits their open critical points, which are resolved
+    where they were raised;
+  - review actions (resolve, accept, reopen) with a reason, stored append-only (migration `w9d0e1f2a3b4`);
+  - each specialist as a standalone agent job;
+  - a tool-call cap on every agent (`STEP_LIMIT`, not retried, checkpoints kept) and a `tool_called` event per call
+    with argument names only;
+  - API and a *Specialist reports* panel on the Diligence tab.
+- **Tests:**
+  - `test_specialists.py`: 9 passed (schema and citation validity, each specialist, synthesis, review points through
+    the API, standalone agents, bounded loop);
+  - `test_w9_specialist_review_actions_migration.py`: passed;
+  - acceptance on the local instance: 9/9 steps, 64/64 checks; `e2e/specialists.spec.ts`, `acceptance.spec.ts` and
+    `workspace.spec.ts` passed.
+- **Found and fixed on the way:**
+  - `test_docintel_durable::test_api_async_upload_status_and_reprocess` failed about 1 run in 3. The DOCX fixture
+    was not byte-stable: python-docx stamps the save time into `docProps/core.xml` and into every zip entry (2-second
+    resolution), so two uploads of "the same file" a second apart could be two versions. The fixture now pins both.
+    The test expectation is unchanged. Afterwards: 0 failures in 10 repeated runs;
+  - a consumer report with evidence but no risk signal graded itself "none". The analysed sample is now an item
+    graded low.
+- **Not done here:** no live model; semantic claim-to-evidence validation is M7.

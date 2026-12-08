@@ -15,6 +15,8 @@ class Agent(abc.ABC):
     # Tools this agent may call through AgentContext.tool(); anything else is refused.
     allowed_tools: ClassVar[frozenset[str]] = frozenset()
     max_attempts: ClassVar[int] = 3
+    # Bounded loop: at most this many tool calls per attempt; the next one ends the job (STEP_LIMIT, not retried).
+    max_tool_calls: ClassVar[int] = 500
     # A job must belong to a decision (deal) for decision-scoped agents.
     requires_decision: ClassVar[bool] = True
     # False for system agents that only the platform enqueues (e.g. document ingestion).
@@ -83,7 +85,8 @@ def default_registry() -> AgentRegistry:
     from agent_runtime.agents.document_ingestion import DocumentIngestionAgent
     from agent_runtime.agents.evidence_extraction import EvidenceExtractionAgent
     from agent_runtime.agents.ic_report import ICReportGenerationAgent
+    from agent_runtime.agents.specialists import SPECIALIST_AGENTS
 
     return AgentRegistry([EvidenceExtractionAgent(), DocumentIngestionAgent(), DiligenceWorkflowAgent(),
                           ICReportGenerationAgent(),
-                          *(cls() for cls in SPECIALISTS)])
+                          *(cls() for cls in SPECIALISTS), *(cls() for cls in SPECIALIST_AGENTS)])

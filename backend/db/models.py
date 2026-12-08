@@ -2364,3 +2364,23 @@ class DocExclusion(Base):
     reason = Column(Text, nullable=False)
     actor_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     created_at = Column(DateTime, nullable=False)
+
+
+class SpecialistReviewAction(Base):
+    """Analyst resolution of a specialist review point (M6). Insert-only; the latest row per (run, specialist,
+    point) is the current state. Points are rebuilt deterministically from the run, so keys are stable."""
+    __tablename__ = "specialist_review_actions"
+    __table_args__ = (
+        CheckConstraint("action IN ('resolved', 'accepted', 'reopened')", name="ck_specialist_review_actions_action"),
+        Index("ix_specialist_review_actions_point", "run_id", "specialist", "point_key"),
+    )
+    id = Column(Integer, primary_key=True)
+    workspace_id = Column(Integer, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    decision_id = Column(Integer, ForeignKey("decisions.id", ondelete="CASCADE"), nullable=False)
+    run_id = Column(Integer, ForeignKey("diligence_runs.id", ondelete="CASCADE"), nullable=False)
+    specialist = Column(String(20), nullable=False)
+    point_key = Column(String(200), nullable=False)
+    action = Column(String(20), nullable=False)
+    reason = Column(Text, nullable=False)
+    actor_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime, nullable=False)

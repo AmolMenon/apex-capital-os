@@ -232,3 +232,49 @@ def run_events(run_id: str, db: Session = Depends(get_db), user=Depends(get_curr
     run = _get(db, user, run_id)
     return {"items": [{"at": _iso(e.created_at), "actor": e.actor, "action": e.action, "detail": e.detail}
                       for e in store.events(db, run)]}
+
+
+# --------------------------------------------------------------------------- specialists (M6)
+class ReviewPointAction(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    action: Literal["resolved", "accepted", "reopened"]
+    reason: str = Field(min_length=5, max_length=2000)
+
+
+@router.get("/diligence-runs/{run_id}/specialists")
+def list_specialists(run_id: str, db: Session = Depends(get_db), user=Depends(get_current_active_user)):
+    """The five specialist reports of a run (summaries), built from its validated, checkpointed stages."""
+    from specialists import service as SP
+
+    run = _get(db, user, run_id)
+    reps = SP.reports(db, run)
+    return {"run_id": run.public_id, "items": [SP.summary(reps[k]) for k in reps]}
+
+
+@router.get("/diligence-runs/{run_id}/specialists/{key}")
+def get_specialist(run_id: str, key: str, db: Session = Depends(get_db), user=Depends(get_current_active_user)):
+    from specialists import service as SP
+
+    run = _get(db, user, run_id)
+    reps = SP.reports(db, run)
+    if key not in reps:
+        raise NOT_FOUND
+    return reps[key].model_dump(mode="json")
+
+
+@router.post("/diligence-runs/{run_id}/specialists/{key}/review-points", status_code=201)
+def act_on_review_point(run_id: str, key: str, body: ReviewPointAction, point: str = Query(..., max_length=200),
+                        db: Session = Depends(get_db), user=Depends(get_current_active_user)):
+    """Resolve, accept (a known risk the IC takes) or reopen a review point, with a reason (append-only)."""
+    from specialists import service as SP
+
+    run = _get(db, user, run_id, "start")
+    try:
+        rep = SP.act(db, run, user, key, point, body.action, body.reason)
+    except SP.SpecialistError as e:
+        db.rollback()
+        raise Problem(e.status, e.code, e.title)
+    store.record(db, run, f"user:{user.id}", "specialist_review_point", specialist=key, point=point,
+                 review_action=body.action)
+    db.commit()
+    return rep.model_dump(mode="json")

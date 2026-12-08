@@ -5,7 +5,9 @@ from __future__ import annotations
 from datetime import timedelta
 
 from agent_runtime.common import record_event
-from agent_runtime.errors import JobCancelled, LeaseLost, ToolNotAllowed
+import time
+
+from agent_runtime.errors import JobCancelled, LeaseLost, StepLimitExceeded, ToolNotAllowed
 from agent_runtime.tools import TOOLS
 from db.models import AgentJob, LLMCall
 from llm_gateway.types import LLMCallRecord, LLMRequest, LLMResult, Usage
@@ -31,6 +33,8 @@ class AgentContext:
         self.user_id = job.created_by
         self.attempt = job.attempts
         self.max_attempts = job.max_attempts
+        self.tool_calls = 0
+        self.max_tool_calls = getattr(agent, "max_tool_calls", 500)
 
     # ------------------------------------------------------------------ LLM
     def llm(self, request: LLMRequest) -> LLMResult:
@@ -55,7 +59,23 @@ class AgentContext:
             record_event(self.db, self._job, "tool_refused", f"worker:{self._worker}", self._clock(), tool=name)
             self.db.commit()
             raise ToolNotAllowed(f"agent {self._agent.name} may not call tool {name!r}")
-        return self._tools[name](self, **kwargs)
+        if self.tool_calls >= self.max_tool_calls:
+            record_event(self.db, self._job, "step_limit_reached", f"worker:{self._worker}", self._clock(),
+                         tool=name, tool_calls=self.tool_calls, limit=self.max_tool_calls)
+            self.db.commit()
+            raise StepLimitExceeded(f"agent {self._agent.name} reached its limit of {self.max_tool_calls} tool calls")
+        self.tool_calls += 1
+        t0 = time.monotonic()
+        ok = False
+        try:
+            out = self._tools[name](self, **kwargs)
+            ok = True
+            return out
+        finally:
+            # names and argument keys only: values can be document text or quotes
+            record_event(self.db, self._job, "tool_called", f"worker:{self._worker}", self._clock(), tool=name,
+                         n=self.tool_calls, ok=ok, ms=round((time.monotonic() - t0) * 1000),
+                         args=sorted(kwargs))
 
     # ------------------------------------------------------------------ lifecycle
     def check_cancelled(self) -> None:

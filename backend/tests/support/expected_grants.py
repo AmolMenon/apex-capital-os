@@ -70,6 +70,7 @@ TABLE_PRIVILEGES = {
     "research_sources": frozenset({"SELECT", "INSERT", "UPDATE"}),
     "research_source_reviews": frozenset({"SELECT", "INSERT"}),
     "doc_exclusions": frozenset({"SELECT", "INSERT"}),
+    "specialist_review_actions": frozenset({"SELECT", "INSERT"}),
 }
 
 # Privileges that must never be held on any table by the runtime role.
