@@ -250,6 +250,15 @@ def test_ic_review_four_eyes_override_and_append_only_trail(client, team):  # no
     assert rv2(H["Partner2"], action="approved").status_code == 201
     assert client.get(f"{B}/ic-reports/{rid2}/review", headers=H["Outsider"]).status_code == 404
 
+    # only the latest version can be submitted: a superseded draft would be a submission no reviewer is shown
+    rid3 = _report(client, H["Analyst"], did)
+    rid4 = _report(client, H["Analyst"], did)
+    old = client.post(f"{B}/ic-reports/{rid3}/review", headers=H["Analyst"], json={"action": "submitted"})
+    assert old.status_code == 409 and old.json()["code"] == "SUPERSEDED", old.text
+    assert client.get(f"{B}/ic-reports/{rid3}/review", headers=H["Analyst"]).json()["state"] == "draft"
+    assert client.post(f"{B}/ic-reports/{rid4}/review", headers=H["Analyst"],
+                       json={"action": "submitted"}).status_code == 201
+
 
 # =========================================================================== durable generation
 def test_ic_report_generation_runs_as_a_durable_agent_job(clean_db):

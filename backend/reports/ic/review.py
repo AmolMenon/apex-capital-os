@@ -3,7 +3,7 @@
 States, derived from the trail of one report version:
   draft -> submitted -> (changes_requested -> submitted)* -> approved | rejected; approved -> decided.
 Rules:
-  - only a finished report (complete or incomplete) can be submitted;
+  - only a finished report (complete or incomplete) can be submitted, and only the deal's latest version;
   - approve / reject / record a decision: Partner or Admin only, and not the person who submitted it (four eyes);
   - request changes: any write role other than the submitter;
   - a decision needs a rationale; "invest_with_conditions" needs conditions; a decision that differs from the
@@ -73,6 +73,13 @@ def act(db, report: m.ICReport, user: m.User, action: str, *, rationale: Optiona
         raise DealError(422, "TEXT_REQUIRED", "A comment needs text")
     if action == "submitted" and report.status not in ("complete", "incomplete"):
         raise DealError(409, "REPORT_NOT_READY", "Only a finished report can be submitted", f"status is {report.status}")
+    if action == "submitted":
+        newer = db.query(m.ICReport.version_no).filter(m.ICReport.decision_id == report.decision_id,
+                                                       m.ICReport.version_no > report.version_no) \
+            .order_by(m.ICReport.version_no.desc()).first()
+        if newer:   # the IC reviews the current report; a superseded version submitted would be one no screen shows
+            raise DealError(409, "SUPERSEDED", f"Report v{report.version_no} has been superseded by v{newer[0]}; "
+                            "submit the latest version")
     submitter = _submitter(rows)
     if action in ("approved", "rejected", "decision_recorded"):
         if user.role not in APPROVERS:
