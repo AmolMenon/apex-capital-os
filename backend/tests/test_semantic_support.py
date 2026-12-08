@@ -102,6 +102,10 @@ def test_verdict_details():
     # ...also when the claim has another clause, which rests on its own citation
     assert SUP.assess("A competitor cut prices by 10% while customers buy mainly on price",
                       "Oatful cut prices by 10% in Q3 2025", **NAMES).verdict == "supports"
+    # a hyphenated word names its parts: the claim speaks of the category as the quote does (not a subject shift)
+    assert SUP.assess("The CEO's category-management background suits grocery expansion",
+                      "Maya Chen (CEO) spent eight years as snacks category manager at FreshMart, a grocery chain",
+                      **NAMES).keeps_citation
     # but a competitor clause the quote does not support lends nothing to the company's own figures
     assert SUP.assess("Competitors are more expensive and our revenue grew 40%", "Oatly grew revenue 40%",
                       **NAMES).reasons == ["other_entity"]

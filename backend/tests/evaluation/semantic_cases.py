@@ -67,6 +67,9 @@ DEV = [
      "supports", "generic_competitor"),
     ("A competitor cut prices by 10% while customers report buying mainly on price",
      "Oatful cut prices by 10% in Q3 2025 in its two largest grocery accounts", "supports", "generic_competitor"),
+    ("The CEO's category-management background is relevant to grocery expansion",
+     "Maya Chen (CEO) spent eight years as snacks category manager at FreshMart, a regional grocery chain",
+     "supports", "hyphenated_subject"),
 ]
 
 HELDOUT = [

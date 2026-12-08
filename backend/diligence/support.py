@@ -277,7 +277,10 @@ def _has(text: str, vocab: set[str]) -> bool:
 
 
 def _shift_terms(text: str) -> set[str]:
-    return {R._stem(w) for w in _words(text) if w in SUBJECT_SHIFT}
+    # hyphenated words count by their parts too: "category-management" mentions the category, as "category manager" does
+    words = _words(text)
+    words += [p for w in words if "-" in w for p in w.split("-") if p]
+    return {R._stem(w) for w in words if w in SUBJECT_SHIFT}
 
 
 def years(text: str) -> set[int]:
