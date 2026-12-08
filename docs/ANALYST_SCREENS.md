@@ -43,7 +43,15 @@ APIs: `GET/PATCH /api/v2/decisions/{id}/profile`, `GET/POST /decisions/{id}/team
 - records a `corrected` event with each field's old and new value;
 - keeps the extracted version and its evidence in the history;
 - does nothing when the values are unchanged;
-- is refused for withdrawn statements (409 `NOT_CORRECTABLE`) and for roles without write access (403).
+- is refused for withdrawn statements (409 `NOT_CORRECTABLE`) and for roles without write access (403);
+- **keeps text and value aligned**: a value correction is refused (422 `TEXT_VALUE_MISMATCH`) when the resulting
+  text still states the old value and does not state the new one. Correct the text in the same action. The check
+  (`backend/evidence/numbers.py`) recognises plain and grouped numbers (Indian and western grouping), ratios
+  written as percentages ("42%", "42 per cent") and exact crore/lakh/million/billion multiples. Text that states
+  no number (qualitative) does not block a value-only correction. Nothing is stored when a correction is refused.
+
+The Evidence tab warns before saving when the text still states the old value, and offers "Replace the number in
+the text", which keeps the way the number was written (a percentage stays a percentage).
 
 Implementation: `EvidenceStore.correct` (`backend/evidence/store.py`). Test:
 `test_analyst_correction_keeps_the_original` (`backend/tests/test_evidence_store.py`).
@@ -63,6 +71,24 @@ Implementation: `EvidenceStore.correct` (`backend/evidence/store.py`). Test:
   warning that the values are examples. Saving requires a stated source for the assumptions (at least 10
   characters), which is stored as the model's notes.
 
+- **Assumption order**: a saved model reopens with its assumptions in the order they were entered (stored in
+  `fin_models.inputs_ordered`, migration `s5f6a7b8c9d0`). Models saved before that migration still list keys in
+  database order.
+
+**Funding requirement (scenario engine, formula version 2).** For each scenario:
+
+- `funding_requirement:{scenario}` = max(0, buffer months x fixed costs at the cash trough - minimum projected
+  cash). It is the cash to raise now so that the lowest point of the projection still leaves the stated buffer.
+  It is reported **only when the scenario reaches EBITDA break-even within the horizon**.
+- When a scenario does not break even, `funding_requirement:{scenario}` is `unavailable` (no value) and states
+  why: EBITDA and cash in the last month are shown, and the business is still burning cash, so the total need
+  cannot be determined from this horizon. A separate calculation,
+  `funding_shortfall_within_horizon:{scenario}`, gives the same formula as a **lower bound** and is labelled
+  "LOWER BOUND, not a funding requirement".
+- The earlier definition (version 1) added the full buffer whenever cash dipped below the opening balance and
+  ignored the depth of the trough. It could show the bear case with the same figure as the base case. Stored runs
+  keep their formula version, so old results can be told apart.
+
 APIs: `GET /financial-engine`, `GET/POST /decisions/{id}/fin-models`, `GET /fin-models/{id}`,
 `POST /decisions/{id}/fin-models/preview`.
 
@@ -79,12 +105,10 @@ review decisions. Agree the workflow before building it.
 
 ## Known limitations
 
-- A value correction leaves the statement text unchanged (for example, the text "42% reorder" with a corrected
-  value of 0.31). Correct the text in the same action when it states the number. The original stays visible in
-  the history either way.
-- When a saved model is reopened, its assumptions are listed in the order the database returns the keys, not the
-  order in which they were entered.
-- In the scenario engine, the funding requirement is the buffer only (buffer months x fixed costs) when cash never
-  goes negative within the horizon, even if a scenario never breaks even. The bear case can therefore show the
-  same funding requirement as the base case. The break-even line flags this with a warning. Review the definition
-  before relying on it at IC.
+- The text/value check recognises common written forms only. A number written in words ("forty-two per cent") or
+  rounded differently ("about 40%") is not recognised, so such a correction is accepted; the original stays in the
+  history.
+- Models saved before migration `s5f6a7b8c9d0` reopen with keys in database order. Saving them again stores the
+  entered order.
+- The funding requirement is undefined beyond the projection horizon by design. Extend the horizon to size the
+  need for a scenario that breaks even late.

@@ -129,6 +129,18 @@ def test_models_are_versioned_computed_and_validated(client, team):  # noqa: F81
     info = client.get(f"{B}/financial-engine", headers=H["Viewer"]).json()
     assert "d2c_standard" in info["cm_definitions"] and info["returns_basis"].startswith("gross")
 
+    # inputs come back in the order they were entered (JSONB alone would reorder keys by length)
+    base = {"start_monthly_revenue": 100000, "monthly_growth": "0.05", "gross_margin": "0.6",
+            "variable_cost_pct": "0.1", "marketing_pct": "0.2", "fixed_costs_monthly": 50000,
+            "opening_cash": 2000000, "months": 24}
+    order = {"currency": "INR", "scenarios": {"base": base, "bear": base | {"monthly_growth": "0"}}, "buffer_months": 6}
+    sv = client.post(f"{B}/decisions/{did}/fin-models", headers=H["Analyst"],
+                     json={"kind": "scenarios", "inputs": order, "notes": "order test"})
+    assert sv.status_code == 201, sv.text
+    got = client.get(f"{B}/fin-models/{sv.json()['model']['id']}", headers=H["Viewer"]).json()["model"]["inputs"]
+    assert list(got) == ["currency", "scenarios", "buffer_months"]
+    assert list(got["scenarios"]) == ["base", "bear"] and list(got["scenarios"]["base"]) == list(base)
+
 
 def test_roles_tenancy_and_append_only(client, team):  # noqa: F811
     H, _ = team

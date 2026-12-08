@@ -638,28 +638,60 @@ def test_analyst_correction_keeps_the_original(client, corvana):   # noqa: F811
     store = EvidenceStore(s, ws, did)
     st, v = next(iter(_current(store, "figure:revenue:FY2023").values()))
     orig_value, orig_n = v.value_num, v.version_no
+    old_s = format(orig_value.normalize(), ",f")
+    new_value = orig_value + 1000
+    new_s = format(new_value.normalize(), ",f")
     url = f"/api/v2/statements/{st.public_id}/correction"
+    tr = lambda: client.get(f"/api/v2/statements/{st.public_id}", headers=h).json()   # noqa: E731
+    events = lambda: [e for e in tr()["events"] if e["action"] == "corrected"]          # noqa: E731
+
+    # validation
     assert client.post(url, headers=h, json={"reason": "nothing given here"}).status_code == 422
     assert client.post(url, headers=h, json={"value": "12a", "reason": "typo in the source"}).status_code == 422
     assert client.post(url, headers=h, json={"value": "1", "reason": "short"}).status_code == 422
-    new_value = str(orig_value + 1000)
-    r = client.post(url, headers=h, json={"value": new_value, "unit": "INR",
+
+    # 1. wording fix: the sentence states the extracted number
+    r = client.post(url, headers=h, json={"text": f"Revenue FY2023 was {old_s}", "reason": "state the figure in the text"})
+    assert r.status_code == 200, r.text
+    n_after_text = len(tr()["versions"])
+
+    # 2. value-only correction refused: the text would still state the old number
+    r = client.post(url, headers=h, json={"value": str(new_value), "reason": "MIS total double-counts returns"})
+    assert r.status_code == 422 and r.json()["code"] == "TEXT_VALUE_MISMATCH", r.text
+    r = client.post(url, headers=h, json={"value": str(new_value), "text": f"Revenue FY2023 was {old_s} (restated)",
+                                          "reason": "MIS total double-counts returns"})
+    assert r.status_code == 422 and r.json()["code"] == "TEXT_VALUE_MISMATCH"
+    assert len(tr()["versions"]) == n_after_text                          # refused corrections store nothing
+
+    # 3. value and text corrected together
+    new_text = f"Revenue FY2023 was {new_s} (corrected from the ledger)"
+    r = client.post(url, headers=h, json={"value": str(new_value), "unit": "INR", "text": new_text,
                                           "reason": "MIS total double-counts returns; corrected from ledger"})
     assert r.status_code == 200, r.text
     body = r.json()
     assert body["analyst_corrected"] is True and body["origin"] == "analyst" and body["unit"] == "INR"
-    assert body["value"] == format((orig_value + 1000).normalize(), "f")
-    tr = client.get(f"/api/v2/statements/{st.public_id}", headers=h).json()
-    orig = next(x for x in tr["versions"] if x["version"] == orig_n)                # original kept, unchanged
+    assert body["value"] == format(new_value.normalize(), "f") and body["text"] == new_text
+    t1 = tr()
+    orig = next(x for x in t1["versions"] if x["version"] == orig_n)            # original kept, unchanged
     assert orig["value"] == format(orig_value.normalize(), "f") and orig["evidence"]
-    assert tr["versions"][-1]["origin"] == "analyst" and tr["versions"][-1]["created_by"] == user.id
-    ev = [e for e in tr["events"] if e["action"] == "corrected"]
-    assert len(ev) == 1 and ev[0]["comment"].startswith("MIS total double-counts")
+    assert t1["versions"][-1]["origin"] == "analyst" and t1["versions"][-1]["created_by"] == user.id
+    ev = events()
+    assert len(ev) == 2 and ev[-1]["comment"].startswith("MIS total double-counts")
+    assert ev[-1]["detail"]["changes"]["value"] == {"from": format(orig_value.normalize(), "f"),
+                                                    "to": format(new_value.normalize(), "f")}
+    assert set(ev[-1]["detail"]["changes"]) >= {"value", "text"}
+
     # the same correction again is a no-op: no new version, no new event
-    n = len(tr["versions"])
-    client.post(url, headers=h, json={"value": new_value, "reason": "MIS total double-counts returns again"})
-    tr = client.get(f"/api/v2/statements/{st.public_id}", headers=h).json()
-    assert len(tr["versions"]) == n and sum(e["action"] == "corrected" for e in tr["events"]) == 1
+    n = len(t1["versions"])
+    client.post(url, headers=h, json={"value": str(new_value), "reason": "MIS total double-counts returns again"})
+    assert len(tr()["versions"]) == n and len(events()) == 2
+
+    # qualitative text that states no number can take a value-only correction
+    assert client.post(url, headers=h, json={"text": "Revenue FY2023, restated from the ledger",
+                                             "reason": "drop the number from the sentence"}).status_code == 200
+    assert client.post(url, headers=h, json={"value": str(new_value + 500),
+                                             "reason": "second ledger adjustment applied"}).status_code == 200
+
     # roles: a Viewer can read but not correct
     user.role = "Viewer"
     s.commit()

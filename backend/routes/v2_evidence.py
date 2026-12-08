@@ -27,7 +27,7 @@ from diligence import policy
 from docintel.service import DocumentNotFound, decision_workspace, member_workspaces
 from evidence import classify as C
 from evidence import coverage as COV
-from evidence.store import EvidenceStore
+from evidence.store import CorrectionMismatch, EvidenceStore
 
 router = APIRouter()
 NOT_FOUND = Problem(404, "NOT_FOUND", "Not found")
@@ -192,6 +192,8 @@ def correct(public_id: str, body: Correction, db: Session = Depends(get_db), use
     try:
         v = store.correct(st, user.id, body.reason, text=body.text, value=body.value, unit=body.unit,
                           period=body.period)
+    except CorrectionMismatch as e:
+        raise Problem(422, "TEXT_VALUE_MISMATCH", "Text and value would disagree", str(e))
     except ValueError as e:
         raise Problem(409, "NOT_CORRECTABLE", "Statement cannot be corrected", str(e))
     db.commit()

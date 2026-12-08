@@ -2070,6 +2070,7 @@ class FinModel(Base):
     name = Column(String(120), nullable=False)
     version_no = Column(Integer, nullable=False)
     inputs = Column(JSONB, nullable=False)
+    inputs_ordered = Column(JSON, nullable=True)        # same inputs, entry order kept (display only)
     inputs_sha256 = Column(String(64), nullable=False)
     notes = Column(Text, nullable=True)
     created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)

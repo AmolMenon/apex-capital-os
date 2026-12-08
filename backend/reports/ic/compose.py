@@ -191,7 +191,17 @@ SYSTEM = ("You are drafting one section of an institutional venture-capital Inve
           "is missing and why it matters for the investment decision. Be analytical and decision-oriented; no filler.")
 
 
+_SCALE = {"k": Decimal(10) ** 3, "thousand": Decimal(10) ** 3, "m": Decimal(10) ** 6, "mn": Decimal(10) ** 6,
+          "million": Decimal(10) ** 6, "b": Decimal(10) ** 9, "bn": Decimal(10) ** 9, "billion": Decimal(10) ** 9,
+          "lakh": Decimal(10) ** 5, "lakhs": Decimal(10) ** 5, "lac": Decimal(10) ** 5, "cr": Decimal(10) ** 7,
+          "crore": Decimal(10) ** 7, "crores": Decimal(10) ** 7}
+_SCALED = re.compile(r"(?<![\w.])-?\d[\d,]*(?:\.\d+)?\s?(" + "|".join(sorted(_SCALE, key=len, reverse=True)) + r")\b",
+                     re.IGNORECASE)
+
+
 def _numbers(text: str) -> set[Decimal]:
+    """Every number written in the text: as written, and for '42%' also 0.42, and for '$9M', '6.5B', '30 crore' also the
+    scaled value (so a small number with a scale is checked as the figure it is, not exempted as a count)."""
     out = set()
     for m in _NUM.findall(text or ""):
         s = m.replace(",", "").rstrip("%")
@@ -202,6 +212,12 @@ def _numbers(text: str) -> set[Decimal]:
         out |= {v, v.quantize(Decimal(1)) if v == v.to_integral_value() else v}
         if m.endswith("%"):
             out.add(v / 100)
+    for m in _SCALED.finditer(text or ""):
+        num = m.group(0)[: m.start(1) - m.start(0)].replace(",", "").strip()
+        try:
+            out.add(Decimal(num) * _SCALE[m.group(1).lower()])
+        except InvalidOperation:
+            continue
     return out
 
 
@@ -227,6 +243,46 @@ def _close(n: Decimal, allowed: set[Decimal]) -> bool:
         any(abs(n - a * 100) <= Decimal("0.05") for a in allowed if abs(a) <= 1)
 
 
+# How strongly a block may assert what it cites. A block may never claim more than its weakest cited item:
+# a management claim stays a management claim, whatever label the model gives it.
+_STRENGTH = {"verified_fact": 4, "analyst_calculation": 3, "third_party_claim": 2, "management_claim": 1,
+             "analyst_interpretation": 0, "hypothesis": 0, "unavailable": 0}
+_REC_STATED = re.compile(
+    r"\brecommend(?:s|ed|ation)?\b\W{0,3}(?:is\s+|to\s+|that\s+we\s+)?(?:an?\s+)?"
+    r"(invest\s+(?:subject\s+to|with)\s+conditions|further\s+diligence|invest|pass)\b", re.IGNORECASE)
+
+
+def _stated_recommendation(text: str) -> Optional[str]:
+    """The recommendation category a block's prose asserts, if any (e.g. 'we recommend INVEST')."""
+    m = _REC_STATED.search(text or "")
+    if not m:
+        return None
+    w = re.sub(r"\s+", " ", m.group(1).lower())
+    return "invest_with_conditions" if "conditions" in w else "further_diligence" if "diligence" in w else w
+
+
+def _significant(nums: set[Decimal]) -> set[Decimal]:
+    """Numbers that identify a figure: not small counts and not calendar years."""
+    return {n for n in nums if not (abs(n) < 10 and n == n.to_integral_value())
+            and not (1900 <= n <= 2100 and n == n.to_integral_value())}
+
+
+def _block_problem(b) -> Optional[str]:
+    """Structural check of one model block against the section schema."""
+    if not isinstance(b, dict):
+        return "block is not an object"
+    if not isinstance(b.get("text"), str) or not b["text"].strip():
+        return "missing or empty text"
+    if b.get("classification") not in CLASS_LABEL:
+        return f"classification {b.get('classification')!r} is not one of {', '.join(CLASS_LABEL)}"
+    cites = b.get("citations", [])
+    if not isinstance(cites, list) or not all(isinstance(c, str) for c in cites):
+        return "citations must be a list of item ids"
+    if b.get("subsection") is not None and not isinstance(b.get("subsection"), str):
+        return "subsection must be text"
+    return None
+
+
 def llm(key: str, pack: dict, rec: dict, gateway, *, model: Optional[str] = None) -> dict:
     from llm_gateway.types import LLMRequest
 
@@ -245,23 +301,64 @@ def llm(key: str, pack: dict, rec: dict, gateway, *, model: Optional[str] = None
     res = gateway.generate(LLMRequest(system=SYSTEM, prompt=prompt, purpose=LLM_PURPOSE, json_schema=SCHEMA,
                                       model=model, metadata={"section": key}))
     data = res.data if isinstance(res.data, dict) else {}
+    raw_blocks = data.get("blocks")
+    if not isinstance(raw_blocks, list):
+        raise RuntimeError("model output failed the IC section schema: 'blocks' must be a list of block objects")
     blocks, issues = [], []
     allowed = _allowed_numbers(items)
-    for b in data.get("blocks") or []:
+    contradictions = [i for i in pack["items"] if i.get("kind") == "contradiction"]
+    contested = {c["id"]: _significant(_allowed_numbers([c])) for c in contradictions}
+    for b in raw_blocks:
+        problem = _block_problem(b)
+        if problem:
+            issues.append({"issue": "malformed_block_removed", "reason": problem,
+                           "text": (b.get("text") or "")[:200] if isinstance(b, dict) and isinstance(b.get("text"), str) else ""})
+            continue
+        text_ = b["text"].strip()
         cites = [c for c in b.get("citations") or [] if c in by_id]
         bad = [c for c in b.get("citations") or [] if c not in by_id]
         if bad:
-            issues.append({"issue": "unknown_citation", "citations": bad, "text": b.get("text", "")[:200]})
-        if not cites and b.get("classification") not in ("unavailable", "hypothesis", "analyst_interpretation"):
-            issues.append({"issue": "uncited_factual_block_removed", "text": b.get("text", "")[:200]})
+            issues.append({"issue": "unknown_citation", "citations": bad, "text": text_[:200]})
+        if not cites and b["classification"] not in ("unavailable", "hypothesis", "analyst_interpretation"):
+            issues.append({"issue": "uncited_factual_block_removed", "text": text_[:200]})
             continue
         cited_nums = _allowed_numbers([by_id[c] for c in cites]) if cites else allowed
-        stray = [str(n) for n in _numbers(b.get("text", "")) if not _close(n, cited_nums)]
+        stray = [str(n) for n in _numbers(text_) if not _close(n, cited_nums)]
         if stray:
-            issues.append({"issue": "unsupported_number_block_removed", "numbers": stray, "text": b.get("text", "")[:200]})
+            issues.append({"issue": "unsupported_number_block_removed", "numbers": stray, "text": text_[:200]})
             continue
-        blocks.append({"type": "prose", "subsection": b.get("subsection"), "text": b.get("text", "").strip(),
-                       "classification": b.get("classification"), "citations": cites})
+        stated = _stated_recommendation(text_)
+        if stated and stated != rec.get("category"):
+            issues.append({"issue": "recommendation_contradicted_removed", "stated": stated,
+                           "rules": rec.get("category"), "text": text_[:200]})
+            continue
+        cls = b["classification"]
+        if cites:
+            weakest = min((by_id[c] for c in cites), key=lambda i: _STRENGTH.get(i.get("classification"), 0))
+            if _STRENGTH.get(cls, 0) > _STRENGTH.get(weakest.get("classification"), 0):
+                issues.append({"issue": "classification_downgraded", "from": cls, "to": weakest["classification"],
+                               "because": weakest["id"], "text": text_[:200]})
+                cls = weakest["classification"]
+        # a figure that sources disagree on is shown as contested, with the contradiction cited
+        mine = _significant(_numbers(text_))
+        for cid, nums in contested.items():
+            if cid not in cites and mine and any(_close(n, nums) for n in mine):
+                cites.append(cid)
+                text_ += " (Contested: sources disagree on this figure.)"
+                issues.append({"issue": "contested_figure_linked", "contradiction": cid, "text": text_[:200]})
+                break
+        blocks.append({"type": "prose", "subsection": b.get("subsection"), "text": text_,
+                       "classification": cls, "citations": cites})
+    if not blocks:
+        raise RuntimeError("the model returned no valid blocks for this section")
+    # contradictions in this section are never silently dropped: any the model did not cite is added as evidence
+    cited_all = {c for b in blocks for c in b["citations"]}
+    for title, its in groups:
+        for i in its:
+            if i.get("kind") == "contradiction" and i["id"] not in cited_all:
+                blocks.append({"type": "evidence", "subsection": title, "text": i["text"],
+                               "classification": i.get("classification"), "citations": [i["id"]]})
+                issues.append({"issue": "contradiction_added_deterministically", "contradiction": i["id"]})
     lines = []
     if key == "recommendation":
         lines += [f"**Recommendation: {rec['label']}** _(fixed by rules: {rec['source']})_", ""]
@@ -271,13 +368,16 @@ def llm(key: str, pack: dict, rec: dict, gateway, *, model: Optional[str] = None
             cur = b["subsection"]
             lines += ["", f"### {cur}"]
         cites = " ".join(f"[{c}]" for c in b["citations"])
-        lines.append(f"{b['text']} {cites} _({CLASS_LABEL.get(b['classification'], b['classification'])})_")
+        note = "; added from the evidence because the draft did not cover it" if b.get("type") == "evidence" else ""
+        lines.append(f"{b['text']} {cites} _({CLASS_LABEL.get(b['classification'], b['classification'])}{note})_")
     if not blocks:
         raise RuntimeError("the model returned no valid blocks for this section")
     return {"blocks": blocks, "markdown": "\n".join(lines).strip() + "\n",
             "validation": {"generator": "llm", "model": res.model, "provider": res.provider,
                            "citations": sum(len(b["citations"]) for b in blocks), "removed_blocks":
-                           sum(1 for x in issues if x["issue"].endswith("_removed")), "issues": issues,
+                           sum(1 for x in issues if x["issue"].endswith("_removed")),
+                           "downgraded_blocks": sum(1 for x in issues if x["issue"] == "classification_downgraded"),
+                           "issues": issues,
                            "missing_subsections": [t for t, its in groups if not its]}}
 
 

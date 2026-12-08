@@ -272,7 +272,20 @@ def test_scenario_breakeven_and_funding_requirement():
     assert out["breakeven_month:base"].value == 7
     rows = out["projection:base"].value
     trough = min(r["cash"] for r in rows)
-    assert trough > 0 and out["funding_requirement:base"].value == 50_000 * 6     # buffer only: cash never < 0
+    # funding (v2) = max(0, 6 months of fixed costs - minimum cash): cash stays positive but dips below the buffer
+    assert trough > 0 and out["funding_requirement:base"].value == 50_000 * 6 - trough
+    assert out["funding_requirement:base"].formula_version == "2" and out["funding_requirement:base"].status == "valid"
+    rich = {c.metric: c for c in SC.run_scenarios({"base": BASE | {"opening_cash": 2_000_000}}, buffer_months=6)}
+    assert rich["funding_requirement:base"].value == 0                           # minimum cash stays above the buffer
+    # a scenario that never breaks even has no funding requirement, only a labelled lower bound
+    bear = BASE | {"monthly_growth": "0", "months": 24}                         # EBITDA -20,000 every month
+    out = {c.metric: c for c in SC.run_scenarios({"base": BASE, "bear": bear}, buffer_months=6)}
+    assert out["breakeven_month:bear"].value is None
+    fr = out["funding_requirement:bear"]
+    assert fr.value is None and fr.status == "unavailable" and "no EBITDA break-even within 24 months" in fr.issues[0]
+    lb = out["funding_shortfall_within_horizon:bear"]
+    assert lb.status == "warning" and "LOWER BOUND" in lb.issues[0]
+    assert lb.value == 50_000 * 6 - (200_000 - 24 * 20_000)                    # buffer - (cash after 24 months)
     with pytest.raises(EngineInputError):
         SC.run_scenarios({"bull": BASE})                          # a base case is required
     with pytest.raises(EngineInputError):

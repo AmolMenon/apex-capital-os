@@ -90,7 +90,12 @@ def project(a: Assumptions) -> dict:
 
 def run_scenarios(scenarios: dict[str, dict], *, buffer_months: int = 6, currency: Optional[str] = None) -> list[Calc]:
     """scenarios: {"base": {...}, "bull": {...}, "bear": {...}} -> per scenario projection, break-even and funding
-    requirement (cash shortfall plus a buffer of `buffer_months` of fixed costs at the trough)."""
+    requirement.
+
+    Funding requirement (formula version 2) = max(0, buffer_months x fixed costs at the cash trough - minimum
+    projected cash): the cash to add so that cash never falls below the buffer. It is reported only when the scenario
+    reaches EBITDA break-even within the horizon. Otherwise it is unavailable, and the shortfall within the horizon is
+    reported separately as funding_shortfall_within_horizon, explicitly a lower bound."""
     if "base" not in scenarios:
         raise EngineInputError("a base scenario is required")
     out = []
@@ -111,11 +116,32 @@ def run_scenarios(scenarios: dict[str, dict], *, buffer_months: int = 6, currenc
         trough = p["min_cash"]
         fixed_at_trough = next((r["fixed_costs"] for r in p["rows"] if r["month"] == p["min_cash_month"]),
                                a.fixed_costs_monthly)
-        need = max(ZERO, -trough) + (fixed_at_trough * buffer_months if trough < a.opening_cash else ZERO)
-        out.append(Calc(f"funding_requirement:{name}", need, "currency",
-                        f"max(0, -minimum cash) + {buffer_months} months of fixed costs at the trough",
-                        inputs, stated + [f"buffer: {buffer_months} months of fixed costs"],
-                        currency=currency))
+        buffer_cash = fixed_at_trough * buffer_months
+        # Cash to add so that cash never falls below the buffer (buffer_months of fixed costs at the trough).
+        need = max(ZERO, buffer_cash - trough)
+        last = p["rows"][-1]
+        basis = [f"buffer: keep at least {buffer_months} months of fixed costs in cash "
+                 f"({buffer_cash.normalize():f} at the trough, month {p['min_cash_month']})",
+                 f"minimum projected cash: {trough.normalize():f}"]
+        formula = (f"max(0, {buffer_months} x fixed costs at the cash trough - minimum projected cash); "
+                   "defined only when the scenario reaches EBITDA break-even within the horizon")
+        if be:
+            out.append(Calc(f"funding_requirement:{name}", need, "currency", formula, inputs, stated + basis,
+                            currency=currency, formula_version="2"))
+        else:
+            reason = (f"no EBITDA break-even within {a.months} months (EBITDA in month {a.months}: "
+                      f"{last['ebitda'].normalize():f}; cash at month {a.months}: {last['cash'].normalize():f}): "
+                      "the business is still burning cash at the end of the projection, so the funding needed to "
+                      "reach break-even cannot be determined from this horizon. Extend the horizon or change the "
+                      "assumptions.")
+            out.append(Calc(f"funding_requirement:{name}", None, "currency", formula, inputs, stated + basis,
+                            currency=currency, formula_version="2", status="unavailable", issues=[reason]))
+            out.append(Calc(f"funding_shortfall_within_horizon:{name}", need, "currency",
+                            f"max(0, {buffer_months} x fixed costs at the cash trough - minimum projected cash) "
+                            f"within the first {a.months} months only", inputs, stated + basis,
+                            currency=currency, formula_version="2", status="warning",
+                            issues=[f"LOWER BOUND, not a funding requirement: the scenario has not broken even by "
+                                    f"month {a.months}, and more funding is needed after the horizon"]))
     return out
 
 

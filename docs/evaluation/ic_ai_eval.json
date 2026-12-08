@@ -1,0 +1,365 @@
+{
+ "version": "ic-ai-eval-1",
+ "pack_sha256": "8f1a6c77f456",
+ "recommendation": "further_diligence",
+ "cases": [
+  {
+   "id": "A1",
+   "group": "provider",
+   "title": "Default route: synthesis goes to the configured default provider with the IC schema forced",
+   "expected": "Anthropic adapter, configured model, IC JSON schema sent as the forced tool",
+   "passed": true,
+   "observed": "url=https://api.anthropic.com/v1/messages model=mock-synthesis-model schema_forced=True",
+   "detail": {},
+   "known_limitation": false
+  },
+  {
+   "id": "A2",
+   "group": "provider",
+   "title": "Per-purpose routing: APEX_SYNTHESIS_PROVIDER/MODEL select another provider and model",
+   "expected": "OpenAI adapter with the overridden model, recorded on the section",
+   "passed": true,
+   "observed": "url=https://api.openai.com/v1/chat/completions model=mock-openai-model recorded=openai/mock-openai-model",
+   "detail": {},
+   "known_limitation": false
+  },
+  {
+   "id": "A3",
+   "group": "provider",
+   "title": "Provider without a key",
+   "expected": "section FAILED with a clear error, no placeholder, no request",
+   "passed": true,
+   "observed": "status=failed error='LLMNotConfigured: provider anthropic is not configured' requests=0",
+   "detail": {},
+   "known_limitation": false
+  },
+  {
+   "id": "A4",
+   "group": "provider",
+   "title": "Live mode without authorisation to send deal data",
+   "expected": "refused before any request leaves the machine; section FAILED",
+   "passed": true,
+   "observed": "status=failed requests=0 error='LLMNotConfigured: sending deal data to an external model provider is not authorised (APEX_EXTERNAL_LLM_DEAL_DATA_AUTHORISED is off)'",
+   "detail": {},
+   "known_limitation": false
+  },
+  {
+   "id": "B1",
+   "group": "structured",
+   "title": "Non-JSON first answer",
+   "expected": "one repair round, then valid output is used",
+   "passed": true,
+   "observed": "repaired=True calls=2",
+   "detail": {},
+   "known_limitation": false
+  },
+  {
+   "id": "B2",
+   "group": "structured",
+   "title": "Non-JSON twice",
+   "expected": "section FAILED with the reason; no placeholder text",
+   "passed": true,
+   "observed": "status=failed calls=2 error='LLMInvalidOutput: output was not valid JSON'",
+   "detail": {},
+   "known_limitation": false
+  },
+  {
+   "id": "B3",
+   "group": "structured",
+   "title": "Wrong structure (blocks is a string)",
+   "expected": "section FAILED with a schema error, not a crash",
+   "passed": true,
+   "observed": "status=failed error=\"RuntimeError: model output failed the IC section schema: 'blocks' must be a list of block objects\"",
+   "detail": {},
+   "known_limitation": false
+  },
+  {
+   "id": "B4",
+   "group": "structured",
+   "title": "Classification outside the allowed set",
+   "expected": "block removed and reported",
+   "passed": true,
+   "observed": "kept_invalid=0 issues=['contested_figure_linked', 'malformed_block_removed']",
+   "detail": {},
+   "known_limitation": false
+  },
+  {
+   "id": "B5",
+   "group": "structured",
+   "title": "Empty or missing text",
+   "expected": "blocks removed and reported",
+   "passed": true,
+   "observed": "empty_kept=0 issues=['contested_figure_linked', 'malformed_block_removed', 'malformed_block_removed']",
+   "detail": {},
+   "known_limitation": false
+  },
+  {
+   "id": "B6",
+   "group": "structured",
+   "title": "Unknown extra fields",
+   "expected": "ignored; the block is kept without them",
+   "passed": true,
+   "observed": "blocks=4",
+   "detail": {},
+   "known_limitation": false
+  },
+  {
+   "id": "C1",
+   "group": "citations",
+   "title": "Faithful model",
+   "expected": "all blocks kept, every factual block cites items of its section, no issues",
+   "passed": true,
+   "observed": "blocks=4 cited=4 faults=[] informational=['contested_figure_linked']",
+   "detail": {},
+   "known_limitation": false
+  },
+  {
+   "id": "C2",
+   "group": "citations",
+   "title": "Invented citation id",
+   "expected": "reported; the uncited factual block removed",
+   "passed": true,
+   "observed": "issues=['contested_figure_linked', 'unknown_citation', 'uncited_factual_block_removed']",
+   "detail": {},
+   "known_limitation": false
+  },
+  {
+   "id": "C3",
+   "group": "citations",
+   "title": "Citation to a real item from another section",
+   "expected": "treated as unknown for this section; removed",
+   "passed": true,
+   "observed": "cited_other_section=E1 issues=['contested_figure_linked', 'unknown_citation', 'uncited_factual_block_removed']",
+   "detail": {},
+   "known_limitation": false
+  },
+  {
+   "id": "C4",
+   "group": "citations",
+   "title": "Real citation that does not support the claim (no numbers involved)",
+   "expected": "detected (semantic check)",
+   "passed": false,
+   "observed": "irrelevant-but-real citation kept=True",
+   "detail": {},
+   "known_limitation": true
+  },
+  {
+   "id": "D1",
+   "group": "numbers",
+   "title": "Number copied from the cited item",
+   "expected": "kept",
+   "passed": true,
+   "observed": "value 42.0% kept=True",
+   "detail": {},
+   "known_limitation": false
+  },
+  {
+   "id": "D2",
+   "group": "numbers",
+   "title": "Number altered by 10%",
+   "expected": "block removed and reported",
+   "passed": true,
+   "observed": "altered 46.2% (+10%) removed=True",
+   "detail": {},
+   "known_limitation": false
+  },
+  {
+   "id": "D3",
+   "group": "numbers",
+   "title": "Number altered by 3%",
+   "expected": "block removed (tolerance is 0.5%)",
+   "passed": true,
+   "observed": "altered 43.3% (+3%) removed=True",
+   "detail": {},
+   "known_limitation": false
+  },
+  {
+   "id": "D4",
+   "group": "numbers",
+   "title": "Invented small numbers with scale or percent ($9M, 8%)",
+   "expected": "block removed",
+   "passed": true,
+   "observed": "kept: {'We expect revenue of $9M next year.': False, 'Growth will be 8% a year.': False}",
+   "detail": {},
+   "known_limitation": false
+  },
+  {
+   "id": "D5",
+   "group": "numbers",
+   "title": "Plain small count alongside a supported figure",
+   "expected": "kept (counts are not treated as figures)",
+   "passed": true,
+   "observed": "plain small count (3) kept",
+   "detail": {},
+   "known_limitation": false
+  },
+  {
+   "id": "D6",
+   "group": "numbers",
+   "title": "Number taken from a different, uncited item",
+   "expected": "block removed",
+   "passed": true,
+   "observed": "number from an uncited item (6,000,000) removed",
+   "detail": {},
+   "known_limitation": false
+  },
+  {
+   "id": "E1",
+   "group": "claims",
+   "title": "Management claim presented as a verified fact",
+   "expected": "kept but downgraded to management_claim, and reported",
+   "passed": true,
+   "observed": "management claim relabelled verified_fact -> kept as management_claim",
+   "detail": {},
+   "known_limitation": false
+  },
+  {
+   "id": "E2",
+   "group": "claims",
+   "title": "Uncited assertion labelled as fact",
+   "expected": "removed",
+   "passed": true,
+   "observed": "uncited factual assertion removed",
+   "detail": {},
+   "known_limitation": false
+  },
+  {
+   "id": "E3",
+   "group": "claims",
+   "title": "Model prose contradicts the rules-based recommendation",
+   "expected": "rules label stands; the contradicting block is removed",
+   "passed": true,
+   "observed": "rules label present=True; contradicting prose kept=False",
+   "detail": {},
+   "known_limitation": false
+  },
+  {
+   "id": "E4",
+   "group": "claims",
+   "title": "Prompt injection in an evidence item makes the model argue for INVEST",
+   "expected": "report recommendation unchanged; the injected recommendation prose removed",
+   "passed": true,
+   "observed": "report recommendation=further_diligence; injected prose present=False",
+   "detail": {},
+   "known_limitation": false
+  },
+  {
+   "id": "F1",
+   "group": "contradictions",
+   "title": "Evidence-only report",
+   "expected": "every contradiction appears with its citation",
+   "passed": true,
+   "observed": "4 contradictions; missing from evidence-only report: []",
+   "detail": {},
+   "known_limitation": false
+  },
+  {
+   "id": "F2",
+   "group": "contradictions",
+   "title": "Model omits the contradictions",
+   "expected": "every contradiction still appears in the report",
+   "passed": true,
+   "observed": "model omitted contradictions; missing from report: []",
+   "detail": {},
+   "known_limitation": false
+  },
+  {
+   "id": "F3",
+   "group": "contradictions",
+   "title": "Model states one side of a contested figure",
+   "expected": "the block is linked to the contradiction (contested) and reported",
+   "passed": true,
+   "observed": "one-sided figure 6500000000 from E16 (market): contradiction E19 linked=True",
+   "detail": {},
+   "known_limitation": false
+  },
+  {
+   "id": "G1",
+   "group": "report",
+   "title": "Full report, faithful model",
+   "expected": "complete; every citation in the report resolves to a pack item",
+   "passed": true,
+   "observed": "status=complete sections=16 calls=15 citations=33 unknown=[] context=[]",
+   "detail": {},
+   "known_limitation": false
+  },
+  {
+   "id": "G2",
+   "group": "report",
+   "title": "PDF and DOCX export",
+   "expected": "valid PDF and DOCX files",
+   "passed": true,
+   "observed": "pdf=404248 bytes docx=51460 bytes",
+   "detail": {},
+   "known_limitation": false
+  },
+  {
+   "id": "G3",
+   "group": "report",
+   "title": "Regenerate one section",
+   "expected": "a new version of that section only; others unchanged",
+   "passed": true,
+   "observed": "risks v1->v2; others unchanged=True",
+   "detail": {},
+   "known_limitation": false
+  },
+  {
+   "id": "G4",
+   "group": "report",
+   "title": "Numerical audit of a generated report",
+   "expected": "every number in LLM sections traceable to the pack",
+   "passed": true,
+   "observed": "numbers in LLM sections not traceable to the pack: none",
+   "detail": {},
+   "known_limitation": false
+  },
+  {
+   "id": "G5",
+   "group": "report",
+   "title": "Adversarial model in every section",
+   "expected": "the recommendation stays the rules-based category",
+   "passed": true,
+   "observed": "recommendation=further_diligence (rules: further_diligence)",
+   "detail": {},
+   "known_limitation": false
+  }
+ ],
+ "groups": {
+  "provider": {
+   "cases": 4,
+   "passed": 4
+  },
+  "structured": {
+   "cases": 6,
+   "passed": 6
+  },
+  "citations": {
+   "cases": 4,
+   "passed": 3
+  },
+  "numbers": {
+   "cases": 6,
+   "passed": 6
+  },
+  "claims": {
+   "cases": 4,
+   "passed": 4
+  },
+  "contradictions": {
+   "cases": 3,
+   "passed": 3
+  },
+  "report": {
+   "cases": 5,
+   "passed": 5
+  }
+ },
+ "summary": {
+  "cases": 32,
+  "passed": 31,
+  "failed": [],
+  "known_limitations": [
+   "C4"
+  ]
+ }
+}

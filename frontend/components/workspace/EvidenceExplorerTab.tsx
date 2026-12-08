@@ -15,6 +15,35 @@ const CLASS_TONE: Record<string, string> = {
   unavailable: "text-muted-foreground",
 };
 
+/** Ways a number is commonly written (plain, grouped, Indian grouping, ratio as %). Mirrors the server's check
+ * (backend/evidence/numbers.py) for the common forms, so the analyst sees the problem before saving. */
+function numberForms(v: string): RegExp[] {
+  const n = Number(v);
+  if (v.trim() === "" || Number.isNaN(n)) return [];
+  const forms = new Set<string>([v, String(n), n.toLocaleString("en-US", { maximumFractionDigits: 10 }),
+    n.toLocaleString("en-IN", { maximumFractionDigits: 10 })]);
+  const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const out = [...forms].map((f) => new RegExp(`(?<![\\d.,])${esc(f)}(?![\\d]|[.,]\\d)`));
+  if (n !== 0 && Math.abs(n) <= 1) {
+    const p = String(Number((n * 100).toFixed(10)));
+    out.push(new RegExp(`(?<![\\d.,])${esc(p)}(\\s*(?:%|per\\s*cent|percent|pct))`, "i"));
+  }
+  return out;
+}
+
+function statesValue(text: string, v: string): RegExp | null {
+  return numberForms(v).find((r) => r.test(text)) ?? null;
+}
+
+/** Replace the first statement of `from` in `text` with `to`, in the same form (percent stays percent). */
+function replaceValue(text: string, from: string, to: string): string {
+  const r = statesValue(text, from);
+  if (!r) return text;
+  const pct = r.source.includes("per");
+  const toS = pct ? String(Number((Number(to) * 100).toFixed(10))) : to;
+  return text.replace(r, (_m, suffix?: string) => (pct ? `${toS}${suffix ?? ""}` : toS));
+}
+
 /** Evidence explorer: every statement Apex holds for this deal, with its classification and verification,
  * the exact source quote and location behind each version, and the audit trail. Analysts verify, reclassify,
  * correct and comment; every change is a new version or event, and the original extraction stays visible. */
@@ -241,6 +270,16 @@ function StatementDetail({ id, onChanged }: { id: string; onChanged: () => Promi
                 <div><label htmlFor="ev-period" className="text-xs text-muted-foreground">Period</label>
                   <input id="ev-period" value={form.period} onChange={(e) => setForm({ ...form, period: e.target.value })} className={field} /></div>
               </div>
+              {cur?.value != null && form.value.trim() !== "" && form.value.trim() !== cur.value &&
+                statesValue(form.text, cur.value) && !statesValue(form.text, form.value.trim()) && (
+                <p role="alert" className="text-xs text-amber-800">
+                  The text still states the old value ({cur.value}). Update it so text and value agree.{" "}
+                  <button type="button" className="underline"
+                    onClick={() => setForm({ ...form, text: replaceValue(form.text, cur.value!, form.value.trim()) })}>
+                    Replace the number in the text
+                  </button>
+                </p>
+              )}
               <p className="text-xs text-muted-foreground">A correction does not change the source evidence; it records the analyst&apos;s value alongside it.</p>
             </>
           )}

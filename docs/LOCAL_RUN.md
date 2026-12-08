@@ -8,7 +8,7 @@ copy of the repository with no venv, no `node_modules` and no `.env`:**
 
 - `setup`: built the venv, installed backend and frontend dependencies, wrote `backend/.env` with secrets generated
   locally.
-- `db-up`, then `migrate` to head `r4e5f6a7b8c9`; `alembic check` was clean.
+- `db-up`, then `migrate` to head `s5f6a7b8c9d0`; `alembic check` was clean.
 - `preflight`: all checks passed.
 - `start`: API, worker and web app healthy in about 7 seconds.
 - Browser tests against this instance passed:

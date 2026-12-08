@@ -228,7 +228,7 @@ def save_model(db, decision, user_id, kind: str, name: str, inputs: dict, notes:
     sha = _sha(inputs)
     model = m.FinModel(public_id=_uid(), workspace_id=decision.workspace_id, decision_id=decision.id, kind=kind,
                        name=name[:120], version_no=(prev.version_no + 1) if prev else 1, inputs=plain(inputs),
-                       inputs_sha256=sha, notes=notes, created_by=user_id, created_at=utcnow())
+                       inputs_ordered=plain(inputs), inputs_sha256=sha, notes=notes, created_by=user_id, created_at=utcnow())
     db.add(model)
     db.flush()
     rows = [(sec, c.as_dict()) for sec, c in calcs]
@@ -265,7 +265,9 @@ def run_view(db, run: m.FinCalcRun) -> dict:
 
 
 def model_view(mm: m.FinModel) -> dict:
-    return {"id": mm.public_id, "kind": mm.kind, "name": mm.name, "version_no": mm.version_no, "inputs": mm.inputs,
+    # inputs_ordered keeps the order the analyst entered (JSONB does not); older rows fall back to inputs
+    inputs = mm.inputs_ordered if mm.inputs_ordered is not None else mm.inputs
+    return {"id": mm.public_id, "kind": mm.kind, "name": mm.name, "version_no": mm.version_no, "inputs": inputs,
             "notes": mm.notes, "created_at": mm.created_at.isoformat(), "created_by": mm.created_by}
 
 

@@ -24,10 +24,15 @@ from agent_runtime.common import utcnow
 from db.models import (DocDocument, DocSegment, DocVersion, EvEvent, EvEvidence, EvLink, EvRunItem, EvSource,
                        EvStatement, EvStatementVersion)
 from evidence import classify as C
+from evidence.numbers import mentions
 
 
 def sha(s: str) -> str:
     return hashlib.sha256(s.encode("utf-8")).hexdigest()
+
+
+class CorrectionMismatch(ValueError):
+    """A correction would leave the statement's text and value saying different things."""
 
 
 def _num(v) -> Optional[str]:
@@ -376,6 +381,13 @@ class EvidenceStore:
             changed[k] = {"from": before[k], "to": _num(v) if k == "value" else v}
         if not changed:
             return cur
+        if "value" in changed:
+            old_v, new_v = changed["value"]["from"], changed["value"]["to"]
+            text_after = changes.get("text_", cur.text)
+            if mentions(text_after, old_v) and not mentions(text_after, new_v):
+                raise CorrectionMismatch(
+                    f"the text still states the old value {old_v}: correct the text so that it states {new_v} "
+                    "(or no longer states a number)")
         prior = list((cur.attributes or {}).get("corrected_fields") or [])
         changes["attributes"] = {"analyst_corrected": True, "corrected_fields": sorted(set(prior) | set(changed))}
         v = self._analyst_version(st, user_id, change_reason=f"analyst corrected {', '.join(sorted(changed))}: {reason}",

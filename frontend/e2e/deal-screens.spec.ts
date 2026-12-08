@@ -67,6 +67,20 @@ test("deal profile, model inputs and evidence explorer", async ({ page }) => {
   await page.locator("summary", { hasText: "breakeven_month:base" }).click();
   await expect(page.locator("details[open]").getByText("Formula")).toBeVisible();
   await expect(page.locator("summary", { hasText: "funding_requirement:base" })).toContainText("INR");
+  // the bear case never breaks even: no funding requirement, only a labelled lower bound
+  await expect(page.locator("summary", { hasText: "funding_requirement:bear" })).toContainText("unavailable");
+  await page.locator("summary", { hasText: "funding_requirement:bear" }).click();
+  await expect(page.locator("details[open]").getByText(/no EBITDA break-even within 36 months/)).toBeVisible();
+  await page.locator("summary", { hasText: "funding_shortfall_within_horizon:bear" }).click();
+  await expect(page.locator("details[open]").getByText(/LOWER BOUND, not a funding requirement/)).toBeVisible();
+  // reopening the saved model lists the assumptions in the order they were entered
+  await page.getByRole("button", { name: "Open", exact: true }).click();
+  await expect(page.getByText(/Stored run for v1/)).toBeVisible();
+  const rows = page.getByRole("table", { name: "Assumptions" }).getByRole("rowheader");
+  await expect(rows.nth(0)).toHaveText("currency");
+  await expect(rows.nth(1)).toHaveText("buffer_months");
+  await expect(rows.nth(2)).toHaveText("scenarios.base.start_monthly_revenue");
+  await expect(rows.nth(3)).toHaveText("scenarios.base.monthly_growth");
   // invalid JSON is caught before it reaches the engine
   await page.getByLabel(/Inputs \(JSON\)/).fill("{ not json");
   await expect(page.getByRole("alert").filter({ hasText: "JSON" })).toBeVisible();
@@ -99,13 +113,21 @@ test("deal profile, model inputs and evidence explorer", async ({ page }) => {
   await detail.getByRole("button", { name: "Correct" }).click();
   await detail.getByLabel("Value", { exact: true }).fill("0.31");
   await detail.getByLabel(/Reason/).fill("Recomputed from the synthetic cohort workbook");
+  // the sentence still says 42%: warned in the form, and the server refuses a value-only correction
+  await expect(detail.getByRole("alert")).toContainText("The text still states the old value (0.42)");
+  await detail.getByRole("button", { name: "Save" }).click();
+  await expect(detail.getByText(/Not saved: .*text still states the old value/)).toBeVisible();
+  await detail.getByRole("button", { name: "Replace the number in the text" }).click();
+  await expect(detail.getByLabel("Text", { exact: true })).toHaveValue("Management says 31% of customers reorder within 90 days");
+  await expect(detail.getByRole("alert")).toHaveCount(0);
   await detail.getByRole("button", { name: "Save" }).click();
   await expect(detail.getByText(/Saved\. The previous version is kept/)).toBeVisible();
+  await expect(detail.locator("header p.font-medium")).toHaveText("Management says 31% of customers reorder within 90 days");
 
   const history = detail.locator("section[aria-label='Version history']");
   await expect(history.getByText(/\[0\.42 ratio, 2025-09\]/)).toHaveCount(2);        // original v1 and the dispute v2
-  await expect(history.getByText(/\[0\.31 ratio, 2025-09\]/)).toBeVisible();          // analyst correction
-  await expect(history.getByText(/analyst corrected value: Recomputed/)).toBeVisible();
+  await expect(history.getByText(/31% of customers.*\[0\.31 ratio, 2025-09\]/)).toBeVisible();   // text and value agree
+  await expect(history.getByText(/analyst corrected text, value: Recomputed/)).toBeVisible();
   const trail = detail.locator("section[aria-label='Audit trail']");
   await expect(trail.getByText(/corrected by/)).toBeVisible();
   await expect(trail.getByText(/Cohort file shows lower reorder rate/)).toBeVisible();
