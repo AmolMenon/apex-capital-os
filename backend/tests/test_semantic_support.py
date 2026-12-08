@@ -99,6 +99,12 @@ def test_verdict_details():
                       **NAMES).verdict == "supports"
     assert SUP.assess("Prices were cut by 10%", "Oatful cut prices by 10% in Q3 2025", **NAMES).reasons == \
         ["other_entity"]
+    # ...also when the claim has another clause, which rests on its own citation
+    assert SUP.assess("A competitor cut prices by 10% while customers buy mainly on price",
+                      "Oatful cut prices by 10% in Q3 2025", **NAMES).verdict == "supports"
+    # but a competitor clause the quote does not support lends nothing to the company's own figures
+    assert SUP.assess("Competitors are more expensive and our revenue grew 40%", "Oatly grew revenue 40%",
+                      **NAMES).reasons == ["other_entity"]
     assert SUP.years("FY2025, FY24 and 2019") == {2025, 2024, 2019}
     assert SUP.conflicts(["Revenue rose in FY2025", "Revenue fell in FY2025", "Shelf life is long"]) == \
         [(0, 1, "opposite_direction")]

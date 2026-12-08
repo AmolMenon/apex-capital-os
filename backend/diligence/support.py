@@ -113,6 +113,13 @@ class Assessment:
 _COMPETITOR_REF = re.compile(r"\b(competitors?|rivals?|competing|incumbents?)\b", re.I)
 
 
+def _about_competitors(clause: str, subjects: Iterable[str]) -> bool:
+    """The clause speaks of competitors generically ("a competitor", "rivals") and not also of the company itself
+    ("our revenue", "Brightleaf"): only then may a named competitor's figures support it."""
+    low = clause.lower()
+    return bool(_COMPETITOR_REF.search(clause)) and not _has(clause, SELF) and not any(s in low for s in subjects)
+
+
 def _words(text: str) -> list[str]:
     return _words_n(text)
 
@@ -308,12 +315,20 @@ def assess(claim: str, quote: str, *, subjects: Iterable[str] = (), others: Iter
     subjects = {s.lower() for s in subjects if s}
     others = {o.lower() for o in others if o}
     worst = Assessment("supports")
+    found = []
     for cc in clauses(claim):
         ct = _content(cc)
         if not ct:
             continue
         qc, shared = best_clause(cc, quote)
-        a = _assess_clause(cc, qc, shared, ct, quote, subjects, others)
+        found.append((cc, _assess_clause(cc, qc, shared, ct, quote, subjects, others), shared - _AXIS_STEMS))
+    # A quote about a named competitor that supports the claim's own competitor clause ("a competitor cut prices by
+    # 10%") is not another entity's figure when the claim's other clauses ("customers buy on price") are compared with
+    # it: those clauses rest on their own citations.
+    if any(_about_competitors(cc, subjects) and a.verdict == "supports" and common for cc, a, common in found):
+        found = [(cc, Assessment("supports", [], a.clause) if a.reasons == ["other_entity"] else a, common)
+                 for cc, a, common in found]
+    for cc, a, _common in found:
         if _RANK[a.verdict] > _RANK[worst.verdict]:
             worst = a
         elif a.verdict == worst.verdict:
@@ -346,7 +361,8 @@ def _assess_clause(cc, qc, shared, ct, quote, subjects, others) -> Assessment:
         reasons.append("subject_mismatch")
     named_other = {o for o in others if o in qc.lower() and o not in cc.lower()}
     # A claim about "a competitor" or "rivals" is about the named competitor its quote reports, not another entity.
-    if named_other and not (subjects and any(s in qc.lower() for s in subjects)) and not _COMPETITOR_REF.search(cc):
+    if named_other and not (subjects and any(s in qc.lower() for s in subjects)) and \
+            not _about_competitors(cc, subjects):
         reasons.append("other_entity")
     # 4. misleading: another period
     yc, yq = years(cc), years(quote)

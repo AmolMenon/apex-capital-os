@@ -65,6 +65,8 @@ DEV = [
      "supports", "generic_competitor"),
     ("Rivals are discounting to win grocery shelf space", "Graze is discounting to win grocery shelf space",
      "supports", "generic_competitor"),
+    ("A competitor cut prices by 10% while customers report buying mainly on price",
+     "Oatful cut prices by 10% in Q3 2025 in its two largest grocery accounts", "supports", "generic_competitor"),
 ]
 
 HELDOUT = [
