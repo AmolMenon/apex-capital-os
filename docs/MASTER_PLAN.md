@@ -446,3 +446,17 @@ governs. No investment policy or threshold changes with this.
 - **Browser tests:** 7 of 8 e2e specs pass; the 8th (GST) was not run. Details in §5 of the review.
 - **v1 contract goldens:** re-recorded for the M9 security changes (`9b66fb0`). The walkthrough still covers the
   successful decision path, now as a Partner, plus the analyst's 403.
+
+### Final acceptance re-run (2026-12-08): three semantic-check corrections
+
+- Both fictional cases were re-run on the final build. Brightleaf: 9/9 steps, 64/64 checks. Tarangi: 20/20 steps,
+  60/60 checks.
+- **The comparison:** the IC report's evidence appendix was compared with the committed one, statement by statement.
+- **What it found:** two Brightleaf price-competition risks were missing, and the CEO's background had dropped to an
+  uncited hypothesis. All three were wrong refusals by the M7 check, not acceptance failures. The causes were a
+  generic "a competitor" claim, the clause-by-clause reading of the claim, and a hyphenated word.
+- **Fixed:** `5d354ee`, `ad6783a` and `180fd2f`, with DEV cases and assertions, including cases that must still be
+  refused. Details are in `docs/SEMANTIC_VALIDATION.md`.
+- **Result:** both reports now have the same statements and classes as before M7. DEV has 42 cases and scores 1.000.
+- **Lesson:** an acceptance run can pass every check and still lose analysis. The committed outputs are compared
+  after every re-run.

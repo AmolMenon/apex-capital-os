@@ -1,6 +1,6 @@
 # Stage 6 acceptance test: synthetic consumer-company case
 
-Run 2026-12-08T09:21:33Z against `http://127.0.0.1:8000` (local instance, mock worker, mock Apify transport). **9/9 API steps pass; 64/64 checks.**
+Run 2026-12-08T13:08:41Z against `http://127.0.0.1:8000` (local instance, mock worker, mock Apify transport). **9/9 API steps pass; 64/64 checks.**
 
 ## Step 1: Create a deal — PASS
 
@@ -27,7 +27,7 @@ Run 2026-12-08T09:21:33Z against `http://127.0.0.1:8000` (local instance, mock w
 | active_customers FY2025 extracted with its cell reference | 58,000 | ('58000', 'Customers!C3') | PASS |
 | repeat_customers FY2025 extracted with its cell reference | 17,980 | ('17980', 'Customers!C4') | PASS |
 | revenue with unstated GST treatment held back (incomplete, tax_treatment missing) | incomplete, tax_treatment | [('FY2024', 'incomplete', ['tax_treatment']), ('FY2025', 'incomplete', ['tax_treatment'])] | PASS |
-| tax attestation recorded as a new policy version | {workbook: excl_gst} | {'8013632f-2875-439a-bd37-de7a33ec1e45': 'excl_gst'} | PASS |
+| tax attestation recorded as a new policy version | {workbook: excl_gst} | {'7adc0201-a27b-42ec-a260-03db3aa55206': 'excl_gst'} | PASS |
 | after attestation, revenue facts normalised and flagged TAX_ATTESTED | normalised, TAX_ATTESTED | [('FY2024', 'normalised', ['PLACEHOLDER_POLICY', 'TAX_ATTESTED']), ('FY2025', 'normalised', ['PLACEHOLDER_POLICY', 'TAX_ATTESTED'])] | PASS |
 | repeat-customer rate FY2025 recomputed from the workbook (deck claims 45%) | 0.31 | 0.31 | PASS |
 | revenue growth FY2024 -> FY2025 computed | 1.40 | 1.4; {'issues': [], 'status': 'valid'} | PASS |
@@ -102,8 +102,8 @@ Run 2026-12-08T09:21:33Z against `http://127.0.0.1:8000` (local instance, mock w
 | report complete |  | complete | PASS |
 | recommendation follows the diligence gates |  | FURTHER DILIGENCE REQUIRED | PASS |
 | consumer evidence included in the IC pack |  | {'consumer': 29, 'calculation': 24, 'deal_record': 1, 'risk_register': 4, 'top_questions': 5, 'evidence_store': 123, 'red_team_rules': 5, 'financial_facts': 18, 'consumer_questions': 6, 'competitor_re | PASS |
-| PDF valid |  | 807905 | PASS |
-| DOCX valid |  | 67897 | PASS |
+| PDF valid |  | 799229 | PASS |
+| DOCX valid |  | 67846 | PASS |
 | IC report does not ask for an independent market source the analyst model provides (F9) | no request; bottom-up TAM listed | text search | PASS |
 | PDF: revenue contradiction stated |  | text search | PASS |
 | PDF: synthetic-data label |  | text search | PASS |

@@ -1,11 +1,11 @@
 {
   "DEV/names": {
-    "cases": 38,
+    "cases": 42,
     "accuracy": 1.0,
     "false_contradictions": 0,
     "confusion": {
       "supports": {
-        "supports": 14,
+        "supports": 18,
         "qualified": 0,
         "misleading": 0,
         "contradicts": 0,
@@ -43,12 +43,12 @@
     "misses": []
   },
   "DEV/no_names": {
-    "cases": 38,
+    "cases": 42,
     "accuracy": 1.0,
     "false_contradictions": 0,
     "confusion": {
       "supports": {
-        "supports": 14,
+        "supports": 18,
         "qualified": 0,
         "misleading": 0,
         "contradicts": 0,

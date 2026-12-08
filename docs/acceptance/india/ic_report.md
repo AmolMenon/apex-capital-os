@@ -1,6 +1,6 @@
 # Investment Committee Report: Tarangi Millet Foods Pvt. Ltd. (FICTIONAL, SYNTHETIC acceptance case)
 
-Deal: Tarangi Millet Foods Pvt. Ltd. (FICTIONAL, SYNTHETIC acceptance case) · report version 1 · generated 2026-12-08T11:52:38.511737Z · generator: evidence_only · evidence pack 962977b43008
+Deal: Tarangi Millet Foods Pvt. Ltd. (FICTIONAL, SYNTHETIC acceptance case) · report version 1 · generated 2026-12-08T13:09:17.934994Z · generator: evidence_only · evidence pack 2741241046fa
 
 **Recommendation: FURTHER DILIGENCE REQUIRED**
 
@@ -226,18 +226,18 @@ Classification key: Verified fact · Management claim · Third-party claim · An
 - fulfillment_cost FY2025: 1.7e+07 (Tarangi_financials_FY2024_FY2025.xlsx) [E19] _(Verified fact, source_verified)_
 
 ### Ingested financial statements (cell-referenced)
-- cfo FM ending 2025-02-28: -3000000 INR (unknown, unknown) [F1] _(Management claim)_
-- fulfilment FY ending 2024-03-31: 7000000 INR (unknown, unknown) [F2] _(Management claim)_
-- new_customers FY ending 2024-03-31: 48000 (unknown, unknown) [F3] _(Management claim)_
-- active_customers FY ending 2025-03-31: 140000 (unknown, unknown) [F4] _(Management claim)_
-- cogs FY ending 2024-03-31: 33000000 INR (unknown, unknown) [F5] _(Management claim)_
-- cash POINT ending 2025-03-31: 62000000 INR (unknown, unknown) [F6] _(Management claim)_
-- active_customers FY ending 2024-03-31: 70000 (unknown, unknown) [F7] _(Management claim)_
-- net_revenue FY ending 2025-03-31: 152000000 INR (unknown, unknown) [F8] _(Management claim)_
-- cfo FM ending 2025-01-31: -3200000 INR (unknown, unknown) [F9] _(Management claim)_
-- cfi FM ending 2025-02-28: -300000 INR (unknown, unknown) [F10] _(Management claim)_
-- net_revenue FY ending 2024-03-31: 61000000 INR (unknown, unknown) [F11] _(Management claim)_
-- net_income FY ending 2025-03-31: -36000000 INR (unknown, unknown) [F12] _(Management claim)_
+- net_revenue FY ending 2024-03-31: 61000000 INR (unknown, unknown) [F1] _(Management claim)_
+- repeat_customers FY ending 2024-03-31: 21000 (unknown, unknown) [F2] _(Management claim)_
+- marketing FY ending 2024-03-31: 26000000 INR (unknown, unknown) [F3] _(Management claim)_
+- cogs FY ending 2025-03-31: 79000000 INR (unknown, unknown) [F4] _(Management claim)_
+- net_income FY ending 2024-03-31: -19000000 INR (unknown, unknown) [F5] _(Management claim)_
+- new_customers FY ending 2024-03-31: 48000 (unknown, unknown) [F6] _(Management claim)_
+- cash POINT ending 2025-03-31: 62000000 INR (unknown, unknown) [F7] _(Management claim)_
+- gross_profit FY ending 2024-03-31: 28000000 INR (unknown, unknown) [F8] _(Management claim)_
+- cfi FM ending 2025-01-31: -200000 INR (unknown, unknown) [F9] _(Management claim)_
+- gross_profit FY ending 2025-03-31: 73000000 INR (unknown, unknown) [F10] _(Management claim)_
+- active_customers FY ending 2025-03-31: 140000 (unknown, unknown) [F11] _(Management claim)_
+- fulfilment FY ending 2025-03-31: 17000000 INR (unknown, unknown) [F12] _(Management claim)_
 
 ### Calculated metrics
 - net_burn_monthly as at 2025-03-31 computed = 3400000 INR; formula: -(average monthly net cash flow, last 3 months) when negative — formula: `-(average monthly net cash flow, last 3 months) when negative` [K21] _(Analyst calculation)_
@@ -303,11 +303,7 @@ _Blended CAC (all marketing ÷ all new customers) is not paid CAC. In-period gro
 
 ## 11. Financial Projections
 ### Management projections (as presented)
-- round_size SERIESA: 4e+08 (Tarangi_pitch_deck.pptx) [E29] _(Management claim, source_verified)_
-- pre_money_valuation SERIESA: 1.6e+09 (Tarangi_pitch_deck.pptx) [E30] _(Management claim, source_verified)_
-- active_customers FY2025: 160000 (Tarangi_pitch_deck.pptx) [E44] _(Management claim, disputed)_
-- repeat_rate FY2025: 0.52 (Tarangi_pitch_deck.pptx) [E45] _(Management claim, disputed)_
-- revenue FY2025: 1.84e+08 (Tarangi_pitch_deck.pptx) [E52] _(Management claim, disputed)_
+- **Unavailable.** The data room contains no management projections. _(Unavailable information)_
 
 ### Apex projection model (analyst calculation)
 - **Unavailable.** No projection model has been run: Apex does not extrapolate the company's financials without an analyst scenario model with stated assumptions. _(Unavailable information)_
@@ -635,33 +631,33 @@ Conditions the diligence workflow recorded, which would apply to any later inves
 | E113 | Analyst interpretation | unverified | MKT-S1 (TAM) is a management estimate. The analyst's bottom-up TAM (market model 'default' v1) is 12,960,000,000 INR, so the claim is 32.4x  | — | — |  |
 | E114 | Analyst interpretation | unverified | MKT-S2 (SAM) is a management estimate. The analyst's bottom-up SAM (market model 'default' v1) is 6,480,000,000 INR, so the claim is 10.5x t | — | — |  |
 | E115 | Analyst interpretation | unverified | MKT-S3 (SAM) is a management estimate. The analyst's bottom-up SAM (market model 'default' v1) is 6,480,000,000 INR, so the claim is 6.3x th | — | — |  |
-| F1 | Management claim | unverified | cfo FM ending 2025-02-28: -3000000 INR (unknown, unknown) | Tarangi_financials_FY2024_FY2025.xlsx | Cash!C2 | Net cash used in operating activities / Feb-2025 / -30 |
-| F2 | Management claim | unverified | fulfilment FY ending 2024-03-31: 7000000 INR (unknown, unknown) | Tarangi_financials_FY2024_FY2025.xlsx | P&L!B6 | Fulfilment cost / FY2024 / 70 |
-| F3 | Management claim | unverified | new_customers FY ending 2024-03-31: 48000 (unknown, unknown) | Tarangi_financials_FY2024_FY2025.xlsx | Customers!B2 | New customers / FY2024 / 48000 |
-| F4 | Management claim | unverified | active_customers FY ending 2025-03-31: 140000 (unknown, unknown) | Tarangi_financials_FY2024_FY2025.xlsx | Customers!C3 | Active customers / FY2025 / 140000 |
-| F5 | Management claim | unverified | cogs FY ending 2024-03-31: 33000000 INR (unknown, unknown) | Tarangi_financials_FY2024_FY2025.xlsx | P&L!B3 | Cost of goods sold / FY2024 / 330 |
-| F6 | Management claim | unverified | cash POINT ending 2025-03-31: 62000000 INR (unknown, unknown) | Tarangi_financials_FY2024_FY2025.xlsx | Cash!D4 | Cash and bank balances / Mar-2025 / 620 |
-| F7 | Management claim | unverified | active_customers FY ending 2024-03-31: 70000 (unknown, unknown) | Tarangi_financials_FY2024_FY2025.xlsx | Customers!B3 | Active customers / FY2024 / 70000 |
-| F8 | Management claim | unverified | net_revenue FY ending 2025-03-31: 152000000 INR (unknown, unknown) | Tarangi_financials_FY2024_FY2025.xlsx | P&L!C2 | Revenue from operations / FY2025 / 1520 |
-| F9 | Management claim | unverified | cfo FM ending 2025-01-31: -3200000 INR (unknown, unknown) | Tarangi_financials_FY2024_FY2025.xlsx | Cash!B2 | Net cash used in operating activities / Jan-2025 / -32 |
-| F10 | Management claim | unverified | cfi FM ending 2025-02-28: -300000 INR (unknown, unknown) | Tarangi_financials_FY2024_FY2025.xlsx | Cash!C3 | Net cash from investing activities / Feb-2025 / -3 |
-| F11 | Management claim | unverified | net_revenue FY ending 2024-03-31: 61000000 INR (unknown, unknown) | Tarangi_financials_FY2024_FY2025.xlsx | P&L!B2 | Revenue from operations / FY2024 / 610 |
-| F12 | Management claim | unverified | net_income FY ending 2025-03-31: -36000000 INR (unknown, unknown) | Tarangi_financials_FY2024_FY2025.xlsx | P&L!C7 | Net income / FY2025 / -360 |
-| F13 | Management claim | unverified | net_income FY ending 2024-03-31: -19000000 INR (unknown, unknown) | Tarangi_financials_FY2024_FY2025.xlsx | P&L!B7 | Net income / FY2024 / -190 |
-| F14 | Management claim | unverified | cash POINT ending 2025-01-31: 69000000 INR (unknown, unknown) | Tarangi_financials_FY2024_FY2025.xlsx | Cash!B4 | Cash and bank balances / Jan-2025 / 690 |
-| F15 | Management claim | unverified | repeat_customers FY ending 2024-03-31: 21000 (unknown, unknown) | Tarangi_financials_FY2024_FY2025.xlsx | Customers!B4 | Repeat customers / FY2024 / 21000 |
-| F16 | Management claim | unverified | cfi FM ending 2025-03-31: -400000 INR (unknown, unknown) | Tarangi_financials_FY2024_FY2025.xlsx | Cash!D3 | Net cash from investing activities / Mar-2025 / -4 |
-| F17 | Management claim | unverified | gross_profit FY ending 2024-03-31: 28000000 INR (unknown, unknown) | Tarangi_financials_FY2024_FY2025.xlsx | P&L!B4 | Gross profit / FY2024 / 280 |
-| F18 | Management claim | unverified | cfo FM ending 2025-03-31: -3100000 INR (unknown, unknown) | Tarangi_financials_FY2024_FY2025.xlsx | Cash!D2 | Net cash used in operating activities / Mar-2025 / -31 |
-| F19 | Management claim | unverified | cogs FY ending 2025-03-31: 79000000 INR (unknown, unknown) | Tarangi_financials_FY2024_FY2025.xlsx | P&L!C3 | Cost of goods sold / FY2025 / 790 |
-| F20 | Management claim | unverified | marketing FY ending 2025-03-31: 64000000 INR (unknown, unknown) | Tarangi_financials_FY2024_FY2025.xlsx | P&L!C5 | Marketing spend / FY2025 / 640 |
-| F21 | Management claim | unverified | cash POINT ending 2025-02-28: 65500000 INR (unknown, unknown) | Tarangi_financials_FY2024_FY2025.xlsx | Cash!C4 | Cash and bank balances / Feb-2025 / 655 |
-| F22 | Management claim | unverified | gross_profit FY ending 2025-03-31: 73000000 INR (unknown, unknown) | Tarangi_financials_FY2024_FY2025.xlsx | P&L!C4 | Gross profit / FY2025 / 730 |
+| F1 | Management claim | unverified | net_revenue FY ending 2024-03-31: 61000000 INR (unknown, unknown) | Tarangi_financials_FY2024_FY2025.xlsx | P&L!B2 | Revenue from operations / FY2024 / 610 |
+| F2 | Management claim | unverified | repeat_customers FY ending 2024-03-31: 21000 (unknown, unknown) | Tarangi_financials_FY2024_FY2025.xlsx | Customers!B4 | Repeat customers / FY2024 / 21000 |
+| F3 | Management claim | unverified | marketing FY ending 2024-03-31: 26000000 INR (unknown, unknown) | Tarangi_financials_FY2024_FY2025.xlsx | P&L!B5 | Marketing spend / FY2024 / 260 |
+| F4 | Management claim | unverified | cogs FY ending 2025-03-31: 79000000 INR (unknown, unknown) | Tarangi_financials_FY2024_FY2025.xlsx | P&L!C3 | Cost of goods sold / FY2025 / 790 |
+| F5 | Management claim | unverified | net_income FY ending 2024-03-31: -19000000 INR (unknown, unknown) | Tarangi_financials_FY2024_FY2025.xlsx | P&L!B7 | Net income / FY2024 / -190 |
+| F6 | Management claim | unverified | new_customers FY ending 2024-03-31: 48000 (unknown, unknown) | Tarangi_financials_FY2024_FY2025.xlsx | Customers!B2 | New customers / FY2024 / 48000 |
+| F7 | Management claim | unverified | cash POINT ending 2025-03-31: 62000000 INR (unknown, unknown) | Tarangi_financials_FY2024_FY2025.xlsx | Cash!D4 | Cash and bank balances / Mar-2025 / 620 |
+| F8 | Management claim | unverified | gross_profit FY ending 2024-03-31: 28000000 INR (unknown, unknown) | Tarangi_financials_FY2024_FY2025.xlsx | P&L!B4 | Gross profit / FY2024 / 280 |
+| F9 | Management claim | unverified | cfi FM ending 2025-01-31: -200000 INR (unknown, unknown) | Tarangi_financials_FY2024_FY2025.xlsx | Cash!B3 | Net cash from investing activities / Jan-2025 / -2 |
+| F10 | Management claim | unverified | gross_profit FY ending 2025-03-31: 73000000 INR (unknown, unknown) | Tarangi_financials_FY2024_FY2025.xlsx | P&L!C4 | Gross profit / FY2025 / 730 |
+| F11 | Management claim | unverified | active_customers FY ending 2025-03-31: 140000 (unknown, unknown) | Tarangi_financials_FY2024_FY2025.xlsx | Customers!C3 | Active customers / FY2025 / 140000 |
+| F12 | Management claim | unverified | fulfilment FY ending 2025-03-31: 17000000 INR (unknown, unknown) | Tarangi_financials_FY2024_FY2025.xlsx | P&L!C6 | Fulfilment cost / FY2025 / 170 |
+| F13 | Management claim | unverified | active_customers FY ending 2024-03-31: 70000 (unknown, unknown) | Tarangi_financials_FY2024_FY2025.xlsx | Customers!B3 | Active customers / FY2024 / 70000 |
+| F14 | Management claim | unverified | cogs FY ending 2024-03-31: 33000000 INR (unknown, unknown) | Tarangi_financials_FY2024_FY2025.xlsx | P&L!B3 | Cost of goods sold / FY2024 / 330 |
+| F15 | Management claim | unverified | cash POINT ending 2025-02-28: 65500000 INR (unknown, unknown) | Tarangi_financials_FY2024_FY2025.xlsx | Cash!C4 | Cash and bank balances / Feb-2025 / 655 |
+| F16 | Management claim | unverified | cfo FM ending 2025-03-31: -3100000 INR (unknown, unknown) | Tarangi_financials_FY2024_FY2025.xlsx | Cash!D2 | Net cash used in operating activities / Mar-2025 / -31 |
+| F17 | Management claim | unverified | repeat_customers FY ending 2025-03-31: 39200 (unknown, unknown) | Tarangi_financials_FY2024_FY2025.xlsx | Customers!C4 | Repeat customers / FY2025 / 39200 |
+| F18 | Management claim | unverified | marketing FY ending 2025-03-31: 64000000 INR (unknown, unknown) | Tarangi_financials_FY2024_FY2025.xlsx | P&L!C5 | Marketing spend / FY2025 / 640 |
+| F19 | Management claim | unverified | fulfilment FY ending 2024-03-31: 7000000 INR (unknown, unknown) | Tarangi_financials_FY2024_FY2025.xlsx | P&L!B6 | Fulfilment cost / FY2024 / 70 |
+| F20 | Management claim | unverified | cfo FM ending 2025-01-31: -3200000 INR (unknown, unknown) | Tarangi_financials_FY2024_FY2025.xlsx | Cash!B2 | Net cash used in operating activities / Jan-2025 / -32 |
+| F21 | Management claim | unverified | net_income FY ending 2025-03-31: -36000000 INR (unknown, unknown) | Tarangi_financials_FY2024_FY2025.xlsx | P&L!C7 | Net income / FY2025 / -360 |
+| F22 | Management claim | unverified | cfi FM ending 2025-02-28: -300000 INR (unknown, unknown) | Tarangi_financials_FY2024_FY2025.xlsx | Cash!C3 | Net cash from investing activities / Feb-2025 / -3 |
 | F23 | Management claim | unverified | new_customers FY ending 2025-03-31: 96000 (unknown, unknown) | Tarangi_financials_FY2024_FY2025.xlsx | Customers!C2 | New customers / FY2025 / 96000 |
-| F24 | Management claim | unverified | repeat_customers FY ending 2025-03-31: 39200 (unknown, unknown) | Tarangi_financials_FY2024_FY2025.xlsx | Customers!C4 | Repeat customers / FY2025 / 39200 |
-| F25 | Management claim | unverified | marketing FY ending 2024-03-31: 26000000 INR (unknown, unknown) | Tarangi_financials_FY2024_FY2025.xlsx | P&L!B5 | Marketing spend / FY2024 / 260 |
-| F26 | Management claim | unverified | cfi FM ending 2025-01-31: -200000 INR (unknown, unknown) | Tarangi_financials_FY2024_FY2025.xlsx | Cash!B3 | Net cash from investing activities / Jan-2025 / -2 |
-| F27 | Management claim | unverified | fulfilment FY ending 2025-03-31: 17000000 INR (unknown, unknown) | Tarangi_financials_FY2024_FY2025.xlsx | P&L!C6 | Fulfilment cost / FY2025 / 170 |
+| F24 | Management claim | unverified | net_revenue FY ending 2025-03-31: 152000000 INR (unknown, unknown) | Tarangi_financials_FY2024_FY2025.xlsx | P&L!C2 | Revenue from operations / FY2025 / 1520 |
+| F25 | Management claim | unverified | cash POINT ending 2025-01-31: 69000000 INR (unknown, unknown) | Tarangi_financials_FY2024_FY2025.xlsx | Cash!B4 | Cash and bank balances / Jan-2025 / 690 |
+| F26 | Management claim | unverified | cfo FM ending 2025-02-28: -3000000 INR (unknown, unknown) | Tarangi_financials_FY2024_FY2025.xlsx | Cash!C2 | Net cash used in operating activities / Feb-2025 / -30 |
+| F27 | Management claim | unverified | cfi FM ending 2025-03-31: -400000 INR (unknown, unknown) | Tarangi_financials_FY2024_FY2025.xlsx | Cash!D3 | Net cash from investing activities / Mar-2025 / -4 |
 | C1 | Analyst calculation | unverified | 29 unique public consumer records collected (14 independent authors; 31 duplicates linked; platforms: {'reddit': 9, 'amazon': 20}); syntheti | Consumer Intelligence Report | §6–7 |  |
 | C2 | Analyst interpretation | unverified | Rule-based sentiment of the public sample: {'positive': 8, 'negative': 5, 'neutral': 6} (net sentiment 0.158); platform ratings: 20 ratings, | Consumer Intelligence Report | §10 |  |
 | C3 | Analyst interpretation | unverified | Complaint theme 'value_pricing': 2 negative of 2 records mentioning it (2 authors; platforms {'reddit': 1, 'amazon': 1}). | reddit record | 2025-02-02 | Too expensive for the quantity. The Millet Chips is fine but not worth the price. |
@@ -748,33 +744,33 @@ Conditions the diligence workflow recorded, which would apply to any later inves
 
 ### B. Financial statements ingested
 
-- F1: cfo FM ending 2025-02-28: -3000000 INR (unknown, unknown) — Tarangi_financials_FY2024_FY2025.xlsx Cash!C2
-- F2: fulfilment FY ending 2024-03-31: 7000000 INR (unknown, unknown) — Tarangi_financials_FY2024_FY2025.xlsx P&L!B6
-- F3: new_customers FY ending 2024-03-31: 48000  (unknown, unknown) — Tarangi_financials_FY2024_FY2025.xlsx Customers!B2
-- F4: active_customers FY ending 2025-03-31: 140000  (unknown, unknown) — Tarangi_financials_FY2024_FY2025.xlsx Customers!C3
-- F5: cogs FY ending 2024-03-31: 33000000 INR (unknown, unknown) — Tarangi_financials_FY2024_FY2025.xlsx P&L!B3
-- F6: cash POINT ending 2025-03-31: 62000000 INR (unknown, unknown) — Tarangi_financials_FY2024_FY2025.xlsx Cash!D4
-- F7: active_customers FY ending 2024-03-31: 70000  (unknown, unknown) — Tarangi_financials_FY2024_FY2025.xlsx Customers!B3
-- F8: net_revenue FY ending 2025-03-31: 152000000 INR (unknown, unknown) — Tarangi_financials_FY2024_FY2025.xlsx P&L!C2
-- F9: cfo FM ending 2025-01-31: -3200000 INR (unknown, unknown) — Tarangi_financials_FY2024_FY2025.xlsx Cash!B2
-- F10: cfi FM ending 2025-02-28: -300000 INR (unknown, unknown) — Tarangi_financials_FY2024_FY2025.xlsx Cash!C3
-- F11: net_revenue FY ending 2024-03-31: 61000000 INR (unknown, unknown) — Tarangi_financials_FY2024_FY2025.xlsx P&L!B2
-- F12: net_income FY ending 2025-03-31: -36000000 INR (unknown, unknown) — Tarangi_financials_FY2024_FY2025.xlsx P&L!C7
-- F13: net_income FY ending 2024-03-31: -19000000 INR (unknown, unknown) — Tarangi_financials_FY2024_FY2025.xlsx P&L!B7
-- F14: cash POINT ending 2025-01-31: 69000000 INR (unknown, unknown) — Tarangi_financials_FY2024_FY2025.xlsx Cash!B4
-- F15: repeat_customers FY ending 2024-03-31: 21000  (unknown, unknown) — Tarangi_financials_FY2024_FY2025.xlsx Customers!B4
-- F16: cfi FM ending 2025-03-31: -400000 INR (unknown, unknown) — Tarangi_financials_FY2024_FY2025.xlsx Cash!D3
-- F17: gross_profit FY ending 2024-03-31: 28000000 INR (unknown, unknown) — Tarangi_financials_FY2024_FY2025.xlsx P&L!B4
-- F18: cfo FM ending 2025-03-31: -3100000 INR (unknown, unknown) — Tarangi_financials_FY2024_FY2025.xlsx Cash!D2
-- F19: cogs FY ending 2025-03-31: 79000000 INR (unknown, unknown) — Tarangi_financials_FY2024_FY2025.xlsx P&L!C3
-- F20: marketing FY ending 2025-03-31: 64000000 INR (unknown, unknown) — Tarangi_financials_FY2024_FY2025.xlsx P&L!C5
-- F21: cash POINT ending 2025-02-28: 65500000 INR (unknown, unknown) — Tarangi_financials_FY2024_FY2025.xlsx Cash!C4
-- F22: gross_profit FY ending 2025-03-31: 73000000 INR (unknown, unknown) — Tarangi_financials_FY2024_FY2025.xlsx P&L!C4
+- F1: net_revenue FY ending 2024-03-31: 61000000 INR (unknown, unknown) — Tarangi_financials_FY2024_FY2025.xlsx P&L!B2
+- F2: repeat_customers FY ending 2024-03-31: 21000  (unknown, unknown) — Tarangi_financials_FY2024_FY2025.xlsx Customers!B4
+- F3: marketing FY ending 2024-03-31: 26000000 INR (unknown, unknown) — Tarangi_financials_FY2024_FY2025.xlsx P&L!B5
+- F4: cogs FY ending 2025-03-31: 79000000 INR (unknown, unknown) — Tarangi_financials_FY2024_FY2025.xlsx P&L!C3
+- F5: net_income FY ending 2024-03-31: -19000000 INR (unknown, unknown) — Tarangi_financials_FY2024_FY2025.xlsx P&L!B7
+- F6: new_customers FY ending 2024-03-31: 48000  (unknown, unknown) — Tarangi_financials_FY2024_FY2025.xlsx Customers!B2
+- F7: cash POINT ending 2025-03-31: 62000000 INR (unknown, unknown) — Tarangi_financials_FY2024_FY2025.xlsx Cash!D4
+- F8: gross_profit FY ending 2024-03-31: 28000000 INR (unknown, unknown) — Tarangi_financials_FY2024_FY2025.xlsx P&L!B4
+- F9: cfi FM ending 2025-01-31: -200000 INR (unknown, unknown) — Tarangi_financials_FY2024_FY2025.xlsx Cash!B3
+- F10: gross_profit FY ending 2025-03-31: 73000000 INR (unknown, unknown) — Tarangi_financials_FY2024_FY2025.xlsx P&L!C4
+- F11: active_customers FY ending 2025-03-31: 140000  (unknown, unknown) — Tarangi_financials_FY2024_FY2025.xlsx Customers!C3
+- F12: fulfilment FY ending 2025-03-31: 17000000 INR (unknown, unknown) — Tarangi_financials_FY2024_FY2025.xlsx P&L!C6
+- F13: active_customers FY ending 2024-03-31: 70000  (unknown, unknown) — Tarangi_financials_FY2024_FY2025.xlsx Customers!B3
+- F14: cogs FY ending 2024-03-31: 33000000 INR (unknown, unknown) — Tarangi_financials_FY2024_FY2025.xlsx P&L!B3
+- F15: cash POINT ending 2025-02-28: 65500000 INR (unknown, unknown) — Tarangi_financials_FY2024_FY2025.xlsx Cash!C4
+- F16: cfo FM ending 2025-03-31: -3100000 INR (unknown, unknown) — Tarangi_financials_FY2024_FY2025.xlsx Cash!D2
+- F17: repeat_customers FY ending 2025-03-31: 39200  (unknown, unknown) — Tarangi_financials_FY2024_FY2025.xlsx Customers!C4
+- F18: marketing FY ending 2025-03-31: 64000000 INR (unknown, unknown) — Tarangi_financials_FY2024_FY2025.xlsx P&L!C5
+- F19: fulfilment FY ending 2024-03-31: 7000000 INR (unknown, unknown) — Tarangi_financials_FY2024_FY2025.xlsx P&L!B6
+- F20: cfo FM ending 2025-01-31: -3200000 INR (unknown, unknown) — Tarangi_financials_FY2024_FY2025.xlsx Cash!B2
+- F21: net_income FY ending 2025-03-31: -36000000 INR (unknown, unknown) — Tarangi_financials_FY2024_FY2025.xlsx P&L!C7
+- F22: cfi FM ending 2025-02-28: -300000 INR (unknown, unknown) — Tarangi_financials_FY2024_FY2025.xlsx Cash!C3
 - F23: new_customers FY ending 2025-03-31: 96000  (unknown, unknown) — Tarangi_financials_FY2024_FY2025.xlsx Customers!C2
-- F24: repeat_customers FY ending 2025-03-31: 39200  (unknown, unknown) — Tarangi_financials_FY2024_FY2025.xlsx Customers!C4
-- F25: marketing FY ending 2024-03-31: 26000000 INR (unknown, unknown) — Tarangi_financials_FY2024_FY2025.xlsx P&L!B5
-- F26: cfi FM ending 2025-01-31: -200000 INR (unknown, unknown) — Tarangi_financials_FY2024_FY2025.xlsx Cash!B3
-- F27: fulfilment FY ending 2025-03-31: 17000000 INR (unknown, unknown) — Tarangi_financials_FY2024_FY2025.xlsx P&L!C6
+- F24: net_revenue FY ending 2025-03-31: 152000000 INR (unknown, unknown) — Tarangi_financials_FY2024_FY2025.xlsx P&L!C2
+- F25: cash POINT ending 2025-01-31: 69000000 INR (unknown, unknown) — Tarangi_financials_FY2024_FY2025.xlsx Cash!B4
+- F26: cfo FM ending 2025-02-28: -3000000 INR (unknown, unknown) — Tarangi_financials_FY2024_FY2025.xlsx Cash!C2
+- F27: cfi FM ending 2025-03-31: -400000 INR (unknown, unknown) — Tarangi_financials_FY2024_FY2025.xlsx Cash!D3
 
 ### C. Consumer evidence
 

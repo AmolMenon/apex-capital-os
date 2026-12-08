@@ -1,6 +1,6 @@
 # Consumer Intelligence Report: Brightleaf Oat Co
 
-Generated 2026-12-08T09:21:42.791644Z · data status: **SYNTHETIC** · collection mode: **MOCK** · run status: succeeded
+Generated 2026-12-08T13:08:52.944551Z · data status: **SYNTHETIC** · collection mode: **MOCK** · run status: succeeded
 
 > **SYNTHETIC DATA.** Records below were produced by the mock Apify transport for a fictional brand. They are not real consumer evidence.
 

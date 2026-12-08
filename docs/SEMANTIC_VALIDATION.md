@@ -63,13 +63,13 @@ Thresholds, declared in `semantic_cases.py` before the first run:
 |---|---|---|---|---|---|
 | First run of the rules (DEV and HELDOUT written together; HELDOUT not used for tuning) | 34/36 (0.944) | 26/31 (0.839) | not yet written | 5/6 | 0 |
 | BLIND first run (written after HELDOUT had been used to fix rules; run once, unchanged) | — | — | 21/24 (0.875) | — | 0 |
-| Final, with company and competitor names supplied (as in production) | 38/38 | 31/31 | 24/24 | 6/6 | 0 |
-| Final, without names | 38/38 | 30/31 | 23/24 | 6/6 | 0 |
+| Final, with company and competitor names supplied (as in production) | 42/42 | 31/31 | 24/24 | 6/6 | 0 |
+| Final, without names | 42/42 | 30/31 | 23/24 | 6/6 | 0 |
 
 **The honest estimate of performance on unseen text is the BLIND first run: 0.875.** The final rows include fixes
 made after seeing every set, so they show the rules are consistent with the cases, not how they generalise.
 The two cases DEV gained (comparison vs trend) came from a false contradiction that the workflow tests exposed
-during integration.
+during integration. The four cases added after that came from the final acceptance re-run (see below).
 
 Defects found by the held-out and blind sets, and fixed with general rules rather than case-specific ones:
 
@@ -89,6 +89,28 @@ are both of this kind.
 Per-case output: `docs/evaluation/semantic_eval.md` (regenerate with
 `SEMANTIC_EVAL_OUT=../docs/evaluation pytest tests/test_semantic_support.py`).
 
+## Corrections after M7 (final acceptance re-run, 2026-12-08)
+
+Re-running the Brightleaf acceptance on the final build turned up three statements the check refused wrongly. They
+were not acceptance failures: the case still passed 64/64. They were found by comparing the IC report's evidence
+appendix with the committed one.
+
+| Refused statement | Wrong verdict | Fix |
+|---|---|---|
+| "Price-led demand plus a competitor's 10% price cut threatens retention and margin", citing "Oatful cut prices by 10%…" | `other_entity`: the quote names a competitor and the claim does not | A claim that speaks of competitors generically ("a competitor", "rivals", "incumbents") is about the competitor its quote names. This never applies to a clause that is also about the company itself ("our revenue", "we", the company's name). |
+| "A competitor cut prices by 10% while customers report buying mainly on price" | the same, through the claim's second clause | When the quote supports the claim's competitor clause, the other clauses' `other_entity` does not refuse it: they rest on their own citations. |
+| "The CEO's category-management background is relevant to grocery expansion", citing the CEO's bio | `subject_mismatch`: "category-management" was one word, so the claim seemed not to mention the category | Hyphenated words count by their parts, as in the relevance screen. |
+
+These were costly errors. In the first two cases, with the citation removed, the 10% was no longer supported, so
+the validator dropped the whole risk. Each fix has DEV cases and direct assertions, including cases that must still be
+refused:
+
+- "Competitors are more expensive and our revenue grew 40%" cannot cite Oatly's 40%;
+- "Brightleaf grew 9%" cannot cite "the category grew 9% a year".
+
+After the fixes, the IC reports of both fictional cases have the same statements, with the same classes, as before
+M7.
+
 ## Limitations
 
 - Word lists, not understanding:
@@ -97,6 +119,6 @@ Per-case output: `docs/evaluation/semantic_eval.md` (regenerate with
   - a contradiction expressed with words outside the lists is not detected.
 - A competitor's figure is caught only if the competitor is named in the pipeline's competitor list. An unnamed
   peer ("a rival brand") is caught only through the subject words.
-- Precision on real documents is unmeasured. A synthetic set of 93 pairs written by the same author as the rules is
+- Precision on real documents is unmeasured. A synthetic set of 97 pairs written by the same author as the rules is
   a weak test. A live evaluation on real data room text belongs to M8 and needs approval.
 - The analyst review of review points remains the control for anything these rules miss.
