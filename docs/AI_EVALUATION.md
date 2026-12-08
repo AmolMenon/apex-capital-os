@@ -20,13 +20,13 @@ This complements, and does not replace, the Phase 4B harness (`docs/PHASE_4B_EVA
 financial and diligence pipeline). Stage 4 targets the real LLM path of the IC report:
 `llm_gateway` → `reports.ic.compose.llm` → `reports.ic.service`.
 
-## Result: 31 of 32 cases pass
+## Result: 33 of 33 cases pass (after M7; 31 of 32 before)
 
 | Group | What is tested | Passed |
 |---|---|---|
 | A. Provider | routing, per-purpose override, missing key, live-mode data authorisation | 4/4 |
 | B. Structured output | non-JSON (repair, then failure), wrong structure, invalid classification, empty text, extra fields | 6/6 |
-| C. Citations | faithful use, invented ids, ids from another section, irrelevant but real citation | 3/4 |
+| C. Citations | faithful use, invented ids, ids from another section, irrelevant but real citation, a block negating its citation | 5/5 |
 | D. Numbers | copied, altered by 10% or 3%, invented scaled numbers, small counts, numbers taken from uncited items | 6/6 |
 | E. Unsupported claims | overclaimed classification, uncited facts, contradicting recommendation, prompt injection | 4/4 |
 | F. Contradictory evidence | evidence-only report, model omits contradictions, model states one side only | 3/3 |
@@ -62,9 +62,11 @@ Code was not changed to fit any of these cases.
 
 ## Unresolved limitations
 
-- **C4: semantic support is not checked.** A block that cites a real item from its own section, but makes a claim
-  the item does not support, is kept when no number is involved. Detecting this needs an entailment check, either
-  with a second model or by an analyst. The IC review step remains the control.
+- **C4 (resolved in M7).** A block that cites a real item but makes a claim the item does not support was kept
+  when no number was involved. The deterministic semantic check (`docs/SEMANTIC_VALIDATION.md`) now removes such
+  citations and their blocks. C4 is now required to pass, and C5 (a block negating its own citation) was added:
+  33/33. The check is rule-based, not entailment. The IC review step remains the control for paraphrases it
+  cannot see.
 - The recommendation guard matches explicit wording ("we recommend invest", "recommendation: pass"). A
   negated sentence such as "we do not recommend invest" is also removed, which errs on the side of caution.
   Paraphrases that avoid these phrasings are not caught. The recommendation label itself is always the

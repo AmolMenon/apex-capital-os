@@ -33,6 +33,7 @@ from agent_runtime.common import utcnow
 from core.config import settings
 from db.models import (Decision, DocDocument, DocSegment, DocVersion, EvStatement, ResearchRun, ResearchSource,
                        ResearchSourceReview)
+from diligence import support as SUP
 from docintel import exclusions as X
 from evidence import classify as C
 from evidence.store import EvidenceStore
@@ -265,7 +266,13 @@ def record_claims(db, src: ResearchSource, claims: list[dict], run: ResearchRun 
         if not text_:
             continue
         seg = _find_quote(db, version.id, c.get("quote") or "")
-        if seg is not None:
+        support = SUP.assess(text_, c["quote"]) if seg is not None else None
+        if seg is not None and not support.keeps_citation:
+            # the quote exists but does not say what the claim says (M7): kept as a hypothesis, never as the claim
+            cls, ver = "hypothesis", "unverified"
+            evidence = [{"source": ev_src, "segment_id": seg.id, "anchor": seg.anchor, "anchor_label": seg.anchor_label,
+                         "quote": _norm(c["quote"]), "quote_verified": True}]
+        elif seg is not None:
             cls, ver = C.classify("evidence", [src.provenance]), "source_verified"
             evidence = [{"source": ev_src, "segment_id": seg.id, "anchor": seg.anchor, "anchor_label": seg.anchor_label,
                          "quote": _norm(c["quote"]), "quote_verified": True}]
@@ -281,12 +288,14 @@ def record_claims(db, src: ResearchSource, claims: list[dict], run: ResearchRun 
         attrs = {"research_source": src.public_id, "source_type": src.source_type, "quality": src.quality,
                  "stale": stale, "data_status": src.data_status,
                  "quote_found": seg is not None}
+        if support is not None:
+            attrs["quote_support"] = {"verdict": support.verdict, "reasons": support.reasons}
         v, _ = store.write(st, text_=text_, classification=cls, verification=ver, origin="extraction",
                            evidence=evidence, value=c.get("value"), unit=c.get("unit"), currency=c.get("currency"),
                            period=c.get("period"), stage="research", attributes=attrs,
                            change_reason=f"research source {src.public_id}")
         ids.append(st.id)
-        if v.value_num is not None and st.metric and seg is not None:
+        if v.value_num is not None and st.metric and seg is not None and support.keeps_citation:
             conflicts += _conflicts(db, store, st, v)
     src.attributes = {**src.attributes, "claims": ids, "conflicts": conflicts, "pending_claims": []}
     if run is not None:

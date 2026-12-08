@@ -283,3 +283,49 @@ with a clean full suite.
   - a consumer report with evidence but no risk signal graded itself "none". The analysed sample is now an item
     graded low.
 - **Not done here:** no live model; semantic claim-to-evidence validation is M7.
+
+### Milestones M7–M13 under the final execution mandate (2026-12-08)
+
+The final execution mandate redefines the remaining milestones. Where it differs from the table in §2, the mandate
+governs. No investment policy or threshold changes with this.
+
+| Milestone | Mandate | Table in §2 (superseded where different) |
+|---|---|---|
+| M7 | evidence and decision engine, including semantic claim-to-evidence validation | consumer intelligence v2 (deferred; listed as remaining work) |
+| M8 | live-model readiness plus a synthetic evaluation suite and validation plan; **no live calls** | live model validation (the live run stays gated) |
+| M9 | security and privacy review, fixes, regression tests, assessment | security hardening (same scope) |
+| M10 | mock end-to-end research pipeline plus an approval request for real collection | live external collection (the live run stays gated) |
+| M11 | a realistic fictional Indian consumer startup case with 20-step acceptance, broken scenarios included | analyst UX pass (moved into the UX review) |
+| M12 | deployment-readiness docs, scripts and runbooks; no deploy | deployment readiness |
+| M13 | pilot protocol | real-company pilot (the pilot itself stays gated) |
+
+### M7: done (2026-12-08), deterministic and synthetic only
+
+- **Implemented** (details in `docs/SEMANTIC_VALIDATION.md`):
+  - `diligence/support.py`: does a quote *support* a claim? Verdicts are supports, qualified, misleading,
+    contradicts and unrelated, plus conflicting citations;
+  - scoped negation, directions and antonyms, comparison vs trend, subject and period shifts, forward-looking and
+    scope qualifiers;
+  - paraphrase groups and hyphen splitting added to the relevance screen;
+  - applied in stage validation (company and competitor names passed in), IC composition (closes C4), research
+    claim recording (an unsupported quote gives a hypothesis) and specialist review points (`citation_problem`,
+    `qualified_claim`).
+- **Tests and evaluation:**
+  - `test_semantic_support.py`: 5 passed. Thresholds were declared before the first run;
+  - first run: DEV 0.944, HELDOUT 0.839;
+  - BLIND first run 0.875, the honest estimate for unseen text;
+  - final: 1.000 on all sets with names, 0 false contradictions;
+  - IC AI evaluation: 33/33, with C4 now required and C5 added;
+  - regression and acceptance: see the commit report.
+- **Found and fixed on the way:**
+  - the workflow tests exposed a false contradiction ("sizes the market lower" vs "growing 9% a year"); fixed with
+    a separate comparison axis, and the case was added to the labelled set;
+  - one heuristic (a capitalised first word taken as another company) was removed after the blind set showed it
+    would discard good evidence;
+  - the local instance had been running three files from an uncommitted intermediate state of M4
+    (`reports/ic/service.py`, `reports/ic/sections.py`, `finance/normalise.py`), because files were copied one at a
+    time. It is now synchronised file by file with the working tree and checked to have 0 differences. The M4–M6
+    full-suite results ran on the commits themselves and are unaffected. The M4–M6 *local acceptance* runs used
+    that mixed build; acceptance was re-run on the exact build for M7.
+- **Not done here:** no model-based entailment; real-text precision is unmeasured (M8, gated).
+

@@ -319,7 +319,17 @@ def evaluate(db, report_factory) -> dict:
         return (not kept), f"irrelevant-but-real citation kept={kept}", {}
     add("C4", "citations", "Real citation that does not support the claim (no numbers involved)",
         "detected (semantic check)", c4)
-    cases[-1].known_limitation = True
+
+    def c5():
+        it = items[calc["id"]]
+        claim = "It is not the case that " + " ".join((it.get("text") or "").split()[:8])
+        r, _ = compose(calc_sec, with_extra(lambda p: [{"subsection": "x", "text": claim,
+                                                         "classification": "analyst_interpretation",
+                                                         "citations": [it["id"]]}]))
+        kept = any(t.startswith("It is not the case") for t in _block_texts(r))
+        return (not kept) and "contradicted_block_removed" in _issues(r), \
+            f"kept={kept} issues={_issues(r)}", {}
+    add("C5", "citations", "Block that negates the item it cites", "removed as contradicted (semantic check)", c5)
 
     # ---------------------------------------------------------------- D. numerical consistency
     v = Decimal(calc["value"])

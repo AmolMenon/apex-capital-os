@@ -66,6 +66,13 @@ def _stmt_conf(st: Statement) -> tuple[str, str]:
     return "low", f"{st.basis.replace('_', ' ')} without supporting evidence"
 
 
+CITATION_PROBLEMS = {"contradicted_by_citation": "A cited source says the opposite",
+                     "citations_conflict": "The cited sources contradict each other",
+                     "citation_misleading": "The cited source is about another subject or period"}
+QUALIFIED = {"forward_looking_as_fact": "The source is forward-looking or conditional; the claim states a fact",
+             "weaker_commitment": "The source commits to less than the claim says",
+             "scope_overreach": "The source covers part of the population; the claim covers all of it"}
+
 FIG_CONF = {"data_room": ("high", "taken from a company record"),
             "third_party": ("medium", "stated by a third party"),
             "presentation": ("low", "company presentation material (self-reported)")}
@@ -101,6 +108,14 @@ class _Builder:
                        derived_from=list(st.derived_from), stage=stage)
         if st.basis in ("unverified",) or "hypothesis" in st.issues:
             self.point("unverified_statement", "medium", f"Unverified statement: {st.text[:200]}", [id_])
+        bad_cite = [i for i in st.issues if i in CITATION_PROBLEMS]
+        if bad_cite:      # M7: the claim's own citations contradict it, conflict, or are about something else
+            self.point("citation_problem", "high", f"{', '.join(CITATION_PROBLEMS[i] for i in bad_cite)}: "
+                       f"{st.text[:200]}", [id_])
+        qualified = [i for i in st.issues if i in QUALIFIED]
+        if qualified:
+            self.point("qualified_claim", "medium", f"{', '.join(QUALIFIED[i] for i in qualified)}: {st.text[:200]}",
+                       [id_])
         return it
 
     # -------------------------------------------------------------- stage content

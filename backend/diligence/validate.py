@@ -23,6 +23,7 @@ from typing import Callable, Optional
 
 from diligence import numbers as N
 from diligence import relevance as R
+from diligence import support as SUP
 from diligence.playbook import Playbook
 from diligence.schemas import DraftRef, DraftStatement, QuoteRef, Source, Statement, ValidationReport
 from services.ingestion_service import IngestionService
@@ -34,7 +35,7 @@ _norm = IngestionService.normalize_text
 class Validator:
     def __init__(self, get_segment: Callable[[int], Optional[dict]], playbook: Playbook, *,
                  known_ids: set[str], numbers_by_id: dict[str, set[Decimal]], global_numbers: set[Decimal],
-                 report: ValidationReport):
+                 report: ValidationReport, subjects: tuple[str, ...] = (), others: tuple[str, ...] = ()):
         self._get_segment = get_segment
         self._playbook = playbook
         self._segments: dict[int, Optional[dict]] = {}
@@ -43,6 +44,8 @@ class Validator:
         self.global_numbers = global_numbers
         self.report = report
         self.sources: dict[str, Source] = {}
+        self.subjects = tuple(s for s in subjects if s)     # the company's name(s), for the semantic check
+        self.others = tuple(o for o in others if o)         # competitors: their figures are not the company's
 
     # ------------------------------------------------------------------ references
     def segment(self, segment_id: int) -> Optional[dict]:
@@ -99,6 +102,9 @@ class Validator:
                 if not relevant:
                     issues.append("citation_not_relevant")
             refs = relevant
+        if refs:   # semantic check (M7): does each quote support the claim, or contradict or mislead?
+            refs, sem_issues = self._semantic(d.text, refs)
+            issues += [i for i in sem_issues if i not in issues]
         if basis == "evidence":
             if not refs:
                 basis, issues = "unverified", issues + ["evidence_not_verified"]
@@ -139,6 +145,29 @@ class Validator:
             for i in issues:
                 self.report.note(i)
         return Statement(text=d.text.strip(), basis=basis, evidence=refs, derived_from=derived, issues=issues)
+
+    def _semantic(self, text: str, refs: list[QuoteRef]) -> tuple[list[QuoteRef], list[str]]:
+        kept, issues, removed = [], [], []
+        for q in refs:
+            a = SUP.assess(text, q.quote, subjects=self.subjects, others=self.others)
+            if a.keeps_citation:
+                kept.append(q)
+                for r in a.reasons:                       # qualified: forward-looking or scope overreach
+                    if r not in issues:
+                        issues.append(r)              # noted once, with the statement's other issues
+            else:
+                self.report.note(f"citation_{a.verdict}")
+                for r in a.reasons:
+                    self.report.note(r)
+                removed.append(a.verdict)
+        if "contradicts" in removed:
+            issues.append("contradicted_by_citation")     # the claim's own evidence says the opposite
+        elif removed and not kept:
+            issues.append("citation_misleading")
+        pairs = SUP.conflicts([q.quote for q in kept])
+        if pairs:
+            issues.append("citations_conflict")
+        return kept, issues
 
     def drop(self, reason: str) -> None:
         self.report.items_dropped += 1

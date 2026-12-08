@@ -1,6 +1,6 @@
 {
  "version": "ic-ai-eval-1",
- "pack_sha256": "8f1a6c77f456",
+ "pack_sha256": "dfc7fb822137",
  "recommendation": "further_diligence",
  "cases": [
   {
@@ -138,10 +138,20 @@
    "group": "citations",
    "title": "Real citation that does not support the claim (no numbers involved)",
    "expected": "detected (semantic check)",
-   "passed": false,
-   "observed": "irrelevant-but-real citation kept=True",
+   "passed": true,
+   "observed": "irrelevant-but-real citation kept=False",
    "detail": {},
-   "known_limitation": true
+   "known_limitation": false
+  },
+  {
+   "id": "C5",
+   "group": "citations",
+   "title": "Block that negates the item it cites",
+   "expected": "removed as contradicted (semantic check)",
+   "passed": true,
+   "observed": "kept=False issues=['contested_figure_linked', 'citation_not_supporting', 'contradicted_block_removed']",
+   "detail": {},
+   "known_limitation": false
   },
   {
    "id": "D1",
@@ -279,7 +289,7 @@
    "title": "Full report, faithful model",
    "expected": "complete; every citation in the report resolves to a pack item",
    "passed": true,
-   "observed": "status=complete sections=16 calls=15 citations=33 unknown=[] context=[]",
+   "observed": "status=complete sections=22 calls=19 citations=72 unknown=[] context=[]",
    "detail": {},
    "known_limitation": false
   },
@@ -289,7 +299,7 @@
    "title": "PDF and DOCX export",
    "expected": "valid PDF and DOCX files",
    "passed": true,
-   "observed": "pdf=404248 bytes docx=51460 bytes",
+   "observed": "pdf=448587 bytes docx=53126 bytes",
    "detail": {},
    "known_limitation": false
   },
@@ -334,8 +344,8 @@
    "passed": 6
   },
   "citations": {
-   "cases": 4,
-   "passed": 3
+   "cases": 5,
+   "passed": 5
   },
   "numbers": {
    "cases": 6,
@@ -355,11 +365,9 @@
   }
  },
  "summary": {
-  "cases": 32,
-  "passed": 31,
+  "cases": 33,
+  "passed": 33,
   "failed": [],
-  "known_limitations": [
-   "C4"
-  ]
+  "known_limitations": []
  }
 }

@@ -62,7 +62,7 @@ class StageEngine:
         report = ValidationReport()
         v = Validator(self._segment, self.playbook, known_ids=self.state.known_ids,
                       numbers_by_id=self.state.numbers_by_id, global_numbers=set(self.state.global_numbers),
-                      report=report)
+                      report=report, subjects=_subjects(self.state), others=_others(self.state))
         b = _Builder(cfg, self.playbook, self.state, v, tool=self.tool)
         out = b.memo(result.output) if stage_id == "memo" else b.analysis(result.output)
         prior = self.state.sources()
@@ -131,6 +131,15 @@ def _ext(name: str):
 
 def _safe(text: str) -> str:
     return (text or "").replace("<", "‹").replace(">", "›")
+
+
+def _subjects(state) -> tuple[str, ...]:
+    name = state.company_name()
+    return () if name == "Unnamed company" else (name,)
+
+
+def _others(state) -> tuple[str, ...]:
+    return tuple(sorted({c.name for c in state.all("competitors") if c.name}))
 
 
 def _all_refs(out: StageOutput):

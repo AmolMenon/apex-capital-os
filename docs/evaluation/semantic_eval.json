@@ -1,0 +1,284 @@
+{
+  "DEV/names": {
+    "cases": 38,
+    "accuracy": 1.0,
+    "false_contradictions": 0,
+    "confusion": {
+      "supports": {
+        "supports": 14,
+        "qualified": 0,
+        "misleading": 0,
+        "contradicts": 0,
+        "unrelated": 0
+      },
+      "qualified": {
+        "supports": 0,
+        "qualified": 5,
+        "misleading": 0,
+        "contradicts": 0,
+        "unrelated": 0
+      },
+      "misleading": {
+        "supports": 0,
+        "qualified": 0,
+        "misleading": 5,
+        "contradicts": 0,
+        "unrelated": 0
+      },
+      "contradicts": {
+        "supports": 0,
+        "qualified": 0,
+        "misleading": 0,
+        "contradicts": 12,
+        "unrelated": 0
+      },
+      "unrelated": {
+        "supports": 0,
+        "qualified": 0,
+        "misleading": 0,
+        "contradicts": 0,
+        "unrelated": 2
+      }
+    },
+    "misses": []
+  },
+  "DEV/no_names": {
+    "cases": 38,
+    "accuracy": 1.0,
+    "false_contradictions": 0,
+    "confusion": {
+      "supports": {
+        "supports": 14,
+        "qualified": 0,
+        "misleading": 0,
+        "contradicts": 0,
+        "unrelated": 0
+      },
+      "qualified": {
+        "supports": 0,
+        "qualified": 5,
+        "misleading": 0,
+        "contradicts": 0,
+        "unrelated": 0
+      },
+      "misleading": {
+        "supports": 0,
+        "qualified": 0,
+        "misleading": 5,
+        "contradicts": 0,
+        "unrelated": 0
+      },
+      "contradicts": {
+        "supports": 0,
+        "qualified": 0,
+        "misleading": 0,
+        "contradicts": 12,
+        "unrelated": 0
+      },
+      "unrelated": {
+        "supports": 0,
+        "qualified": 0,
+        "misleading": 0,
+        "contradicts": 0,
+        "unrelated": 2
+      }
+    },
+    "misses": []
+  },
+  "HELDOUT/names": {
+    "cases": 31,
+    "accuracy": 1.0,
+    "false_contradictions": 0,
+    "confusion": {
+      "supports": {
+        "supports": 12,
+        "qualified": 0,
+        "misleading": 0,
+        "contradicts": 0,
+        "unrelated": 0
+      },
+      "qualified": {
+        "supports": 0,
+        "qualified": 5,
+        "misleading": 0,
+        "contradicts": 0,
+        "unrelated": 0
+      },
+      "misleading": {
+        "supports": 0,
+        "qualified": 0,
+        "misleading": 4,
+        "contradicts": 0,
+        "unrelated": 0
+      },
+      "contradicts": {
+        "supports": 0,
+        "qualified": 0,
+        "misleading": 0,
+        "contradicts": 8,
+        "unrelated": 0
+      },
+      "unrelated": {
+        "supports": 0,
+        "qualified": 0,
+        "misleading": 0,
+        "contradicts": 0,
+        "unrelated": 2
+      }
+    },
+    "misses": []
+  },
+  "HELDOUT/no_names": {
+    "cases": 31,
+    "accuracy": 0.968,
+    "false_contradictions": 0,
+    "confusion": {
+      "supports": {
+        "supports": 12,
+        "qualified": 0,
+        "misleading": 0,
+        "contradicts": 0,
+        "unrelated": 0
+      },
+      "qualified": {
+        "supports": 0,
+        "qualified": 5,
+        "misleading": 0,
+        "contradicts": 0,
+        "unrelated": 0
+      },
+      "misleading": {
+        "supports": 1,
+        "qualified": 0,
+        "misleading": 3,
+        "contradicts": 0,
+        "unrelated": 0
+      },
+      "contradicts": {
+        "supports": 0,
+        "qualified": 0,
+        "misleading": 0,
+        "contradicts": 8,
+        "unrelated": 0
+      },
+      "unrelated": {
+        "supports": 0,
+        "qualified": 0,
+        "misleading": 0,
+        "contradicts": 0,
+        "unrelated": 2
+      }
+    },
+    "misses": [
+      {
+        "claim": "Revenue grew 40%",
+        "quote": "Oatly grew revenue 40% last year",
+        "expected": "misleading",
+        "got": "supports",
+        "reasons": [],
+        "category": "other_entity",
+        "ok": false
+      }
+    ]
+  },
+  "BLIND/names": {
+    "cases": 24,
+    "accuracy": 1.0,
+    "false_contradictions": 0,
+    "confusion": {
+      "supports": {
+        "supports": 7,
+        "qualified": 0,
+        "misleading": 0,
+        "contradicts": 0,
+        "unrelated": 0
+      },
+      "qualified": {
+        "supports": 0,
+        "qualified": 4,
+        "misleading": 0,
+        "contradicts": 0,
+        "unrelated": 0
+      },
+      "misleading": {
+        "supports": 0,
+        "qualified": 0,
+        "misleading": 4,
+        "contradicts": 0,
+        "unrelated": 0
+      },
+      "contradicts": {
+        "supports": 0,
+        "qualified": 0,
+        "misleading": 0,
+        "contradicts": 7,
+        "unrelated": 0
+      },
+      "unrelated": {
+        "supports": 0,
+        "qualified": 0,
+        "misleading": 0,
+        "contradicts": 0,
+        "unrelated": 2
+      }
+    },
+    "misses": []
+  },
+  "BLIND/no_names": {
+    "cases": 24,
+    "accuracy": 0.958,
+    "false_contradictions": 0,
+    "confusion": {
+      "supports": {
+        "supports": 7,
+        "qualified": 0,
+        "misleading": 0,
+        "contradicts": 0,
+        "unrelated": 0
+      },
+      "qualified": {
+        "supports": 0,
+        "qualified": 4,
+        "misleading": 0,
+        "contradicts": 0,
+        "unrelated": 0
+      },
+      "misleading": {
+        "supports": 1,
+        "qualified": 0,
+        "misleading": 3,
+        "contradicts": 0,
+        "unrelated": 0
+      },
+      "contradicts": {
+        "supports": 0,
+        "qualified": 0,
+        "misleading": 0,
+        "contradicts": 7,
+        "unrelated": 0
+      },
+      "unrelated": {
+        "supports": 0,
+        "qualified": 0,
+        "misleading": 0,
+        "contradicts": 0,
+        "unrelated": 2
+      }
+    },
+    "misses": [
+      {
+        "claim": "Revenue grew 55%",
+        "quote": "Graze grew revenue 55% in its last fiscal year",
+        "expected": "misleading",
+        "got": "supports",
+        "reasons": [],
+        "category": "other_entity",
+        "ok": false
+      }
+    ]
+  },
+  "conflicting_citations": {
+    "cases": 6,
+    "correct": 6
+  }
+}

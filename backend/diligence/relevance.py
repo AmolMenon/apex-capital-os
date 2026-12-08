@@ -26,7 +26,7 @@ company business brand brands firm management team year years month months quart
 SYNONYMS = [{"revenue", "sales", "turnover", "topline", "traction", "growth"}, {"customer", "customers", "buyer", "buyers", "shopper",
             "shoppers", "consumer", "consumers", "user", "users"}, {"gm", "gross"}, {"cac", "acquisition"},
             {"aov", "basket", "order"}, {"ltv", "lifetime"}, {"churn", "attrition"}, {"repeat", "retention",
-            "returning", "repurchase"}, {"burn", "cash"}, {"profit", "margin", "ebitda"}, {"store", "stores",
+            "returning", "repurchase"}, {"burn", "cash"}, {"profit", "margin", "ebitda"}, {"loss", "losses", "deficit"}, {"store", "stores",
             "doors", "retail", "outlets"}, {"founder", "founders", "ceo", "cofounder"}]
 
 
@@ -41,9 +41,18 @@ def _stem(w: str) -> str:
     return w[:5]
 
 
+# multi-word paraphrases that mean the same as one synonym group (M7)
+PHRASES = [(re.compile(r"\b(?:com(?:e|es|ing) back|buy(?:s|ing)? again|bought again|reorder\w*|repurchas\w*)\b"),
+            "syn:repeat"),
+           (re.compile(r"\b(?:los(?:e|es|ing) money|in the red|loss-making|unprofitable)\b"), "syn:loss"),
+           (re.compile(r"\b(?:headcount|employees|staff|team members)\b"), "syn:headcount")]
+
+
 def tokens(text: str) -> set[str]:
-    words = re.findall(r"[a-z][a-z0-9'-]+", (text or "").lower())
-    out = set()
+    low = (text or "").lower()
+    words = re.findall(r"[a-z][a-z0-9'-]+", low)
+    out = {tok for rx, tok in PHRASES if rx.search(low)}
+    words = words + [p for w in words if "-" in w for p in w.split("-")]   # "cash-flow" also as "cash", "flow"
     for w in words:
         w = w.strip("'-")
         if len(w) < 3 or w in STOP:

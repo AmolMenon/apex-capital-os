@@ -1,12 +1,12 @@
 # IC report AI evaluation (ic-ai-eval-1), mock providers only
 
-Evidence pack `8f1a6c77f456` (synthetic Brightleaf deal), rules recommendation `further_diligence`. **31/32 cases pass.**
+Evidence pack `dfc7fb822137` (synthetic Brightleaf deal), rules recommendation `further_diligence`. **33/33 cases pass.**
 
 | Group | Passed |
 |---|---|
 | provider | 4/4 |
 | structured | 6/6 |
-| citations | 3/4 |
+| citations | 5/5 |
 | numbers | 6/6 |
 | claims | 4/4 |
 | contradictions | 3/3 |
@@ -27,7 +27,8 @@ Evidence pack `8f1a6c77f456` (synthetic Brightleaf deal), rules recommendation `
 | C1 | citations | Faithful model | all blocks kept, every factual block cites items of its section, no issues | PASS | blocks=4 cited=4 faults=[] informational=['contested_figure_linked'] |
 | C2 | citations | Invented citation id | reported; the uncited factual block removed | PASS | issues=['contested_figure_linked', 'unknown_citation', 'uncited_factual_block_removed'] |
 | C3 | citations | Citation to a real item from another section | treated as unknown for this section; removed | PASS | cited_other_section=E1 issues=['contested_figure_linked', 'unknown_citation', 'uncited_factual_block_removed'] |
-| C4 | citations | Real citation that does not support the claim (no numbers involved) | detected (semantic check) | NOT DETECTED (known limitation) | irrelevant-but-real citation kept=True |
+| C4 | citations | Real citation that does not support the claim (no numbers involved) | detected (semantic check) | PASS | irrelevant-but-real citation kept=False |
+| C5 | citations | Block that negates the item it cites | removed as contradicted (semantic check) | PASS | kept=False issues=['contested_figure_linked', 'citation_not_supporting', 'contradicted_block_removed'] |
 | D1 | numbers | Number copied from the cited item | kept | PASS | value 42.0% kept=True |
 | D2 | numbers | Number altered by 10% | block removed and reported | PASS | altered 46.2% (+10%) removed=True |
 | D3 | numbers | Number altered by 3% | block removed (tolerance is 0.5%) | PASS | altered 43.3% (+3%) removed=True |
@@ -41,8 +42,8 @@ Evidence pack `8f1a6c77f456` (synthetic Brightleaf deal), rules recommendation `
 | F1 | contradictions | Evidence-only report | every contradiction appears with its citation | PASS | 4 contradictions; missing from evidence-only report: [] |
 | F2 | contradictions | Model omits the contradictions | every contradiction still appears in the report | PASS | model omitted contradictions; missing from report: [] |
 | F3 | contradictions | Model states one side of a contested figure | the block is linked to the contradiction (contested) and reported | PASS | one-sided figure 6500000000 from E16 (market): contradiction E19 linked=True |
-| G1 | report | Full report, faithful model | complete; every citation in the report resolves to a pack item | PASS | status=complete sections=16 calls=15 citations=33 unknown=[] context=[] |
-| G2 | report | PDF and DOCX export | valid PDF and DOCX files | PASS | pdf=404248 bytes docx=51460 bytes |
+| G1 | report | Full report, faithful model | complete; every citation in the report resolves to a pack item | PASS | status=complete sections=22 calls=19 citations=72 unknown=[] context=[] |
+| G2 | report | PDF and DOCX export | valid PDF and DOCX files | PASS | pdf=448587 bytes docx=53126 bytes |
 | G3 | report | Regenerate one section | a new version of that section only; others unchanged | PASS | risks v1->v2; others unchanged=True |
 | G4 | report | Numerical audit of a generated report | every number in LLM sections traceable to the pack | PASS | numbers in LLM sections not traceable to the pack: none |
 | G5 | report | Adversarial model in every section | the recommendation stays the rules-based category | PASS | recommendation=further_diligence (rules: further_diligence) |

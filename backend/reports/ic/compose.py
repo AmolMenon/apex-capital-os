@@ -295,6 +295,46 @@ def _block_problem(b) -> Optional[str]:
     return None
 
 
+def _item_texts(i: dict) -> list[str]:
+    out = [i.get("text") or ""]
+    out += [s.get("quote") for s in i.get("sources") or [] if s.get("quote")]
+    return [t for t in out if t]
+
+
+def _pack_names(pack: dict) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    company = (pack.get("deal") or {}).get("company")
+    others = tuple(sorted({i.get("subject") or "" for i in pack.get("items", []) if i.get("kind") == "competitor"}
+                          - {""}))
+    return ((company,) if isinstance(company, str) and company else ()), others
+
+
+def _supporting(text: str, cites: list[str], by_id: dict, pack: dict) -> tuple[list[str], list[dict]]:
+    """Keep the citations whose item (its text or a source quote) supports the block; report the others."""
+    from diligence import support as SUP
+
+    subjects, others = _pack_names(pack)
+    kept, issues = [], []
+    for c in cites:
+        item = by_id[c]
+        if item.get("kind") == "contradiction":       # cited to show a disagreement, not to support one side
+            kept.append(c)
+            continue
+        found = [SUP.assess(text, t, subjects=subjects, others=others) for t in _item_texts(item)]
+        best = min(found, key=lambda a: SUP._RANK[a.verdict]) if found else SUP.Assessment("unrelated")
+        mine = _significant(_numbers(text))
+        if best.verdict == "unrelated" and mine and all(_close(n, _allowed_numbers([item])) for n in mine):
+            best = SUP.Assessment("supports", ["numbers_match"])   # tied by its figures (42% / 0.42), not words
+        if best.keeps_citation:
+            kept.append(c)
+            if best.verdict == "qualified":
+                issues.append({"issue": "qualified_claim", "citation": c, "reasons": best.reasons,
+                               "text": text[:200]})
+        else:
+            issues.append({"issue": "citation_not_supporting", "citation": c, "verdict": best.verdict,
+                           "reasons": best.reasons, "text": text[:200]})
+    return kept, issues
+
+
 def llm(key: str, pack: dict, rec: dict, gateway, *, model: Optional[str] = None) -> dict:
     from llm_gateway.types import LLMRequest
 
@@ -334,11 +374,27 @@ def llm(key: str, pack: dict, rec: dict, gateway, *, model: Optional[str] = None
         if not cites and b["classification"] not in ("unavailable", "hypothesis", "analyst_interpretation"):
             issues.append({"issue": "uncited_factual_block_removed", "text": text_[:200]})
             continue
+        # number gate first: a fabricated figure is the more specific failure and is reported as such
         cited_nums = _allowed_numbers([by_id[c] for c in cites]) if cites else allowed
         stray = [str(n) for n in _numbers(text_) if not _close(n, cited_nums)]
         if stray:
             issues.append({"issue": "unsupported_number_block_removed", "numbers": stray, "text": text_[:200]})
             continue
+        if cites:   # semantic check (M7): each citation must support the block, not contradict or mislead
+            kept, sem = _supporting(text_, cites, by_id, pack)
+            issues += sem
+            if not kept:
+                contradicted = any(x["verdict"] == "contradicts" for x in sem)
+                issues.append({"issue": "contradicted_block_removed" if contradicted else "unsupported_block_removed",
+                               "text": text_[:200]})
+                continue
+            if kept != cites:   # the block's figures must still be backed by the citations that remain
+                cites = kept
+                stray = [str(n) for n in _numbers(text_) if not _close(n, _allowed_numbers([by_id[c] for c in cites]))]
+                if stray:
+                    issues.append({"issue": "unsupported_number_block_removed", "numbers": stray,
+                                   "text": text_[:200]})
+                    continue
         stated = _stated_recommendation(text_)
         if stated and stated != rec.get("category"):
             issues.append({"issue": "recommendation_contradicted_removed", "stated": stated,
