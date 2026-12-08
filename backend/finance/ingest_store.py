@@ -76,10 +76,12 @@ class FinanceIngestStore:
         self.lock()
         current, pol = self.policy()
         new = NormalisationPolicy.from_body({**pol.body(), **changes})
-        if new.sha256() == current.sha256 and current.status == "deal_setting":
+        # A tax attestation alone does not confirm the deal settings (fiscal year end etc.): the status stays as it was.
+        status = "deal_setting" if set(changes) - {"tax_attestations"} else current.status
+        if new.sha256() == current.sha256 and current.status == status:
             return current
         row = FinPolicy(public_id=_uid(), workspace_id=self.ws, decision_id=self.decision_id, kind="normalisation",
-                        version_no=current.version_no + 1, status="deal_setting", body=new.body(), sha256=new.sha256(),
+                        version_no=current.version_no + 1, status=status, body=new.body(), sha256=new.sha256(),
                         actor=f"user:{user_id}", actor_user_id=user_id, reason=reason, created_at=self.clock())
         self.db.add(row)
         self.db.flush()

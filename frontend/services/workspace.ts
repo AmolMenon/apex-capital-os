@@ -60,6 +60,25 @@ export interface Calculation {
   assumptions?: unknown[];
 }
 
+/** A revenue fact whose source does not state its GST treatment (subset of the finance fact view). */
+export interface FinFactRow {
+  id: string;
+  status: string;
+  line_item: string | null;
+  value: string | null;
+  tax_treatment: string;
+  missing: string[];
+  flags: string[];
+  period: { label: string | null };
+  source: { document: string | null; document_id: string | null; cell: string | null };
+}
+
+export interface FinPolicy {
+  version: number;
+  status: string;
+  body: { tax_attestations?: Record<string, string> } & Record<string, unknown>;
+}
+
 export interface RunView {
   id: string;
   kind: string;
@@ -160,6 +179,12 @@ export const WorkspaceService = {
   ingestFinancials: (id: string, document_id: string) =>
     apiRequest<Record<string, unknown>>(`${d(id)}/finance/ingest`, { method: "POST", body: { document_id } }),
   runAnalysis: (id: string) => apiRequest<RunView>(`${d(id)}/financial-analysis/run`, { method: "POST" }),
+  revenueFacts: (id: string) =>
+    apiRequest<{ items: FinFactRow[] }>(`${d(id)}/finance/facts?line_item=net_revenue&limit=2000`),
+  financePolicy: (id: string) => apiRequest<FinPolicy>(`${d(id)}/finance/policy`),
+  attestTax: (id: string, document_id: string, treatment: "excl_gst" | null, reason: string) =>
+    apiRequest<FinPolicy>(`${d(id)}/finance/policy`, {
+      method: "POST", body: { tax_attestation: { document_id, treatment }, reason } }),
   analysis: (id: string) => apiRequest<{ run: RunView | null }>(`${d(id)}/financial-analysis`),
   calculation: (calcId: string) => apiRequest<Calculation>(`${v2}/financial-calculations/${calcId}`),
 

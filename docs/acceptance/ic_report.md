@@ -1,6 +1,6 @@
 # Investment Committee Report: Brightleaf Oat Co. (SYNTHETIC acceptance case)
 
-Deal: Brightleaf Oat Co. (SYNTHETIC acceptance case) · report version 1 · generated 2026-12-08T07:06:35.674436Z · generator: evidence_only · evidence pack 8c06366ca113
+Deal: Brightleaf Oat Co. (SYNTHETIC acceptance case) · report version 1 · generated 2026-12-08T08:02:49.216472Z · generator: evidence_only · evidence pack c4e05870661f
 
 **Recommendation: FURTHER DILIGENCE REQUIRED**
 
@@ -35,7 +35,7 @@ Classification key: Verified fact · Management claim · Third-party claim · An
 - Critical information missing: Deal-breaker check not possible: less than six months of cash runway: The data room does not provide: Deal-breaker check not possible: less than six months of cash runway. [E96] _(Analyst interpretation)_
 
 ### Financial snapshot
-- claimed_sam_vs_bottom_up 2026 computed = claimed 6500000000 vs bottom-up 40320000 (ratio 161); formula: claimed SAM / bottom-up SAM [warning: the claimed SAM is 161.2x the bottom-up estimate: treat it as unsupported until its method and inputs are provided] [K8] _(Analyst calculation)_
+- claimed_sam_vs_bottom_up 2026 computed = claimed 6500000000 vs bottom-up 40320000 (ratio 161); formula: claimed SAM / bottom-up SAM [warning: the claimed SAM is 161.2x the bottom-up estimate: treat it as unsupported until its method and inputs are provided] [K24] _(Analyst calculation)_
 - gross_margin FY2025 = 0.4500 ((revenue - cogs) / revenue) — formula: `(revenue - cogs) / revenue` [E63] _(Analyst calculation, source_verified)_
 - contribution_margin FY2025 = -0.0300 ((revenue - cogs - fulfillment_cost - marketing_spend) / revenue) — formula: `(revenue - cogs - fulfillment_cost - marketing_spend) / revenue` [E64] _(Analyst calculation, source_verified)_
 - cac FY2025 = 30.00 (marketing_spend / new_customers) — formula: `marketing_spend / new_customers` [E65] _(Analyst calculation, source_verified)_
@@ -86,9 +86,9 @@ Classification key: Verified fact · Management claim · Third-party claim · An
 
 ### Retention indicators
 - repeat_rate FY2025 = 0.3100 (repeat_customers / active_customers) — formula: `repeat_customers / active_customers` [E68] _(Analyst calculation, source_verified)_
-- repeat_customer_rate FY2025 computed = 0.3100 (ratio); formula: repeat customers / active customers [K4] _(Analyst calculation)_
+- repeat_customer_rate FY2025 computed = 0.3100 (ratio); formula: repeat customers / active customers [K20] _(Analyst calculation)_
 - repeat_rate FY2024 = 0.2800 (repeat_customers / active_customers) — formula: `repeat_customers / active_customers` [E58] _(Analyst calculation, source_verified)_
-- repeat_customer_rate FY2024 computed = 0.2800 (ratio); formula: repeat customers / active customers [K2] _(Analyst calculation)_
+- repeat_customer_rate FY2024 computed = 0.2800 (ratio); formula: repeat customers / active customers [K12] _(Analyst calculation)_
 - Repeat-purchase mentions: 3; switching/stopping mentions: 2. [C10] _(Analyst interpretation)_
 
 
@@ -97,12 +97,12 @@ Classification key: Verified fact · Management claim · Third-party claim · An
 - TAM US : 38,000,000,000 USD (management_estimate) [E15] _(Management claim, source_verified)_
 - SAM US : 6,500,000,000 USD (management_estimate) [E16] _(Management claim, disputed)_
 - SAM US 2024: 5,100,000,000 USD (management_estimate) [E17] _(Management claim, disputed)_
-- tam_bottom_up 2026 computed = 100800000 USD; formula: sum over segments of units x addressable share x purchases per year x average price [K5] _(Analyst calculation)_
-- sam 2026 computed = 40320000 USD; formula: TAM x product of serviceable filters [K6] _(Analyst calculation)_
-- som 2026 computed = 2016000 USD; formula: SAM x obtainable share [K7] _(Analyst calculation)_
+- tam_bottom_up 2026 computed = 100800000 USD; formula: sum over segments of units x addressable share x purchases per year x average price [K21] _(Analyst calculation)_
+- sam 2026 computed = 40320000 USD; formula: TAM x product of serviceable filters [K22] _(Analyst calculation)_
+- som 2026 computed = 2016000 USD; formula: SAM x obtainable share [K23] _(Analyst calculation)_
 
 ### Market-size claims tested against the bottom-up estimate
-- claimed_sam_vs_bottom_up 2026 computed = claimed 6500000000 vs bottom-up 40320000 (ratio 161); formula: claimed SAM / bottom-up SAM [warning: the claimed SAM is 161.2x the bottom-up estimate: treat it as unsupported until its method and inputs are provided] [K8] _(Analyst calculation)_
+- claimed_sam_vs_bottom_up 2026 computed = claimed 6500000000 vs bottom-up 40320000 (ratio 161); formula: claimed SAM / bottom-up SAM [warning: the claimed SAM is 161.2x the bottom-up estimate: treat it as unsupported until its method and inputs are provided] [K24] _(Analyst calculation)_
 
 ### Market structure, trends and growth drivers
 - Third-party data shows the oat-based snack category growing 9% a year. [E18] _(Management claim, disputed)_
@@ -199,18 +199,18 @@ Classification key: Verified fact · Management claim · Third-party claim · An
 - repeat_rate FY2025: 0.45 (Brightleaf_pitch_deck.pptx) [E34] _(Management claim, disputed)_
 
 ### Ingested financial statements (cell-referenced)
-- net_income FY ending 2024-03-31: -640000 USD (unknown, unknown) [F1] _(Management claim)_
-- new_customers FY ending 2025-03-31: 42000 (unknown, unknown) [F2] _(Management claim)_
-- new_customers FY ending 2024-03-31: 21000 (unknown, unknown) [F3] _(Management claim)_
-- cogs FY ending 2025-03-31: 1980000 USD (unknown, unknown) [F4] _(Management claim)_
-- repeat_customers FY ending 2025-03-31: 17980 (unknown, unknown) [F5] _(Management claim)_
-- fulfilment FY ending 2024-03-31: 210000 USD (unknown, unknown) [F6] _(Management claim)_
-- net_income FY ending 2025-03-31: -910000 USD (unknown, unknown) [F7] _(Management claim)_
-- repeat_customers FY ending 2024-03-31: 8400 (unknown, unknown) [F8] _(Management claim)_
-- marketing FY ending 2025-03-31: 1260000 USD (unknown, unknown) [F9] _(Management claim)_
+- fulfilment FY ending 2025-03-31: 468000 USD (unknown, unknown) [F1] _(Management claim)_
+- fulfilment FY ending 2024-03-31: 210000 USD (unknown, unknown) [F2] _(Management claim)_
+- cogs FY ending 2025-03-31: 1980000 USD (unknown, unknown) [F3] _(Management claim)_
+- cogs FY ending 2024-03-31: 870000 USD (unknown, unknown) [F4] _(Management claim)_
+- active_customers FY ending 2024-03-31: 30000 (unknown, unknown) [F5] _(Management claim)_
+- new_customers FY ending 2025-03-31: 42000 (unknown, unknown) [F6] _(Management claim)_
+- net_revenue FY ending 2025-03-31: 3600000 USD (unknown, unknown) [F7] _(Management claim)_
+- marketing FY ending 2024-03-31: 520000 USD (unknown, unknown) [F8] _(Management claim)_
+- repeat_customers FY ending 2025-03-31: 17980 (unknown, unknown) [F9] _(Management claim)_
 - gross_profit FY ending 2024-03-31: 630000 USD (unknown, unknown) [F10] _(Management claim)_
-- active_customers FY ending 2024-03-31: 30000 (unknown, unknown) [F11] _(Management claim)_
-- active_customers FY ending 2025-03-31: 58000 (unknown, unknown) [F12] _(Management claim)_
+- marketing FY ending 2025-03-31: 1260000 USD (unknown, unknown) [F11] _(Management claim)_
+- net_revenue FY ending 2024-03-31: 1500000 USD (unknown, unknown) [F12] _(Management claim)_
 
 ### Calculated metrics
 - gross_margin FY2025 = 0.4500 ((revenue - cogs) / revenue) — formula: `(revenue - cogs) / revenue` [E63] _(Analyst calculation, source_verified)_
@@ -224,19 +224,19 @@ Classification key: Verified fact · Management claim · Third-party claim · An
 - period_gp_per_customer_to_cac FY2025 = 0.93 (period_gp_per_customer / cac) — formula: `period_gp_per_customer / cac` [E71] _(Analyst calculation, source_verified)_
 - cac_payback_orders FY2025 = 2.22 (cac / (aov * gross_margin)) — formula: `cac / (aov * gross_margin)` [E72] _(Analyst calculation, source_verified)_
 - revenue_growth FY2025 = 1.4000 (revenue[FY2025] / revenue[FY2024] - 1) — formula: `revenue[FY2025] / revenue[FY2024] - 1` [E73] _(Analyst calculation, source_verified)_
-- cac FY2025 computed = 30 USD; formula: marketing spend / new customers [K3] _(Analyst calculation)_
-- repeat_customer_rate FY2025 computed = 0.3100 (ratio); formula: repeat customers / active customers [K4] _(Analyst calculation)_
+- gross_profit_tie_out FY2025 computed = computed: 1620000; reported: 1620000; difference: 0; formula: reported gross profit - (net revenue - COGS) [K2] _(Analyst calculation)_
+- cm1 FY2025 computed = 1620000 USD; formula: net_revenue - (cogs) [K13] _(Analyst calculation)_
+- cm1_pct FY2025 computed = 0.4500 (ratio); formula: cm1 / net_revenue [K14] _(Analyst calculation)_
+- cm2 FY2025 computed = 1152000 USD; formula: net_revenue - (cogs + fulfilment) [warning: not reported for FY2025 and therefore not deducted: packaging, outbound_shipping, rto_shipping, return_shipping, payment_gateway, cod_charges, marketplace_commission, marketplace_fees, returns_writeoff] [K15] _(Analyst calculation)_
+- cm2_pct FY2025 computed = 0.3200 (ratio); formula: cm2 / net_revenue [warning: not reported for FY2025 and therefore not deducted: packaging, outbound_shipping, rto_shipping, return_shipping, payment_gateway, cod_charges, marketplace_commission, marketplace_fees, returns_writeoff] [K16] _(Analyst calculation)_
+- cm3 FY2025 computed = -108000 USD; formula: net_revenue - (cogs + fulfilment + marketing) [K17] _(Analyst calculation)_
+- cm3_pct FY2025 computed = -0.0300 (ratio); formula: cm3 / net_revenue [K18] _(Analyst calculation)_
+- cac FY2025 computed = 30 USD; formula: marketing spend / new customers [K19] _(Analyst calculation)_
+- repeat_customer_rate FY2025 computed = 0.3100 (ratio); formula: repeat customers / active customers [K20] _(Analyst calculation)_
 - gross_margin FY2024 = 0.4200 ((revenue - cogs) / revenue) — formula: `(revenue - cogs) / revenue` [E53] _(Analyst calculation, source_verified)_
 - contribution_margin FY2024 = -0.0667 ((revenue - cogs - fulfillment_cost - marketing_spend) / revenue) — formula: `(revenue - cogs - fulfillment_cost - marketing_spend) / revenue` [E54] _(Analyst calculation, source_verified)_
 - cac FY2024 = 24.76 (marketing_spend / new_customers) — formula: `marketing_spend / new_customers` [E55] _(Analyst calculation, source_verified)_
 - aov FY2024 = 24.59 (revenue / orders) — formula: `revenue / orders` [E56] _(Analyst calculation, source_verified)_
-- orders_per_customer FY2024 = 2.03 (orders / active_customers) — formula: `orders / active_customers` [E57] _(Analyst calculation, source_verified)_
-- repeat_rate FY2024 = 0.2800 (repeat_customers / active_customers) — formula: `repeat_customers / active_customers` [E58] _(Analyst calculation, source_verified)_
-- marketing_to_revenue FY2024 = 0.3467 (marketing_spend / revenue) — formula: `marketing_spend / revenue` [E59] _(Analyst calculation, source_verified)_
-- period_gp_per_customer FY2024 = 21.00 (aov * orders_per_customer * gross_margin) — formula: `aov * orders_per_customer * gross_margin` [E60] _(Analyst calculation, source_verified)_
-- period_gp_per_customer_to_cac FY2024 = 0.85 (period_gp_per_customer / cac) — formula: `period_gp_per_customer / cac` [E61] _(Analyst calculation, source_verified)_
-- cac_payback_orders FY2024 = 2.40 (cac / (aov * gross_margin)) — formula: `cac / (aov * gross_margin)` [E62] _(Analyst calculation, source_verified)_
-- cac FY2024 computed = 24.7619 USD; formula: marketing spend / new customers [K1] _(Analyst calculation)_
 
 ### Financial inconsistencies
 - Sources disagree on revenue for FY2025: 4200000 (presentation, FIN-FG13), 3600000 (data_room, FIN-FG2). [E77] _(Analyst calculation, source_verified)_
@@ -256,8 +256,10 @@ _Reported figures come from data-room documents (management claims unless audite
 - period_gp_per_customer FY2025 = 27.93 (aov * orders_per_customer * gross_margin) — formula: `aov * orders_per_customer * gross_margin` [E70] _(Analyst calculation, source_verified)_
 - period_gp_per_customer_to_cac FY2025 = 0.93 (period_gp_per_customer / cac) — formula: `period_gp_per_customer / cac` [E71] _(Analyst calculation, source_verified)_
 - cac_payback_orders FY2025 = 2.22 (cac / (aov * gross_margin)) — formula: `cac / (aov * gross_margin)` [E72] _(Analyst calculation, source_verified)_
-- cac FY2025 computed = 30 USD; formula: marketing spend / new customers [K3] _(Analyst calculation)_
-- repeat_customer_rate FY2025 computed = 0.3100 (ratio); formula: repeat customers / active customers [K4] _(Analyst calculation)_
+- cm1_pct FY2025 computed = 0.4500 (ratio); formula: cm1 / net_revenue [K14] _(Analyst calculation)_
+- cm2_pct FY2025 computed = 0.3200 (ratio); formula: cm2 / net_revenue [warning: not reported for FY2025 and therefore not deducted: packaging, outbound_shipping, rto_shipping, return_shipping, payment_gateway, cod_charges, marketplace_commission, marketplace_fees, returns_writeoff] [K16] _(Analyst calculation)_
+- cac FY2025 computed = 30 USD; formula: marketing spend / new customers [K19] _(Analyst calculation)_
+- repeat_customer_rate FY2025 computed = 0.3100 (ratio); formula: repeat customers / active customers [K20] _(Analyst calculation)_
 - gross_margin FY2024 = 0.4200 ((revenue - cogs) / revenue) — formula: `(revenue - cogs) / revenue` [E53] _(Analyst calculation, source_verified)_
 - contribution_margin FY2024 = -0.0667 ((revenue - cogs - fulfillment_cost - marketing_spend) / revenue) — formula: `(revenue - cogs - fulfillment_cost - marketing_spend) / revenue` [E54] _(Analyst calculation, source_verified)_
 - cac FY2024 = 24.76 (marketing_spend / new_customers) — formula: `marketing_spend / new_customers` [E55] _(Analyst calculation, source_verified)_
@@ -268,8 +270,6 @@ _Reported figures come from data-room documents (management claims unless audite
 - period_gp_per_customer FY2024 = 21.00 (aov * orders_per_customer * gross_margin) — formula: `aov * orders_per_customer * gross_margin` [E60] _(Analyst calculation, source_verified)_
 - period_gp_per_customer_to_cac FY2024 = 0.85 (period_gp_per_customer / cac) — formula: `period_gp_per_customer / cac` [E61] _(Analyst calculation, source_verified)_
 - cac_payback_orders FY2024 = 2.40 (cac / (aov * gross_margin)) — formula: `cac / (aov * gross_margin)` [E62] _(Analyst calculation, source_verified)_
-- cac FY2024 computed = 24.7619 USD; formula: marketing spend / new customers [K1] _(Analyst calculation)_
-- repeat_customer_rate FY2024 computed = 0.2800 (ratio); formula: repeat customers / active customers [K2] _(Analyst calculation)_
 
 _Blended CAC (all marketing ÷ all new customers) is not paid CAC. In-period gross profit per customer is not LTV; no projected LTV is presented._
 
@@ -300,9 +300,10 @@ _Blended CAC (all marketing ÷ all new customers) is not paid CAC. In-period gro
 ### Risks (by severity)
 - Critical information missing: Current cash balance: The data room does not provide: Current cash balance. [E95] _(Analyst interpretation)_
 - Critical information missing: Deal-breaker check not possible: less than six months of cash runway: The data room does not provide: Deal-breaker check not possible: less than six months of cash runway. [E96] _(Analyst interpretation)_
-- Consumers report switching away (consumer; likelihood medium, impact high; status open): 2 items (10% of the sample). No mitigation recorded [X1] _(Analyst interpretation)_
-- Single co-packer dependency (PackRight Foods) (operations; likelihood medium, impact high; status open): All production depends on one co-packer under an annually renewing contract. No mitigation recorded [X2] _(Analyst interpretation)_
-- Claimed market size is not supported by the bottom-up estimate (market; likelihood medium, impact medium; status open): The claimed market is 161.21x the bottom-up estimate; the opportunity may be overstated. No mitigation recorded [X3] _(Analyst interpretation)_
+- Negative contribution after marketing (CM3) in FY2025 (unit_economics; likelihood high, impact high; status open): Growth consumes cash at the contribution level; scale alone does not fix it. No mitigation recorded [X1] _(Analyst interpretation)_
+- Consumers report switching away (consumer; likelihood medium, impact high; status open): 2 items (10% of the sample). No mitigation recorded [X2] _(Analyst interpretation)_
+- Single co-packer dependency (PackRight Foods) (operations; likelihood medium, impact high; status open): All production depends on one co-packer under an annually renewing contract. No mitigation recorded [X3] _(Analyst interpretation)_
+- Claimed market size is not supported by the bottom-up estimate (market; likelihood medium, impact medium; status open): The claimed market is 161.21x the bottom-up estimate; the opportunity may be overstated. No mitigation recorded [X4] _(Analyst interpretation)_
 - In-period gross profit per customer below acquisition cost: In-period gross profit per customer below acquisition cost: period_gp_per_customer_to_cac for FY2025 is 0.93. [E90] _(Analyst interpretation)_
 - Single co-packer dependency: All production depends on PackRight Foods under an annually renewing contract. [E87] _(Analyst interpretation)_
 - Price competition: A competitor cut prices by 10% while customers report buying mainly on price. [E88] _(Analyst interpretation)_
@@ -418,11 +419,11 @@ Conditions:
 - Further diligence required (conviction low) [E113] _(Analyst interpretation)_
 
 ### Top five questions for management
-- What evidence resolves the risk 'Consumers report switching away' and what is the mitigation? [P1] _(Unavailable information)_
-- What evidence resolves the risk 'Single co-packer dependency (PackRight Foods)' and what is the mitigation? [P2] _(Unavailable information)_
-- How does management answer the challenge that the market size claimed in the materials is not supported by the bottom-up estimate? [P3] _(Unavailable information)_
-- What evidence resolves the risk 'Claimed market size is not supported by the bottom-up estimate' and what is the mitigation? [P4] _(Unavailable information)_
-- How does management answer the challenge that CAC is measured but lifetime value is not? [P5] _(Unavailable information)_
+- What evidence resolves the risk 'Negative contribution after marketing (CM3) in FY2025' and what is the mitigation? [P1] _(Unavailable information)_
+- What evidence resolves the risk 'Consumers report switching away' and what is the mitigation? [P2] _(Unavailable information)_
+- What evidence resolves the risk 'Single co-packer dependency (PackRight Foods)' and what is the mitigation? [P3] _(Unavailable information)_
+- How does management answer the challenge that the market size claimed in the materials is not supported by the bottom-up estimate? [P4] _(Unavailable information)_
+- How does management answer the challenge that contribution after marketing is negative in FY2025? [P5] _(Unavailable information)_
 
 ### Outstanding information requests
 - Current cash balance — Provide: Current cash balance. [Q1] _(Unavailable information)_
@@ -554,22 +555,24 @@ Conditions:
 | E113 | Analyst interpretation | Further diligence required (conviction low) | — | — |  |
 | E114 | Management claim | Agreed: the only independent source sizes oat-based snack sales lower, at $5.1B. | Brightleaf_customer_research_2025.docx (version 1) | ¶ 5–7 | Northfield Research (third-party category study, 2025): US oat-based snack sales were $5.1B in 2024, |
 | E115 | Hypothesis | Retention will improve after the round. | — | — |  |
-| F1 | Management claim | net_income FY ending 2024-03-31: -640000 USD (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!B7 | Net income (USD) / FY2024 / -640000 |
-| F2 | Management claim | new_customers FY ending 2025-03-31: 42000  (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | Customers!C2 | New customers / FY2025 / 42000 |
-| F3 | Management claim | new_customers FY ending 2024-03-31: 21000  (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | Customers!B2 | New customers / FY2024 / 21000 |
-| F4 | Management claim | cogs FY ending 2025-03-31: 1980000 USD (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!C3 | COGS (USD) / FY2025 / 1980000 |
-| F5 | Management claim | repeat_customers FY ending 2025-03-31: 17980  (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | Customers!C4 | Repeat customers / FY2025 / 17980 |
-| F6 | Management claim | fulfilment FY ending 2024-03-31: 210000 USD (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!B6 | Fulfilment cost (USD) / FY2024 / 210000 |
-| F7 | Management claim | net_income FY ending 2025-03-31: -910000 USD (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!C7 | Net income (USD) / FY2025 / -910000 |
-| F8 | Management claim | repeat_customers FY ending 2024-03-31: 8400  (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | Customers!B4 | Repeat customers / FY2024 / 8400 |
-| F9 | Management claim | marketing FY ending 2025-03-31: 1260000 USD (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!C5 | Marketing spend (USD) / FY2025 / 1260000 |
+| F1 | Management claim | fulfilment FY ending 2025-03-31: 468000 USD (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!C6 | Fulfilment cost (USD) / FY2025 / 468000 |
+| F2 | Management claim | fulfilment FY ending 2024-03-31: 210000 USD (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!B6 | Fulfilment cost (USD) / FY2024 / 210000 |
+| F3 | Management claim | cogs FY ending 2025-03-31: 1980000 USD (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!C3 | COGS (USD) / FY2025 / 1980000 |
+| F4 | Management claim | cogs FY ending 2024-03-31: 870000 USD (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!B3 | COGS (USD) / FY2024 / 870000 |
+| F5 | Management claim | active_customers FY ending 2024-03-31: 30000  (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | Customers!B3 | Active customers / FY2024 / 30000 |
+| F6 | Management claim | new_customers FY ending 2025-03-31: 42000  (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | Customers!C2 | New customers / FY2025 / 42000 |
+| F7 | Management claim | net_revenue FY ending 2025-03-31: 3600000 USD (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!C2 | Revenue (USD) / FY2025 / 3600000 |
+| F8 | Management claim | marketing FY ending 2024-03-31: 520000 USD (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!B5 | Marketing spend (USD) / FY2024 / 520000 |
+| F9 | Management claim | repeat_customers FY ending 2025-03-31: 17980  (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | Customers!C4 | Repeat customers / FY2025 / 17980 |
 | F10 | Management claim | gross_profit FY ending 2024-03-31: 630000 USD (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!B4 | Gross profit (USD) / FY2024 / 630000 |
-| F11 | Management claim | active_customers FY ending 2024-03-31: 30000  (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | Customers!B3 | Active customers / FY2024 / 30000 |
-| F12 | Management claim | active_customers FY ending 2025-03-31: 58000  (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | Customers!C3 | Active customers / FY2025 / 58000 |
-| F13 | Management claim | fulfilment FY ending 2025-03-31: 468000 USD (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!C6 | Fulfilment cost (USD) / FY2025 / 468000 |
-| F14 | Management claim | marketing FY ending 2024-03-31: 520000 USD (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!B5 | Marketing spend (USD) / FY2024 / 520000 |
-| F15 | Management claim | cogs FY ending 2024-03-31: 870000 USD (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!B3 | COGS (USD) / FY2024 / 870000 |
-| F16 | Management claim | gross_profit FY ending 2025-03-31: 1620000 USD (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!C4 | Gross profit (USD) / FY2025 / 1620000 |
+| F11 | Management claim | marketing FY ending 2025-03-31: 1260000 USD (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!C5 | Marketing spend (USD) / FY2025 / 1260000 |
+| F12 | Management claim | net_revenue FY ending 2024-03-31: 1500000 USD (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!B2 | Revenue (USD) / FY2024 / 1500000 |
+| F13 | Management claim | new_customers FY ending 2024-03-31: 21000  (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | Customers!B2 | New customers / FY2024 / 21000 |
+| F14 | Management claim | repeat_customers FY ending 2024-03-31: 8400  (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | Customers!B4 | Repeat customers / FY2024 / 8400 |
+| F15 | Management claim | gross_profit FY ending 2025-03-31: 1620000 USD (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!C4 | Gross profit (USD) / FY2025 / 1620000 |
+| F16 | Management claim | active_customers FY ending 2025-03-31: 58000  (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | Customers!C3 | Active customers / FY2025 / 58000 |
+| F17 | Management claim | net_income FY ending 2025-03-31: -910000 USD (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!C7 | Net income (USD) / FY2025 / -910000 |
+| F18 | Management claim | net_income FY ending 2024-03-31: -640000 USD (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!B7 | Net income (USD) / FY2024 / -640000 |
 | C1 | Analyst calculation | 29 unique public consumer records collected (14 independent authors; 31 duplicates linked; platforms: {'reddit': 9, 'amazon': 20}); syntheti | Consumer Intelligence Report | §6–7 |  |
 | C2 | Analyst interpretation | Rule-based sentiment of the public sample: {'positive': 8, 'negative': 5, 'neutral': 6} (net sentiment 0.158); platform ratings: 20 ratings, | Consumer Intelligence Report | §10 |  |
 | C3 | Analyst interpretation | Complaint theme 'value_pricing': 2 negative of 2 records mentioning it (2 authors; platforms {'reddit': 1, 'amazon': 1}). | reddit record | 2025-02-02 | Too expensive for the quantity. The Oat Milk is fine but not worth the price. |
@@ -606,33 +609,51 @@ Conditions:
 | Q5 | Unavailable information | Repeat or cohort retention data — Explain the discrepancy between the company's own materials and better-sourced evidence for: Repeat or coh | — | — |  |
 | Q6 | Unavailable information | Revenue split by channel (DTC / retail / marketplace) — Provide: Revenue split by channel (DTC / retail / marketplace). | — | — |  |
 | Q7 | Unavailable information | Market size from a source other than management — Provide: Market size from a source other than management. | — | — |  |
-| K1 | Analyst calculation | cac FY2024 computed = 24.7619 USD; formula: marketing spend / new customers | sum of marketing | calculation | marketing_spend = 520000 |
-| K2 | Analyst calculation | repeat_customer_rate FY2024 computed = 0.2800 (ratio); formula: repeat customers / active customers | Brightleaf_financials_FY2024_FY2025.xlsx | Customers!Customers!B4 | repeat_customers = 8400 |
-| K3 | Analyst calculation | cac FY2025 computed = 30 USD; formula: marketing spend / new customers | sum of marketing | calculation | marketing_spend = 1260000 |
-| K4 | Analyst calculation | repeat_customer_rate FY2025 computed = 0.3100 (ratio); formula: repeat customers / active customers | Brightleaf_financials_FY2024_FY2025.xlsx | Customers!Customers!C4 | repeat_customers = 17980 |
-| K5 | Analyst calculation | tam_bottom_up 2026 computed = 100800000 USD; formula: sum over segments of units x addressable share x purchases per year x average price | Synthetic category study 2025 | third_party | Urban plant-milk households (synthetic): units = 4000000 |
-| K6 | Analyst calculation | sam 2026 computed = 40320000 USD; formula: TAM x product of serviceable filters | Synthetic channel study | third_party | filter: online channel = 0.4000 |
-| K7 | Analyst calculation | som 2026 computed = 2016000 USD; formula: SAM x obtainable share | Acceptance case assumption | analyst_assumption | obtainable_share = 0.0500 |
-| K8 | Analyst calculation | claimed_sam_vs_bottom_up 2026 computed = claimed 6500000000 vs bottom-up 40320000 (ratio 161); formula: claimed SAM / bottom-up SAM [warning | Pitch deck | management_claim | claimed_sam = 6500000000 |
+| K1 | Analyst calculation | gross_profit_tie_out FY2024 computed = computed: 630000; reported: 630000; difference: 0; formula: reported gross profit - (net revenue - CO | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!P&L!B4 | gross_profit = 630000 |
+| K2 | Analyst calculation | gross_profit_tie_out FY2025 computed = computed: 1620000; reported: 1620000; difference: 0; formula: reported gross profit - (net revenue -  | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!P&L!C4 | gross_profit = 1620000 |
+| K3 | Analyst calculation | net_revenue_growth computed = FY2025: 1.4000; formula: (v_t / v_t-1) - 1 | Apex financial engine | fact analysis |  |
+| K4 | Analyst calculation | net_revenue_cagr computed = 1.4000; formula: (last / first)^(1/periods) - 1 | Apex financial engine | fact analysis |  |
+| K5 | Analyst calculation | cm1 FY2024 computed = 630000 USD; formula: net_revenue - (cogs) | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!P&L!B2 | net_revenue = 1500000 |
+| K6 | Analyst calculation | cm1_pct FY2024 computed = 0.4200 (ratio); formula: cm1 / net_revenue | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!P&L!B2 | net_revenue = 1500000 |
+| K7 | Analyst calculation | cm2 FY2024 computed = 420000 USD; formula: net_revenue - (cogs + fulfilment) [warning: not reported for FY2024 and therefore not deducted: p | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!P&L!B2 | net_revenue = 1500000 |
+| K8 | Analyst calculation | cm2_pct FY2024 computed = 0.2800 (ratio); formula: cm2 / net_revenue [warning: not reported for FY2024 and therefore not deducted: packaging | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!P&L!B2 | net_revenue = 1500000 |
+| K9 | Analyst calculation | cm3 FY2024 computed = -100000 USD; formula: net_revenue - (cogs + fulfilment + marketing) | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!P&L!B2 | net_revenue = 1500000 |
+| K10 | Analyst calculation | cm3_pct FY2024 computed = -0.0667 (ratio); formula: cm3 / net_revenue | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!P&L!B2 | net_revenue = 1500000 |
+| K11 | Analyst calculation | cac FY2024 computed = 24.7619 USD; formula: marketing spend / new customers | sum of marketing | calculation | marketing_spend = 520000 |
+| K12 | Analyst calculation | repeat_customer_rate FY2024 computed = 0.2800 (ratio); formula: repeat customers / active customers | Brightleaf_financials_FY2024_FY2025.xlsx | Customers!Customers!B4 | repeat_customers = 8400 |
+| K13 | Analyst calculation | cm1 FY2025 computed = 1620000 USD; formula: net_revenue - (cogs) | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!P&L!C2 | net_revenue = 3600000 |
+| K14 | Analyst calculation | cm1_pct FY2025 computed = 0.4500 (ratio); formula: cm1 / net_revenue | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!P&L!C2 | net_revenue = 3600000 |
+| K15 | Analyst calculation | cm2 FY2025 computed = 1152000 USD; formula: net_revenue - (cogs + fulfilment) [warning: not reported for FY2025 and therefore not deducted:  | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!P&L!C2 | net_revenue = 3600000 |
+| K16 | Analyst calculation | cm2_pct FY2025 computed = 0.3200 (ratio); formula: cm2 / net_revenue [warning: not reported for FY2025 and therefore not deducted: packaging | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!P&L!C2 | net_revenue = 3600000 |
+| K17 | Analyst calculation | cm3 FY2025 computed = -108000 USD; formula: net_revenue - (cogs + fulfilment + marketing) | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!P&L!C2 | net_revenue = 3600000 |
+| K18 | Analyst calculation | cm3_pct FY2025 computed = -0.0300 (ratio); formula: cm3 / net_revenue | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!P&L!C2 | net_revenue = 3600000 |
+| K19 | Analyst calculation | cac FY2025 computed = 30 USD; formula: marketing spend / new customers | sum of marketing | calculation | marketing_spend = 1260000 |
+| K20 | Analyst calculation | repeat_customer_rate FY2025 computed = 0.3100 (ratio); formula: repeat customers / active customers | Brightleaf_financials_FY2024_FY2025.xlsx | Customers!Customers!C4 | repeat_customers = 17980 |
+| K21 | Analyst calculation | tam_bottom_up 2026 computed = 100800000 USD; formula: sum over segments of units x addressable share x purchases per year x average price | Synthetic category study 2025 | third_party | Urban plant-milk households (synthetic): units = 4000000 |
+| K22 | Analyst calculation | sam 2026 computed = 40320000 USD; formula: TAM x product of serviceable filters | Synthetic channel study | third_party | filter: online channel = 0.4000 |
+| K23 | Analyst calculation | som 2026 computed = 2016000 USD; formula: SAM x obtainable share | Acceptance case assumption | analyst_assumption | obtainable_share = 0.0500 |
+| K24 | Analyst calculation | claimed_sam_vs_bottom_up 2026 computed = claimed 6500000000 vs bottom-up 40320000 (ratio 161); formula: claimed SAM / bottom-up SAM [warning | Pitch deck | management_claim | claimed_sam = 6500000000 |
 | R1 | Analyst interpretation | Competitor Alpha Oats (synthetic) (direct): oat milk | Competitor register | no source recorded |  |
-| X1 | Analyst interpretation | Consumers report switching away (consumer; likelihood medium, impact high; status open): 2 items (10% of the sample). No mitigation recorded | Risk register | consumer_rule v1 | consumer_question switching |
-| X2 | Analyst interpretation | Single co-packer dependency (PackRight Foods) (operations; likelihood medium, impact high; status open): All production depends on one co-pa | Risk register | analyst v1 |  |
-| X3 | Analyst interpretation | Claimed market size is not supported by the bottom-up estimate (market; likelihood medium, impact medium; status open): The claimed market i | Risk register | engine_rule v1 | calculation claimed_sam_vs_bottom_up |
+| X1 | Analyst interpretation | Negative contribution after marketing (CM3) in FY2025 (unit_economics; likelihood high, impact high; status open): Growth consumes cash at t | Risk register | engine_rule v1 | calculation cm3 |
+| X2 | Analyst interpretation | Consumers report switching away (consumer; likelihood medium, impact high; status open): 2 items (10% of the sample). No mitigation recorded | Risk register | consumer_rule v1 | consumer_question switching |
+| X3 | Analyst interpretation | Single co-packer dependency (PackRight Foods) (operations; likelihood medium, impact high; status open): All production depends on one co-pa | Risk register | analyst v1 |  |
+| X4 | Analyst interpretation | Claimed market size is not supported by the bottom-up estimate (market; likelihood medium, impact medium; status open): The claimed market i | Risk register | engine_rule v1 | calculation claimed_sam_vs_bottom_up |
 | U1 | Analyst interpretation | Do customers say they buy again? 3 of 19 analysed items (3 independent evidence units, 3 authors; sources {'reddit': 2, 'amazon': 1}); suppo | amazon item | 2025-01-01T00:00:00Z | Love the Oat Milk. Tastes fresh and I've already reordered twice. |
 | U2 | Analyst interpretation | What do customers complain about? 7 of 19 analysed items (7 independent evidence units, 7 authors; sources {'reddit': 3, 'amazon': 4}); supp | amazon item | 2025-02-02T00:00:00Z | Too expensive for the quantity. The Oat Milk is fine but not worth the price. |
 | U3 | Analyst interpretation | Is price raised as a barrier? 2 of 19 analysed items (2 independent evidence units, 2 authors; sources {'reddit': 1, 'amazon': 1}); support: | amazon item | 2025-02-02T00:00:00Z | Too expensive for the quantity. The Oat Milk is fine but not worth the price. |
 | U4 | Analyst interpretation | Do customers say they are switching away? 2 of 19 analysed items (2 independent evidence units, 2 authors; sources {'reddit': 1, 'amazon': 1 | amazon item | 2025-04-04T00:00:00Z | Switched from Competitor Alpha Oats to Brightleaf Oat Co Oat Milk because it has less sugar. Much be |
 | U5 | Analyst interpretation | How do customers compare the brand with competitors? 4 of 19 analysed items (4 independent evidence units, 4 authors; sources {'reddit': 2,  | amazon item | 2025-04-04T00:00:00Z | Switched from Competitor Alpha Oats to Brightleaf Oat Co Oat Milk because it has less sugar. Much be |
 | U6 | Analyst interpretation | How much of the conversation is first-hand use? 2 of 19 analysed items (2 independent evidence units, 2 authors; sources {'reddit': 1, 'amaz | amazon item | 2025-07-07T00:00:00Z | The Oat Milk is great value compared with what I used before. Will buy again. |
-| T1 | Hypothesis | The market size claimed in the materials is not supported by the bottom-up estimate; if the bottom-up figure is right, the exit and growth c | Red-team rule | market_overstated | cites K8 |
-| T2 | Hypothesis | CAC is measured but lifetime value is not: there is no cohort evidence that customers repay their acquisition cost. | Red-team rule | ltv_unproven | cites K3 |
-| T3 | Hypothesis | Every consumer-evidence answer is anecdotal (small or single-source sample); claims of brand love or product-market fit are not established  | Red-team rule | consumer_anecdotal | cites U1, U2, U3, U4 |
-| T4 | Hypothesis | 4 contradiction(s) between sources are unresolved; the figures of record may change. | Red-team rule | conflicting_sources | cites E19, E38, E39, E77 |
-| P1 | Unavailable information | What evidence resolves the risk 'Consumers report switching away' and what is the mitigation? | Top-questions rule | rank 1 | cites X1 |
-| P2 | Unavailable information | What evidence resolves the risk 'Single co-packer dependency (PackRight Foods)' and what is the mitigation? | Top-questions rule | rank 2 | cites X2 |
-| P3 | Unavailable information | How does management answer the challenge that the market size claimed in the materials is not supported by the bottom-up estimate? | Top-questions rule | rank 3 | cites T1 |
-| P4 | Unavailable information | What evidence resolves the risk 'Claimed market size is not supported by the bottom-up estimate' and what is the mitigation? | Top-questions rule | rank 4 | cites X3 |
-| P5 | Unavailable information | How does management answer the challenge that CAC is measured but lifetime value is not? | Top-questions rule | rank 5 | cites T2 |
+| T1 | Hypothesis | The market size claimed in the materials is not supported by the bottom-up estimate; if the bottom-up figure is right, the exit and growth c | Red-team rule | market_overstated | cites K24 |
+| T2 | Hypothesis | Contribution after marketing is negative in FY2025; growth funded by this round may enlarge losses rather than reach scale economies. | Red-team rule | negative_cm3 | cites K17 |
+| T3 | Hypothesis | CAC is measured but lifetime value is not: there is no cohort evidence that customers repay their acquisition cost. | Red-team rule | ltv_unproven | cites K19 |
+| T4 | Hypothesis | Every consumer-evidence answer is anecdotal (small or single-source sample); claims of brand love or product-market fit are not established  | Red-team rule | consumer_anecdotal | cites U1, U2, U3, U4 |
+| T5 | Hypothesis | 4 contradiction(s) between sources are unresolved; the figures of record may change. | Red-team rule | conflicting_sources | cites E19, E38, E39, E77 |
+| P1 | Unavailable information | What evidence resolves the risk 'Negative contribution after marketing (CM3) in FY2025' and what is the mitigation? | Top-questions rule | rank 1 | cites X1 |
+| P2 | Unavailable information | What evidence resolves the risk 'Consumers report switching away' and what is the mitigation? | Top-questions rule | rank 2 | cites X2 |
+| P3 | Unavailable information | What evidence resolves the risk 'Single co-packer dependency (PackRight Foods)' and what is the mitigation? | Top-questions rule | rank 3 | cites X3 |
+| P4 | Unavailable information | How does management answer the challenge that the market size claimed in the materials is not supported by the bottom-up estimate? | Top-questions rule | rank 4 | cites T1 |
+| P5 | Unavailable information | How does management answer the challenge that contribution after marketing is negative in FY2025? | Top-questions rule | rank 5 | cites T2 |
 
 ### B. Calculation traceability
 
@@ -657,30 +678,48 @@ Conditions:
 - E71: period_gp_per_customer_to_cac FY2025 = 0.93 (period_gp_per_customer / cac) (status n/a; inputs ['FIN-FG2', 'COM-FG9', 'COM-FG4', 'FIN-FG4', 'FIN-FG8', 'COM-FG2'])
 - E72: cac_payback_orders FY2025 = 2.22 (cac / (aov * gross_margin)) (status n/a; inputs ['FIN-FG8', 'COM-FG2', 'FIN-FG2', 'COM-FG9', 'FIN-FG4'])
 - E73: revenue_growth FY2025 = 1.4000 (revenue[FY2025] / revenue[FY2024] - 1) (status n/a; inputs ['FIN-FG1', 'FIN-FG2'])
-- K1: cac FY2024 computed = 24.7619 USD; formula: marketing spend / new customers (status valid; inputs see statement)
-- K2: repeat_customer_rate FY2024 computed = 0.2800 (ratio); formula: repeat customers / active customers (status valid; inputs see statement)
-- K3: cac FY2025 computed = 30 USD; formula: marketing spend / new customers (status valid; inputs see statement)
-- K4: repeat_customer_rate FY2025 computed = 0.3100 (ratio); formula: repeat customers / active customers (status valid; inputs see statement)
-- K8: claimed_sam_vs_bottom_up 2026 computed = claimed 6500000000 vs bottom-up 40320000 (ratio 161); formula: claimed SAM / bottom-up SAM [warning: the claimed SAM is 161.2x the bottom-up estimate: treat it as unsupported until its method and inputs are provided] (status warning; inputs see statement)
+- K1: gross_profit_tie_out FY2024 computed = computed: 630000; reported: 630000; difference: 0; formula: reported gross profit - (net revenue - COGS) (status valid; inputs see statement)
+- K2: gross_profit_tie_out FY2025 computed = computed: 1620000; reported: 1620000; difference: 0; formula: reported gross profit - (net revenue - COGS) (status valid; inputs see statement)
+- K3: net_revenue_growth computed = FY2025: 1.4000; formula: (v_t / v_t-1) - 1 (status valid; inputs see statement)
+- K4: net_revenue_cagr computed = 1.4000; formula: (last / first)^(1/periods) - 1 (status valid; inputs see statement)
+- K5: cm1 FY2024 computed = 630000 USD; formula: net_revenue - (cogs) (status valid; inputs see statement)
+- K6: cm1_pct FY2024 computed = 0.4200 (ratio); formula: cm1 / net_revenue (status valid; inputs see statement)
+- K7: cm2 FY2024 computed = 420000 USD; formula: net_revenue - (cogs + fulfilment) [warning: not reported for FY2024 and therefore not deducted: packaging, outbound_shipping, rto_shipping, return_shipping, payment_gateway, cod_charges, marketplace_commission, marketplace_fees, returns_writeoff] (status warning; inputs see statement)
+- K8: cm2_pct FY2024 computed = 0.2800 (ratio); formula: cm2 / net_revenue [warning: not reported for FY2024 and therefore not deducted: packaging, outbound_shipping, rto_shipping, return_shipping, payment_gateway, cod_charges, marketplace_commission, marketplace_fees, returns_writeoff] (status warning; inputs see statement)
+- K9: cm3 FY2024 computed = -100000 USD; formula: net_revenue - (cogs + fulfilment + marketing) (status valid; inputs see statement)
+- K10: cm3_pct FY2024 computed = -0.0667 (ratio); formula: cm3 / net_revenue (status valid; inputs see statement)
+- K11: cac FY2024 computed = 24.7619 USD; formula: marketing spend / new customers (status valid; inputs see statement)
+- K12: repeat_customer_rate FY2024 computed = 0.2800 (ratio); formula: repeat customers / active customers (status valid; inputs see statement)
+- K13: cm1 FY2025 computed = 1620000 USD; formula: net_revenue - (cogs) (status valid; inputs see statement)
+- K14: cm1_pct FY2025 computed = 0.4500 (ratio); formula: cm1 / net_revenue (status valid; inputs see statement)
+- K15: cm2 FY2025 computed = 1152000 USD; formula: net_revenue - (cogs + fulfilment) [warning: not reported for FY2025 and therefore not deducted: packaging, outbound_shipping, rto_shipping, return_shipping, payment_gateway, cod_charges, marketplace_commission, marketplace_fees, returns_writeoff] (status warning; inputs see statement)
+- K16: cm2_pct FY2025 computed = 0.3200 (ratio); formula: cm2 / net_revenue [warning: not reported for FY2025 and therefore not deducted: packaging, outbound_shipping, rto_shipping, return_shipping, payment_gateway, cod_charges, marketplace_commission, marketplace_fees, returns_writeoff] (status warning; inputs see statement)
+- K17: cm3 FY2025 computed = -108000 USD; formula: net_revenue - (cogs + fulfilment + marketing) (status valid; inputs see statement)
+- K18: cm3_pct FY2025 computed = -0.0300 (ratio); formula: cm3 / net_revenue (status valid; inputs see statement)
+- K19: cac FY2025 computed = 30 USD; formula: marketing spend / new customers (status valid; inputs see statement)
+- K20: repeat_customer_rate FY2025 computed = 0.3100 (ratio); formula: repeat customers / active customers (status valid; inputs see statement)
+- K24: claimed_sam_vs_bottom_up 2026 computed = claimed 6500000000 vs bottom-up 40320000 (ratio 161); formula: claimed SAM / bottom-up SAM [warning: the claimed SAM is 161.2x the bottom-up estimate: treat it as unsupported until its method and inputs are provided] (status warning; inputs see statement)
 
 ### C. Financial statements ingested
 
-- F1: net_income FY ending 2024-03-31: -640000 USD (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx P&L!B7
-- F2: new_customers FY ending 2025-03-31: 42000  (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx Customers!C2
-- F3: new_customers FY ending 2024-03-31: 21000  (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx Customers!B2
-- F4: cogs FY ending 2025-03-31: 1980000 USD (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx P&L!C3
-- F5: repeat_customers FY ending 2025-03-31: 17980  (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx Customers!C4
-- F6: fulfilment FY ending 2024-03-31: 210000 USD (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx P&L!B6
-- F7: net_income FY ending 2025-03-31: -910000 USD (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx P&L!C7
-- F8: repeat_customers FY ending 2024-03-31: 8400  (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx Customers!B4
-- F9: marketing FY ending 2025-03-31: 1260000 USD (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx P&L!C5
+- F1: fulfilment FY ending 2025-03-31: 468000 USD (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx P&L!C6
+- F2: fulfilment FY ending 2024-03-31: 210000 USD (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx P&L!B6
+- F3: cogs FY ending 2025-03-31: 1980000 USD (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx P&L!C3
+- F4: cogs FY ending 2024-03-31: 870000 USD (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx P&L!B3
+- F5: active_customers FY ending 2024-03-31: 30000  (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx Customers!B3
+- F6: new_customers FY ending 2025-03-31: 42000  (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx Customers!C2
+- F7: net_revenue FY ending 2025-03-31: 3600000 USD (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx P&L!C2
+- F8: marketing FY ending 2024-03-31: 520000 USD (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx P&L!B5
+- F9: repeat_customers FY ending 2025-03-31: 17980  (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx Customers!C4
 - F10: gross_profit FY ending 2024-03-31: 630000 USD (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx P&L!B4
-- F11: active_customers FY ending 2024-03-31: 30000  (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx Customers!B3
-- F12: active_customers FY ending 2025-03-31: 58000  (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx Customers!C3
-- F13: fulfilment FY ending 2025-03-31: 468000 USD (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx P&L!C6
-- F14: marketing FY ending 2024-03-31: 520000 USD (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx P&L!B5
-- F15: cogs FY ending 2024-03-31: 870000 USD (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx P&L!B3
-- F16: gross_profit FY ending 2025-03-31: 1620000 USD (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx P&L!C4
+- F11: marketing FY ending 2025-03-31: 1260000 USD (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx P&L!C5
+- F12: net_revenue FY ending 2024-03-31: 1500000 USD (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx P&L!B2
+- F13: new_customers FY ending 2024-03-31: 21000  (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx Customers!B2
+- F14: repeat_customers FY ending 2024-03-31: 8400  (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx Customers!B4
+- F15: gross_profit FY ending 2025-03-31: 1620000 USD (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx P&L!C4
+- F16: active_customers FY ending 2025-03-31: 58000  (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx Customers!C3
+- F17: net_income FY ending 2025-03-31: -910000 USD (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx P&L!C7
+- F18: net_income FY ending 2024-03-31: -640000 USD (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx P&L!B7
 
 ### D. Consumer evidence
 

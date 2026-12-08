@@ -152,9 +152,22 @@ def run(a: Acceptance, out: pathlib.Path, session_file: pathlib.Path) -> None:
             a.check(f"{line} {label} extracted with its cell reference", val(f) == Decimal(exp) and f["source"].get("cell"),
                     f and (f["value"], f["source"].get("cell")), f"{exp:,}")
         rev = [f for f in items if f.get("line_item") == "net_revenue"]
-        a.check("revenue facts usable by the analysis engine (status normalised)",
-                rev and all(f["status"] == "normalised" for f in rev),
-                [(f["period"]["label"], f["status"], f["missing"]) for f in rev], "normalised")
+        # The workbook does not say whether revenue includes GST: revenue is held back, never assumed net.
+        a.check("revenue with unstated GST treatment held back (incomplete, tax_treatment missing)",
+                rev and all(f["status"] == "incomplete" and "tax_treatment" in f["missing"] for f in rev),
+                [(f["period"]["label"], f["status"], f["missing"]) for f in rev], "incomplete, tax_treatment")
+        # The analyst confirms with management that the accounts are net of GST, and attests it (versioned, reasoned).
+        pol = a.j("POST", f"/api/v2/decisions/{did}/finance/policy", "03_tax_attestation",
+                  json={"tax_attestation": {"document_id": wb, "treatment": "excl_gst"},
+                        "reason": "Synthetic case: management confirms the P&L is stated net of GST"})
+        a.check("tax attestation recorded as a new policy version", pol["body"].get("tax_attestations") == {wb: "excl_gst"},
+                pol["body"].get("tax_attestations"), "{workbook: excl_gst}")
+        a.j("POST", f"/api/v2/decisions/{did}/finance/ingest", "03_finance_reingest", json={"document_id": wb})
+        items = a.j("GET", f"/api/v2/decisions/{did}/finance/facts?limit=500", "03_facts_attested")["items"]
+        rev = [f for f in items if f.get("line_item") == "net_revenue"]
+        a.check("after attestation, revenue facts normalised and flagged TAX_ATTESTED",
+                rev and all(f["status"] == "normalised" and "TAX_ATTESTED" in f["flags"] for f in rev),
+                [(f["period"]["label"], f["status"], f["flags"]) for f in rev], "normalised, TAX_ATTESTED")
         an = a.j("POST", f"/api/v2/decisions/{did}/financial-analysis/run", "03_analysis")
         calcs = [c for sec in an["sections"].values() for c in sec]
         get = lambda m, p=None: next((c for c in calcs if c["metric"] == m and (p is None or c["period"] == p)), None)  # noqa: E731
@@ -162,8 +175,10 @@ def run(a: Acceptance, out: pathlib.Path, session_file: pathlib.Path) -> None:
         g, rr, run = get("net_revenue_growth"), get("repeat_customer_rate", "FY2025"), get("runway_months")
         a.check("repeat-customer rate FY2025 recomputed from the workbook (deck claims 45%)", num(rr) == Decimal("0.31"),
                 num(rr), "0.31")
-        a.check("revenue growth FY2024 -> FY2025 computed", num(g) is not None and abs(num(g) - Decimal("1.4")) < Decimal("0.001"),
-                f"{num(g)}; {g and g['validation']}", "1.40")
+        gv = g and isinstance(g.get("value"), dict) and g["value"].get("FY2025")   # growth is reported per period
+        gv = Decimal(str(gv)) if gv is not None and gv is not False else None
+        a.check("revenue growth FY2024 -> FY2025 computed", gv is not None and abs(gv - Decimal("1.4")) < Decimal("0.001"),
+                f"{gv}; {g and g['validation']}", "1.40")
         cm1 = get("cm1", "FY2025")
         a.check("CM1 FY2025 (net revenue - COGS) computed", num(cm1) == Decimal(1620000), f"{num(cm1)}; {cm1 and cm1['validation']}",
                 "1,620,000")

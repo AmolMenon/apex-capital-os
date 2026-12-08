@@ -28,7 +28,7 @@ from finance import extract as X
 from finance import taxonomy as T
 from finance.ingest import SUPPORTED
 from finance.ingest_store import FinanceIngestStore, MappingError
-from finance.policy import BARE_YEAR
+from finance.policy import ATTESTABLE_TAX, BARE_YEAR
 
 router = APIRouter()
 NOT_FOUND = Problem(404, "NOT_FOUND", "Not found")
@@ -57,7 +57,7 @@ def _num(v):
     return s
 
 
-def fact_view(f: FinFact, filename: Optional[str] = None) -> dict:
+def fact_view(f: FinFact, filename: Optional[str] = None, document_id: Optional[str] = None) -> dict:
     return {"id": f.public_id, "fact_key": f.fact_key, "version": f.version_no, "status": f.status, "basis": f.basis,
             "line_item": f.line_item, "dimension": ({"kind": f.dimension_kind, "value": f.dimension_value,
                                                      "channel_type": f.channel_type} if f.dimension_kind else None),
@@ -72,7 +72,7 @@ def fact_view(f: FinFact, filename: Optional[str] = None) -> dict:
             "entity_scope": f.entity_scope, "accounting_basis": f.accounting_basis, "audit_status": f.audit_status,
             "source_tier": f.source_tier, "labelled_restated": f.labelled_restated,
             "forward_looking": f.forward_looking,
-            "source": {"document": filename, "cell": f.cell_ref, "row_label": f.row_label, "raw": f.raw_text,
+            "source": {"document": filename, "document_id": document_id, "cell": f.cell_ref, "row_label": f.row_label, "raw": f.raw_text,
                        "number_format": f.number_format, "formula": f.formula},
             "missing": f.detail.get("missing", []), "issues": f.detail.get("issue_codes", []),
             "flags": f.detail.get("flags", []), "mapping_method": f.detail.get("mapping_method"),
@@ -133,7 +133,7 @@ def facts(decision_id: int, status: Optional[str] = None, line_item: Optional[st
         if (status and f.status != status) or (line_item and f.line_item != line_item) or \
                 (document_id and (d is None or d.public_id != document_id)):
             continue
-        items.append(fact_view(f, d.filename if d else None))
+        items.append(fact_view(f, d.filename if d else None, d.public_id if d else None))
     return {"items": items[:limit], "total": len(items)}
 
 
@@ -148,7 +148,7 @@ def fact_history(public_id: str, db: Session = Depends(get_db), user=Depends(get
     rows = (db.query(FinFact).filter_by(decision_id=f.decision_id, fact_key=f.fact_key)
             .order_by(FinFact.version_no).all())
     doc = db.get(DocDocument, f.document_id)
-    return {"fact_key": f.fact_key, "versions": [fact_view(r, doc.filename) for r in rows]}
+    return {"fact_key": f.fact_key, "versions": [fact_view(r, doc.filename, doc.public_id) for r in rows]}
 
 
 @router.get("/decisions/{decision_id}/finance/issues")
@@ -215,11 +215,20 @@ def add_mapping(decision_id: int, body: MappingRequest, db: Session = Depends(ge
             "line_item": row.line_item, "applies": "at the next ingestion of each document"}
 
 
+class TaxAttestation(BaseModel):
+    """The analyst attests that a document's revenue lines, where the document does not say, are stated net of
+    GST / indirect taxes. treatment=None withdraws the attestation. Applies at the next ingestion of the document."""
+    model_config = ConfigDict(extra="forbid")
+    document_id: str = Field(min_length=1, max_length=36)
+    treatment: Optional[Literal[ATTESTABLE_TAX]] = None  # type: ignore[valid-type]
+
+
 class PolicyRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     fiscal_year_end_month: Optional[int] = Field(default=None, ge=1, le=12)
     bare_year: Optional[Literal[BARE_YEAR]] = None  # type: ignore[valid-type]
     default_currency: Optional[str] = Field(default=None, pattern=r"^[A-Z]{3}$")
+    tax_attestation: Optional[TaxAttestation] = None
     reason: str = Field(min_length=3, max_length=2000)
 
 
@@ -236,7 +245,17 @@ def get_policy(decision_id: int, db: Session = Depends(get_db), user=Depends(get
 def set_policy(decision_id: int, body: PolicyRequest, db: Session = Depends(get_db),
                user=Depends(get_current_active_user)):
     store = _store(db, user, decision_id, "write")
-    changes = {k: v for k, v in body.model_dump(exclude={"reason"}).items() if v is not None}
+    changes = {k: v for k, v in body.model_dump(exclude={"reason", "tax_attestation"}).items() if v is not None}
+    if body.tax_attestation is not None:
+        att = body.tax_attestation
+        if db.query(DocDocument.id).filter_by(public_id=att.document_id, decision_id=decision_id).first() is None:
+            raise Problem(404, "DOCUMENT_NOT_FOUND", "No such document in this deal")
+        current = dict(store.policy(create=False)[1].tax_attestations)
+        if att.treatment is None:
+            current.pop(att.document_id, None)
+        else:
+            current[att.document_id] = att.treatment
+        changes["tax_attestations"] = current
     try:
         row = store.set_policy(changes, user.id, body.reason)
     except ValueError as e:

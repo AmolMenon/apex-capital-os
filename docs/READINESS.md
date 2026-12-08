@@ -12,7 +12,7 @@ not pushed, merged or deployed.
 ## Verdict
 
 The platform is **ready for supervised local use on real deals by an analyst, with the IC report in evidence-only
-mode**, subject to blocker B1 below: revenue whose GST treatment is not stated blocks the financial-analysis tab.
+mode**. Blocker B1 (revenue with unstated GST treatment) was resolved in M1 by a versioned analyst attestation.
 
 It is **not yet ready** for:
 - **unsupervised use of LLM-written IC sections.** The semantic support of citations is not checked automatically
@@ -20,7 +20,7 @@ It is **not yet ready** for:
 - **live consumer collection.** The pipeline is validated against the mock transport only. One small, approval-gated
   live test is prepared but not run.
 
-The end-to-end acceptance case (Stage 6) passes 9 of 10 steps; the failing step is B1.
+The end-to-end acceptance case passes 10 of 10 steps since M1 (9 of 10 at Stage 6; the failing step was B1).
 
 ## Status by area
 
@@ -35,8 +35,8 @@ The end-to-end acceptance case (Stage 6) passes 9 of 10 steps; the failing step 
 | IC report AI path (mock providers) | 31/32 evaluation cases pass; 1 known limitation | `docs/AI_EVALUATION.md`, `docs/evaluation/ic_ai_eval.md` |
 | Consumer intelligence pipeline (mock transport) | 36/38 validation cases pass, 2 known limitations; 7 defects fixed | `docs/CONSUMER_VALIDATION.md`, `docs/evaluation/ci_validation.md` |
 | Consumer intelligence (live) | **not validated**; a 10-record, 0.05 USD Reddit test is prepared, approval-gated, not run | `docs/LIVE_COLLECTION_TEST_PLAN.md` |
-| End-to-end acceptance (synthetic case, API and UI) | 9/10 steps pass; 53/56 API checks; UI review passes | `docs/ACCEPTANCE.md`, `docs/acceptance/` |
-| Financial-analysis tab | revenue-based metrics blocked when GST treatment is not stated (B1) | `docs/ACCEPTANCE.md` F1 |
+| End-to-end acceptance (synthetic case, API and UI) | 10/10 steps pass; 58/58 API checks (M1); UI review passes | `docs/ACCEPTANCE.md`, `docs/acceptance/` |
+| Financial-analysis tab | revenue with unstated GST treatment is held back until an analyst attests it is net of GST (M1); unavailable metrics show their reason | `docs/ACCEPTANCE.md` F1, F4; `test_finance_tax_attestation.py`; `e2e/gst_attestation.spec.ts` |
 | Local safety guard | now also refuses `APIFY_AUTH_MODE=proxy` | `test_local_mock_worker.py` |
 
 ## Test results (exact)
@@ -110,7 +110,7 @@ In the main checkout the file is present, so they run and pass; they only read t
 |---|---|
 | Stage 5 validation harness (`tests/test_ci_validation.py`) | 36/38 pass (2 known limitations); 29/38 on the code before the fixes |
 | Existing consumer-intelligence tests, plus IC report and diligence tests, after the Stage 5 fixes | 238 CI tests pass; 527 in the affected areas |
-| Stage 6 acceptance, API (`backend/scripts/acceptance_e2e.py`) | 8/9 steps, 53/56 checks; the 3 failed checks are all B1 |
+| Stage 6 acceptance, API (`backend/scripts/acceptance_e2e.py`) | 8/9 steps, 53/56 checks at Stage 6 (the 3 failures were all B1); **9/9, 58/58 after M1** |
 | Stage 6 acceptance, UI (`frontend/e2e/acceptance.spec.ts`) | passed |
 | `test_local_mock_worker.py`, `test_ci_validation.py`, `test_apify_auth_modes.py` after the guard fix | 32 passed |
 | Production boundary guard; `tsc --noEmit`; `eslint` on the new spec | clean |
@@ -120,19 +120,21 @@ changes were covered by the 527 related tests.
 
 ## Remaining blockers, in priority order
 
-1. **B1 (high): stating the GST treatment of revenue.** An analyst cannot state it, so revenue growth and
-   CM1–CM3 stay unavailable on the Financials tab for any workbook that does not state its GST treatment, while the
-   diligence memo computes them. Needs a design decision, then a versioned analyst attestation (acceptance F1).
+1. ~~**B1 (high): stating the GST treatment of revenue.**~~ **Resolved in M1.** An Analyst attests, per workbook
+   and with a reason, that revenue is stated net of GST; the attestation is a policy version, applies at
+   re-ingestion, flags the facts `TAX_ATTESTED` and can be withdrawn. Revenue stated *including* GST cannot be
+   attested (its correct handling is part of M2). The diligence memo still computes metrics on its own path (M2).
 2. **B2 (high): live model evaluation.** No live model has been evaluated. This needs approval, including what
    deal data may go to which provider.
-3. **B3 (high): live consumer collection.** Never verified live. The prepared Reddit test needs approval, a
+3. **B3 (high): live consumer collection.** Never run live through the governed pipeline (one live Reddit Actor
+   run, 7 records, was made by script outside it on 2026-12-06). The prepared Reddit test needs approval, a
    credential in the operator's shell and a filled approval file. Every other Actor still needs a pricing review.
 4. **B4 (medium): the market model does not feed diligence.** The analyst's sourced market model does not close
    the diligence "independent market source" gap, so the IC report contradicts itself (F9).
 5. **B5 (medium): citation semantics.** Unsupported non-numerical citations are not detected (evaluation case C4).
    Analyst review is the control.
 6. **B6 (medium): workflow status and explanations.** The deal status does not follow the workflow (F3).
-   Unavailable metrics do not show their reason on the Financials tab (F4).
+   (F4, unavailable metrics without their reason, was fixed in M1.)
 7. **B7 (low): UI polish.** The memo shows as raw Markdown (F5); the consumer panel defaults to live mode, and
    simulated spend is shown (F6); test-provider stages show production model names (F7).
 8. **B8 (low): real-deal validation.** The framework is built but has not been run on a real data room. That

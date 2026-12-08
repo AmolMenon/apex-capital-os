@@ -1,0 +1,112 @@
+# Apex Capital OS: master execution plan
+
+**Owner:** engineering (Claude Code), under the master mandate of 2026-12-08.
+
+**Living document:** updated at every stage gate. The companion audit is `docs/STAGE7_AUDIT.md`.
+
+## 0. Baseline (verified 2026-12-08)
+
+**Git:**
+- **Branch:** `claude/loving-albattani-irozvd`.
+- **Remote HEAD:** `4e6a2ad`.
+- **Local commits ahead of the remote:** 3, all unpushed:
+  - `9a221a2` Stage 5;
+  - `52bf0cc` Stage 6;
+  - `b9337b5`, a test-fixture fix (see below).
+
+**Backend suite on `52bf0cc`:** 1,437 tests, **1,436 passed, 1 failed**, 0 errors, 0 skipped (19 min 25 s).
+- The failure was `test_docintel_gaps_api.py::test_duplicates_across_filenames`.
+- **Root cause:** a non-deterministic fixture, not an application regression. openpyxl stamps the save time into
+  the workbook, so two calls to `FP.p1_mis()` produce different bytes whenever they straddle a second boundary.
+- **Fixed in `b9337b5`:** the workbook is built once and the same bytes are uploaded twice. No assertion changed.
+- The test passes 3/3 in isolation, and all 200 tests in the `test_d*` files pass.
+- A clean full run on `b9337b5`, in a separate worktree, is in progress.
+
+**Schema:** 31 Alembic revisions; head `s5f6a7b8c9d0`.
+
+**Capability state:** see `docs/STAGE7_AUDIT.md` §1–§3. In summary:
+- the document-centred diligence workbench is proven on synthetic data with scripted model output;
+- no live model has run;
+- one live external collection ran, outside the governed pipeline;
+- there is no independent-research capability.
+
+**Security observations from the baseline scan:**
+- Only synthetic credentials appear in tracked files.
+- There is an Apify secret-check CI workflow.
+- Upload size is limited to 25 MB.
+- **There is no API rate limiting**, including on login.
+- The dependency audit has not been run: it needs a package-advisory lookup, scheduled in stage M9.
+
+## 1. Reconciling the mandate with the implementation
+
+| Mandate workstream | What already exists (verified in code) | Main gaps |
+|---|---|---|
+| **A. Core platform** | Auth with roles; deal-scoped access (404 for outsiders); append-only evidence and audit; durable Postgres job queue with leases and retries; additive migrations with lint; local launcher with preflight | No API rate limiting. Backup and restore are not scripted or tested. **Two financial calculation paths** (finance engine vs `diligence/financials.py`). The diligence stages do not read analyst corrections, the market model or engine calculations. The legacy v1 reasoning engine is still mounted. |
+| **B. Financial engine** | Spreadsheet facts with cell provenance; CM1–3; cohorts and LTV (analyst input); cash bridge and runway; scenarios; cap table; waterfall; exits; IRR/XIRR/MOIC; every number is a `Calc` with formula and inputs | **GST treatment cannot be stated (B1).** PDF financial statements are not extracted. Cohort and cap-table sheets are deferred. There is no EBITDA or operating-leverage view. The engine is not used by diligence. Valuation lacks comparables. |
+| **C. External research** | Apify discovery and collection with a strong policy; official-API, RSS and crawl connectors (all mock-only); CSV and email import | Nothing has run live through the pipeline. There are no registry, news or market-data sources. The demo stubs (`core/connectors/mock_*`) fabricate data and must be fenced. There is no third-party-report intake flow. |
+| **D. Consumer intelligence** | Pipeline, de-duplication, pseudonymisation, coverage, report; diligence bridge | Sentiment is lexicon-only (the mandate requires a validated model-assisted approach). No purchase-trigger, rejection, repurchase or value-perception extraction. No promotional or irrelevant-content filter beyond term matching. No change over time. |
+| **E. Five specialists** | Ten-stage `StageEngine` with strong validation; specialist agent identities; tool allowlists; budgets; ledger | One call per stage. **No bounded tool loop.** No research tools. The diligence layer has no `third_party` basis. |
+| **F. Evidence and decision** | Seven classes plus verification states; corrections with history; contradictions; decision gates (4 categories) | No separate "assumption" class: assumptions live in model inputs. Contradiction detection is limited to figure conflicts and drafted contradictions. Analyst corrections do not flow back into diligence or metrics. |
+| **G. IC report** | 16 sections; evidence-only and LLM generators; review, override and versions; PDF/DOCX | Missing as separate sections: distribution/GTM, projections, bull/base/bear, counter-thesis, conditions precedent and calculations appendix. Section editing is regeneration plus versions, not free editing. |
+| **UX** | Nine deal tabs; three analyst screens; review flow | Deal status does not follow the workflow (F3). Unavailable metrics are not explained (F4). The memo is shown as raw Markdown (F5). The live-mode default is misleading (F6). There are no progress or monitoring views for long jobs. |
+| **Live validation** | Gated live-evaluation workflow; IC evaluation harness (31/32 on mock) | Never run (approval boundary). |
+| **Security and deployment** | Preflight; secret guard; SSRF-pinned fetcher; deal-data gate | No rate limiting, no backup/restore drill, no dependency audit, no production deployment docs beyond local. |
+
+## 2. Stages, in dependency order
+
+Each stage ends with:
+- targeted tests;
+- a full backend run at a gate when shared code changed;
+- updated documentation;
+- a progress report.
+
+The gates marked ⛔ need your approval; all other work proceeds without it.
+
+| Stage | Scope | Depends on | Acceptance criteria | Effort |
+|---|---|---|---|---|
+| **M0** | Baseline, this plan, the test-fixture fix | — | A clean full suite on the committed HEAD | S (in progress) |
+| **M1** ✅ | **Financial correctness, part 1:** analyst attestation of revenue tax treatment (B1); facts re-normalised with the attested treatment; the Financials tab explains unavailable metrics (F4) | M0 | On the Brightleaf case, growth (1.40), CM1 (1,620,000) and gross margin are computed after attestation. Before attestation they show "unavailable: GST treatment not stated" with a call to action. The attestation is versioned, reasoned and in the audit trail, and changes no evidence. | M |
+| **M2** | **One calculation path:** the diligence commercial and financial stages consume `fin_facts` and engine calculations when the workbook has been ingested, keeping LLM figures only for non-tabular sources; one metric registry | M1 | The memo and the Financials tab report identical values for shared metrics, checked by a test. Analyst corrections to a fact change both. | L |
+| **M3** | **Evidence as source of truth:** `third_party` basis in diligence; an `assumption` class; diligence market stage reads the analyst market model (F9); corrected evidence used on re-run | M2 | The acceptance case's false "no independent market source" gap disappears when a sourced model exists. A third-party upload is classified as a third-party claim end to end. | M |
+| **M4** | **IC report v2:** the 22-section structure from the mandate (adding GTM, projections, bull/base/bear, counter-thesis, conditions precedent and calculations appendix); unavailable sections stated, never padded; workflow status (F3); memo rendering (F5) | M3 | Every section is present or explicitly unavailable with a reason. Each number in the calculations appendix links to its formula and inputs. Browser test passes. | L |
+| **M5** | **Research-tool layer:** governed tool interface (allowlist, budget, cache, provenance, licence tag); first tool: third-party-report intake; second: an allowlisted web fetch using the existing crawler, off by default; demo stubs fenced out of any non-development build | M3 | Tools are recorded in the ledger. Web fetch is refused without domain approval. Provenance reaches the evidence store. 0 stub data reachable outside development. | M |
+| **M6** | **Bounded agent loop and five specialists:** step cap, retry limit, durable state per step, tool calls logged; Deal, Financial, Market, Consumer and Investment roles over the existing stages, each with its own schema, tools and validation | M2, M5 | Each specialist runs on its own and in the workflow. Exceeding a cap ends the run cleanly with partial results kept. Mock evaluation per specialist. | XL |
+| **M7** | **Consumer intelligence v2:** purchase triggers, rejection reasons, repurchase signals, value perception, promotional-content filter, change over time; an optional model-assisted classification with deterministic checks and a human-review queue | M6 (model path) | Synthetic labelled set: rules and the model path each scored. The model path is used only if it beats the rules on held-out data. | L |
+| **M8** ⛔ | **Live model validation:** provider, model, prices, monthly cap; full evaluation on synthetic data (accuracy, citations, numbers, injection, reproducibility, cost, latency) | M4, M6 | Scorecard recorded. Pass thresholds agreed **before** the run. | S code; **approval** |
+| **M9** | **Security hardening:** rate limiting (login and API); upload validation review; dependency audit; backup and restore script plus drill; retention and deletion; log-leak review; production configuration | M0 | Each item tested or documented as a residual risk. | M |
+| **M10** ⛔ | **Live external collection:** the prepared Reddit test through the governed path into evidence and the report; then pricing reviews for further Actors | M3 | The whole chain from collection to the report shown on real records, within the approved spend. | S; **approval** |
+| **M11** | **Analyst UX pass:** progress and monitoring for long jobs, error and empty states, navigation, professional styling | M4 | Browser workflow tests for every tab. | M |
+| **M12** | **Deployment readiness:** deployment architecture, runbooks, rollback, monitoring, admin and analyst guides; clean-environment install drill | M9, M11 | A clean environment is configured, migrated, started, used, backed up, restored and rolled back by following the docs. The acceptance suite passes. | M |
+| **M13** ⛔ | **Real-company pilot** (`docs/STAGE7_AUDIT.md` §4) | M8, M10, M12 | The pilot criteria, signed off by a Partner. | approval |
+
+**Push gates (⛔):** a push is requested at the end of M0 and then after each pair of completed stages, always
+with a clean full suite.
+
+## 3. Programme risks
+
+| Risk | Mitigation |
+|---|---|
+| Unifying the calculation paths (M2) breaks existing diligence tests that encode the old path | Change the source of figures behind the existing interface; keep the LLM figure path for non-tabular data; add equivalence tests first |
+| A tool loop raises cost and makes output less reproducible | Hard step and budget caps; cached tools; deterministic validation unchanged; mock-evaluated before any live run |
+| Model-assisted consumer analysis is worse than rules | It ships only if it beats the rules on held-out labelled data; the rules stay as the fallback |
+| Scope growth in the IC report | Sections are data-driven; an unavailable section says why instead of being filled with prose |
+| The test suite takes 20 minutes per full run | Targeted tests per change; full runs at gates, never overlapping |
+
+## 4. Progress log
+
+### M1: done (2026-12-08)
+
+- **Implemented:**
+  - analyst attestation of revenue tax treatment per document, as a normalisation-policy field with a reason and a
+    version. It does not confirm the deal settings, and it changes no evidence;
+  - normalisation uses the attestation only where the source is silent, and flags the facts `TAX_ATTESTED`;
+  - API: `POST /finance/policy` with `tax_attestation`;
+  - Financials tab: a GST panel to attest or withdraw, and the reason shown under every unavailable metric (F4).
+- **Tests:**
+  - `test_finance_tax_attestation.py`: 6 passed;
+  - finance suites: 171 passed;
+  - acceptance API: 9/9 steps, 58/58 checks;
+  - UI: `gst_attestation.spec.ts` and `acceptance.spec.ts` both passed on a fresh local instance.
+- **Not done here:**
+  - revenue stated *including* GST is still not converted to net (M2);
+  - the diligence memo keeps its own metric path (M2).

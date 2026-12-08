@@ -12,6 +12,12 @@ Fields
   default_currency        None or an ISO code applied when a table states no currency (recorded as
                           currency_source = "policy"); None by default, so a missing currency is an issue
   count_scale_from_table  False: a table-level scale ("₹ lakh") never scales counts unless the row says so
+  tax_attestations        analyst attestations of the tax treatment of revenue lines whose source does not state it,
+                          per document: {document_key: "excl_gst"}. Applied only where neither the row nor the table
+                          states a treatment (never over a stated or conflicting one); the fact is flagged
+                          TAX_ATTESTED. Only "excl_gst" (stated net of GST / indirect taxes) can be attested: revenue
+                          including GST must not be treated as net revenue, so it stays unknown and unavailable.
+                          Omitted from the body when empty, so existing policy hashes are unchanged.
 """
 from __future__ import annotations
 
@@ -25,6 +31,7 @@ from finance.taxonomy import TAXONOMY_VERSION
 
 STATUSES = ("placeholder", "deal_setting")
 BARE_YEAR = ("ambiguous", "fiscal_end_year", "calendar")
+ATTESTABLE_TAX = ("excl_gst",)
 
 
 @dataclass(frozen=True)
@@ -35,6 +42,7 @@ class NormalisationPolicy:
     default_currency: Optional[str] = None
     count_scale_from_table: bool = False
     taxonomy_version: str = TAXONOMY_VERSION
+    tax_attestations: tuple = ()        # ((document_key, treatment), ...), sorted; see the module docstring
 
     def __post_init__(self):
         if not 1 <= self.fiscal_year_end_month <= 12:
@@ -45,13 +53,24 @@ class NormalisationPolicy:
             raise ValueError(f"bare_year must be one of {BARE_YEAR}")
         if self.default_currency is not None and (len(self.default_currency) != 3 or not self.default_currency.isupper()):
             raise ValueError("default_currency must be an ISO 4217 code")
+        for key, treatment in self.tax_attestations:
+            if not key or treatment not in ATTESTABLE_TAX:
+                raise ValueError(f"a tax attestation needs a document and a treatment in {ATTESTABLE_TAX}")
+
+    def attested_tax(self, document_key: str) -> Optional[str]:
+        return dict(self.tax_attestations).get(document_key)
 
     @property
     def calendar(self) -> Calendar:
         return Calendar(self.fiscal_year_end_month, self.bare_year)
 
     def body(self) -> dict:
-        return asdict(self)
+        b = asdict(self)
+        if self.tax_attestations:
+            b["tax_attestations"] = dict(self.tax_attestations)
+        else:
+            del b["tax_attestations"]      # keeps the hash of every policy without attestations unchanged
+        return b
 
     def sha256(self) -> str:
         return hashlib.sha256(json.dumps(self.body(), sort_keys=True, separators=(",", ":")).encode()).hexdigest()
@@ -59,6 +78,8 @@ class NormalisationPolicy:
     @classmethod
     def from_body(cls, body: dict) -> "NormalisationPolicy":
         known = {k: body[k] for k in cls.__dataclass_fields__ if k in body}
+        if "tax_attestations" in known:
+            known["tax_attestations"] = tuple(sorted((known["tax_attestations"] or {}).items()))
         return cls(**known)
 
 

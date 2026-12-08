@@ -1,6 +1,6 @@
 # Stage 6 acceptance test: synthetic consumer-company case
 
-Run 2026-12-08T07:06:24Z against `http://127.0.0.1:8000` (local instance, mock worker, mock Apify transport). **8/9 API steps pass; 53/56 checks.**
+Run 2026-12-08T08:02:35Z against `http://127.0.0.1:8000` (local instance, mock worker, mock Apify transport). **9/9 API steps pass; 58/58 checks.**
 
 ## Step 1: Create a deal — PASS
 
@@ -15,7 +15,7 @@ Run 2026-12-08T07:06:24Z against `http://127.0.0.1:8000` (local instance, mock w
 | 4 documents uploaded | 4 | ['Brightleaf_customer_research_2025.docx', 'Brightleaf_financials_FY2024_FY2025.xlsx', 'Brightleaf_founder_bios.docx', 'Brightleaf_pitch_deck.pptx'] | PASS |
 | every document processed (ready) | all ready | {'Brightleaf_customer_research_2025.docx': 'ready', 'Brightleaf_financials_FY2024_FY2025.xlsx': 'ready', 'Brightleaf_founder_bios.docx': 'ready', 'Brightleaf_pitch_deck.pptx': 'ready'} | PASS |
 
-## Step 3: Extract and reconstruct financial information — FAIL
+## Step 3: Extract and reconstruct financial information — PASS
 
 | Check | Expected | Observed | Result |
 |---|---|---|---|
@@ -26,10 +26,12 @@ Run 2026-12-08T07:06:24Z against `http://127.0.0.1:8000` (local instance, mock w
 | gross_profit FY2025 extracted with its cell reference | 1,620,000 | ('1620000', 'P&L!C4') | PASS |
 | active_customers FY2025 extracted with its cell reference | 58,000 | ('58000', 'Customers!C3') | PASS |
 | repeat_customers FY2025 extracted with its cell reference | 17,980 | ('17980', 'Customers!C4') | PASS |
-| revenue facts usable by the analysis engine (status normalised) | normalised | [('FY2024', 'incomplete', ['tax_treatment']), ('FY2025', 'incomplete', ['tax_treatment'])] | **FAIL** |
+| revenue with unstated GST treatment held back (incomplete, tax_treatment missing) | incomplete, tax_treatment | [('FY2024', 'incomplete', ['tax_treatment']), ('FY2025', 'incomplete', ['tax_treatment'])] | PASS |
+| tax attestation recorded as a new policy version | {workbook: excl_gst} | {'badaf3be-b1bb-4b7e-9361-9989cc6212e6': 'excl_gst'} | PASS |
+| after attestation, revenue facts normalised and flagged TAX_ATTESTED | normalised, TAX_ATTESTED | [('FY2024', 'normalised', ['PLACEHOLDER_POLICY', 'TAX_ATTESTED']), ('FY2025', 'normalised', ['PLACEHOLDER_POLICY', 'TAX_ATTESTED'])] | PASS |
 | repeat-customer rate FY2025 recomputed from the workbook (deck claims 45%) | 0.31 | 0.31 | PASS |
-| revenue growth FY2024 -> FY2025 computed | 1.40 | None; {'issues': ['fewer than two periods'], 'status': 'unavailable'} | **FAIL** |
-| CM1 FY2025 (net revenue - COGS) computed | 1,620,000 | None; {'issues': ['net revenue is not available for FY2025'], 'status': 'unavailable'} | **FAIL** |
+| revenue growth FY2024 -> FY2025 computed | 1.40 | 1.4; {'issues': [], 'status': 'valid'} | PASS |
+| CM1 FY2025 (net revenue - COGS) computed | 1,620,000 | 1620000; {'issues': [], 'status': 'valid'} | PASS |
 | runway not invented (no cash data in the data room) | unavailable | {'issues': ['no monthly cash flow data; runway is not estimated from annual figures or from profit'], 'status': 'unavailable'} | PASS |
 
 ## Step 4: Build the evidence register (ten-stage diligence run over the data room) — PASS
@@ -86,8 +88,8 @@ Run 2026-12-08T07:06:24Z against `http://127.0.0.1:8000` (local instance, mock w
 
 | Check | Expected | Observed | Result |
 |---|---|---|---|
-| rule-based risk suggestions offered |  | ['market_claim_unsupported', 'consumer_switching'] | PASS |
-| register holds the adopted and analyst risks | 3 | 3 items | PASS |
+| rule-based risk suggestions offered |  | ['cm3_negative', 'market_claim_unsupported', 'consumer_switching'] | PASS |
+| register holds the adopted and analyst risks | 4 | 4 items | PASS |
 | diligence risk register in the memo (incl. co-packer) |  | memo section 10 | PASS |
 | diligence questions and information requests |  | 1 | PASS |
 
@@ -97,9 +99,9 @@ Run 2026-12-08T07:06:24Z against `http://127.0.0.1:8000` (local instance, mock w
 |---|---|---|---|
 | report complete |  | complete | PASS |
 | recommendation follows the diligence gates |  | FURTHER DILIGENCE REQUIRED | PASS |
-| consumer evidence included in the IC pack |  | {'consumer': 29, 'calculation': 8, 'risk_register': 3, 'top_questions': 5, 'evidence_store': 115, 'red_team_rules': 4, 'financial_facts': 16, 'consumer_questions': 6, 'competitor_register': 1, 'inform | PASS |
-| PDF valid |  | 630670 | PASS |
-| DOCX valid |  | 61465 | PASS |
+| consumer evidence included in the IC pack |  | {'consumer': 29, 'calculation': 24, 'risk_register': 4, 'top_questions': 5, 'evidence_store': 115, 'red_team_rules': 5, 'financial_facts': 18, 'consumer_questions': 6, 'competitor_register': 1, 'infor | PASS |
+| PDF valid |  | 672384 | PASS |
+| DOCX valid |  | 63514 | PASS |
 | PDF: revenue contradiction stated |  | text search | PASS |
 | PDF: synthetic-data label |  | text search | PASS |
 | PDF: cash balance stated as missing |  | text search | PASS |

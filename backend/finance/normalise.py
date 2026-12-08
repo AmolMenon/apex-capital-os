@@ -504,6 +504,9 @@ def _fact(t, sheet, br, cell, label, lnorm, section, occurrence, col_occ, pp, mp
             codes.append("TAX_CONFLICT")
         elif t_tax[0]:
             tax = t_tax[0]
+        elif policy.attested_tax(ctx.document_key):
+            tax = policy.attested_tax(ctx.document_key)   # analyst attestation (versioned policy, with a reason)
+            flags.append("TAX_ATTESTED")
         else:
             tax = "unknown"
             codes.append("TAX_TREATMENT_UNKNOWN")         # reported once per table
