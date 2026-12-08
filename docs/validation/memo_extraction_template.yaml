@@ -1,0 +1,59 @@
+# Structured extraction of the ORIGINAL investment memo, for scripts/memo_compare.py.
+# Copy this file OUTSIDE the repository before filling it in: it will describe a real deal.
+# Fill it from the sanitised memo only. Record every value exactly as the memo states it, with its page.
+# Do not add anything the memo does not say: leave a list empty rather than guess.
+
+deal:
+  name: "Company X (sanitised code name)"
+  memo_date: "2025-06-30"
+  memo_author_role: "Investment team"        # a role, not a person's name
+  authorisation_ref: ""                       # REQUIRED: who approved using this deal, and when (e.g. "Partner email 2026-12-10")
+  sanitised: false                            # REQUIRED: set to true only after section 3 of docs/REAL_DEAL_VALIDATION.md is done
+  documents_given_to_apex:                    # filenames uploaded to the Apex deal (sanitised versions)
+    - "MIS_FY2025.xlsx"
+
+# invest | invest_with_conditions | further_diligence | pass
+recommendation: ""
+recommendation_rationale: ""
+
+# Every number the memo relies on. metric: use the memo's name; common names are mapped to Apex's
+# (revenue, gross_margin, cm1/cm2/cm3, burn, runway, cac, aov, ltv_cac, repeat_rate, ebitda, cash).
+# period: as the memo states it (2025-09, FY2025, FY25, as at 2025-09-30).
+# scale_to_apex: multiply the memo value by this to get Apex's units (memo in INR lakh and Apex in INR: 100000;
+# memo in % and Apex as a ratio: 0.01).
+financial_metrics:
+  - metric: revenue
+    period: FY2025
+    value: 0
+    unit: INR
+    scale_to_apex: 1
+    source: "memo p.4"
+
+# The memo's thesis and counter-thesis points. keywords: words that must ALL appear in an Apex item for it
+# to count as "raised" (alternatives separated by |). Choose 1-3 distinctive words per point.
+thesis:
+  - text: "Category leader in online ayurvedic skincare"
+    keywords: ["ayurvedic|ayurveda", "skincare"]
+counter_thesis:
+  - text: "Marketplace dependence"
+    keywords: ["marketplace"]
+
+risks:
+  - text: "Short runway before the next round"
+    keywords: ["runway"]
+    severity: high                             # as the memo rates it
+
+diligence_questions:
+  - text: "Reconcile marketplace payouts with reported revenue"
+    keywords: ["marketplace", "revenue|reconcile"]
+
+market:
+  tam: {value: 0, currency: INR, basis: "memo method, e.g. top-down from a third-party report"}
+  sam: null
+  som: null
+
+competitors: []                               # names as the memo lists them
+
+consumer_insights:
+  - text: "Customers repurchase for visible results"
+    keywords: ["repeat|repurchase|reorder"]

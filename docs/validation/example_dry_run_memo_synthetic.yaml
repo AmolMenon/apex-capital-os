@@ -1,0 +1,17 @@
+deal: {name: "Kesar Glow Naturals (synthetic) - mechanics dry run, fictional memo", memo_date: "2025-10-15", memo_author_role: "fictional", authorisation_ref: "synthetic dry run - no real deal", sanitised: true}
+recommendation: invest_with_conditions
+recommendation_rationale: "Fictional memo written to exercise the comparison tool."
+financial_metrics:
+  - {metric: runway, period: "as at 2025-09-30", value: 15.2, source: "fictional p.3"}
+  - {metric: burn, period: "as at 2025-09-30", value: 62.4, scale_to_apex: 100000, source: "fictional p.3 (INR lakh)"}
+  - {metric: cac, period: "2025-09", value: 300, source: "fictional p.5"}
+  - {metric: ebitda, period: FY2025, value: -400, scale_to_apex: 100000, source: "fictional p.4"}
+thesis: [{text: "Ayurvedic skincare brand with marketplace reach", keywords: ["ayurvedic", "skincare"]}]
+counter_thesis: [{text: "Market size overstated", keywords: ["market", "overstated|unsupported"]}]
+risks:
+  - {text: "Market size claim not supported", keywords: ["market", "claimed"]}
+  - {text: "Founder concentration", keywords: ["founder"]}
+diligence_questions: [{text: "Cohort repeat evidence for LTV", keywords: ["lifetime|ltv|cohort"]}]
+market: {tam: {value: 300000000000, basis: "fictional top-down"}}
+competitors: ["Lumora Beauty", "Kama Ayurveda"]
+consumer_insights: [{text: "Customers praise visible results", keywords: ["praise|praised"]}]
