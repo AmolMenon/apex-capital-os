@@ -1,6 +1,6 @@
 """The evidence classification rules, in one place.
 
-Seven classes (a statement has exactly one; analysts may correct it):
+Eight classes (a statement has exactly one; analysts may correct it):
 
   verified_fact          The statement is quoted verbatim from a company record in the data room
                          (financial statements, ledgers, contracts, order exports). "Verified" means
@@ -18,6 +18,9 @@ Seven classes (a statement has exactly one; analysts may correct it):
                          verified, or a lead (e.g. from public consumer comments) to be tested.
   unavailable            Information required for the decision that the data room does not provide (a
                          gap), or a calculation that cannot be performed because inputs are missing.
+  assumption             An input the analyst chose rather than observed (an obtainable market share, a
+                         growth rate in a model). Attributed to the model and version that sets it; a
+                         calculation resting on it is linked to it (derived_from).
 
 Verification (separate from class): unverified, source_verified (the quote was found verbatim in the
 hash-checked source text), analyst_verified, disputed (contradicted by other evidence of equal or
@@ -27,7 +30,7 @@ from __future__ import annotations
 
 FACT_CLASSES = ("verified_fact", "management_claim", "third_party_claim")
 CLASSES = ("verified_fact", "management_claim", "third_party_claim", "analyst_calculation",
-           "analyst_interpretation", "hypothesis", "unavailable")
+           "analyst_interpretation", "hypothesis", "unavailable", "assumption")
 VERIFICATION = ("unverified", "source_verified", "analyst_verified", "disputed", "rejected")
 RELATIONS = ("supports", "contradicts", "derived_from", "corroborates", "risk_basis", "challenges", "mitigates",
              "supersedes", "related")
@@ -89,7 +92,7 @@ def confidence(cls: str, verification: str, inputs_verified: bool | None = None)
     if verification in ("rejected",):
         return "low"
     base = {"verified_fact": "high", "third_party_claim": "medium", "management_claim": "low",
-            "analyst_interpretation": "medium", "hypothesis": "low",
+            "analyst_interpretation": "medium", "hypothesis": "low", "assumption": "low",
             "analyst_calculation": "high" if inputs_verified else "medium"}[cls]
     if verification == "disputed":
         return {"high": "medium", "medium": "low", "low": "low"}[base]

@@ -1268,7 +1268,7 @@ class DiligenceLedgerSnapshot(Base):
 from sqlalchemy import Numeric  # noqa: E402
 
 EV_CLASSES = ("verified_fact", "management_claim", "third_party_claim", "analyst_calculation",
-              "analyst_interpretation", "hypothesis", "unavailable")
+              "analyst_interpretation", "hypothesis", "unavailable", "assumption")
 EV_VERIFICATION = ("unverified", "source_verified", "analyst_verified", "disputed", "rejected")
 EV_RELATIONS = ("supports", "contradicts", "derived_from", "corroborates", "risk_basis", "challenges",
                 "mitigates", "supersedes", "related")

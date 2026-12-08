@@ -186,7 +186,7 @@ class Source(_Strict):
     filename: str
     anchor_label: str
     text_sha256: str
-    source_class: Literal["data_room", "presentation", "public_consumer"]
+    source_class: Literal["data_room", "presentation", "third_party", "public_consumer"]
 
 
 class Statement(_Strict):

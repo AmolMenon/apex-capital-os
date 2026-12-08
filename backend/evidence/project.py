@@ -211,6 +211,8 @@ class _Projector:
                                       "target_id": x.target_id, "origin": x.origin})
             self.link(st.id, target, "challenges")
             self.derived(st, x.objection.derived_from)
+        if self.stage == "market":
+            self._market_models()
         if o.memo:
             self._memo()
         self._figure_relations()
@@ -219,6 +221,46 @@ class _Projector:
         return self.counts
 
     # ------------------------------------------------------------------ kinds
+    def _market_models(self):
+        """The analyst's market models frozen with the run (diligence/ledger.py): each driver as a statement (an
+        analyst assumption, or a third-party / management / data-room input as the analyst sourced it, unverified
+        because no document quote backs it), and the bottom-up TAM/SAM/SOM as analyst calculations derived from
+        them."""
+        from db.models import DiligenceLedgerSnapshot
+
+        snap = self.db.query(DiligenceLedgerSnapshot).filter_by(run_id=self.run_.id).first()
+        for mm in ((snap.snapshot if snap else None) or {}).get("market_models") or []:
+            base = f"market_model:{slug(mm['name'])}"
+            drivers = []
+            for d in mm["drivers"]:
+                cls = {"analyst_assumption": "assumption", "management_claim": "management_claim",
+                       "third_party": "third_party_claim", "public_record": "third_party_claim"}.get(d["basis"],
+                                                                                              "analyst_interpretation")
+                st = self.put(None, f"{base}:driver:{slug(d['driver'])}", kind="assumption" if cls == "assumption"
+                              else "model_input", subject="market", origin="analyst", classification=cls,
+                              verification="unverified",
+                              text_=(f"Market model '{mm['name']}' v{mm['version_no']}: {d['driver']} "
+                                     f"(basis: {d['basis'].replace('_', ' ')}; source as stated by the analyst: "
+                                     f"{d.get('source') or 'none'})"),
+                              attributes={"model_id": mm["model_id"], "version_no": mm["version_no"],
+                                          "driver": d["driver"], "basis": d["basis"], "source": d.get("source"),
+                                          "sources_verified": False})
+                drivers.append(st)
+            for k in ("tam", "sam", "som"):
+                if not mm.get(k):
+                    continue
+                st = self.put(None, f"{base}:{k}", kind="market_size", metric=k.upper(), subject="market",
+                              origin="calculation", classification="analyst_calculation",
+                              verification="unverified",    # its drivers' sources are not document-verified
+                              value=Decimal(mm[k]), currency=mm.get("currency"),
+                              period=str(mm["year"]) if mm.get("year") else None,
+                              text_=(f"Bottom-up {k.upper()} (market model '{mm['name']}' v{mm['version_no']}): "
+                                     f"{Decimal(mm[k]):,.0f} {mm.get('currency') or ''}"),
+                              attributes={"model_id": mm["model_id"], "version_no": mm["version_no"],
+                                          "independent": mm["independent"], "bases": mm["bases"]})
+                for dr in drivers:
+                    self.link(st.id, dr.id, "derived_from", origin="calculation")
+
     def _metric(self, m):
         key = f"metric:{m.name}:{m.period}"
         inputs = [self.items.get(i) for i in m.inputs]

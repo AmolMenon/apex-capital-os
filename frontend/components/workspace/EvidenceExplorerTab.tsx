@@ -12,7 +12,7 @@ const label = (s: string | null | undefined) => (s ? s.replaceAll("_", " ") : "â
 const CLASS_TONE: Record<string, string> = {
   verified_fact: "text-emerald-700", management_claim: "text-amber-700", third_party_claim: "text-sky-700",
   analyst_calculation: "text-foreground", analyst_interpretation: "text-foreground", hypothesis: "text-violet-700",
-  unavailable: "text-muted-foreground",
+  unavailable: "text-muted-foreground", assumption: "text-orange-700",
 };
 
 /** Ways a number is commonly written (plain, grouped, Indian grouping, ratio as %). Mirrors the server's check

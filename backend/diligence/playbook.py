@@ -125,13 +125,17 @@ class Playbook(BaseModel):
 
 
 def classify_source(playbook: "Playbook", filename: str, provenance: Optional[str]) -> str:
-    """data_room | presentation | public_consumer. Provenance tagged at upload wins over the
-    filename heuristic; company narrative counts as presentation (not independent)."""
+    """data_room | presentation | third_party | public_consumer. Provenance tagged at upload wins over the
+    filename heuristic; company narrative counts as presentation (not independent). A third-party document
+    (market study, bank or auditor letter) is its own class: it is not a company record, so its figures do
+    not outrank the company's records or satisfy "records only" requirements."""
     if provenance == "public_consumer":
         return "public_consumer"
     if provenance in ("presentation", "company_narrative"):
         return "presentation"
-    if provenance in ("record", "third_party"):
+    if provenance == "third_party":
+        return "third_party"
+    if provenance == "record":
         return "data_room"
     fmt = filename.rsplit(".", 1)[-1].lower() if "." in filename else None
     return "presentation" if playbook.is_presentation(filename, fmt) else "data_room"

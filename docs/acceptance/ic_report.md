@@ -1,6 +1,6 @@
 # Investment Committee Report: Brightleaf Oat Co. (SYNTHETIC acceptance case)
 
-Deal: Brightleaf Oat Co. (SYNTHETIC acceptance case) · report version 1 · generated 2026-12-08T08:20:40.226217Z · generator: evidence_only · evidence pack 12a25a0d69af
+Deal: Brightleaf Oat Co. (SYNTHETIC acceptance case) · report version 1 · generated 2026-12-08T08:48:11.654453Z · generator: evidence_only · evidence pack d8cf829cdd42
 
 **Recommendation: FURTHER DILIGENCE REQUIRED**
 
@@ -18,9 +18,9 @@ Classification key: Verified fact · Management claim · Third-party claim · An
 - Portland, Oregon. [E5] _(Management claim, source_verified)_
 
 ### Investment opportunity and thesis
-- Real demand: the customer base doubled in FY2025. [E110] _(Analyst interpretation)_
-- Gross margin of 45.0% gives room to fund retail expansion if acquisition costs fall. [E111] _(Analyst interpretation)_
-- Growing brand with healthy gross margin, but unit economics after marketing are negative and the deck overstates traction. [E112] _(Analyst interpretation)_
+- Real demand: the customer base doubled in FY2025. [E106] _(Analyst interpretation)_
+- Gross margin of 45.0% gives room to fund retail expansion if acquisition costs fall. [E107] _(Analyst interpretation)_
+- Growing brand with healthy gross margin, but unit economics after marketing are negative and the deck overstates traction. [E108] _(Analyst interpretation)_
 
 ### Business model
 - Products are sold direct to consumers and in grocery. [E29] _(Management claim, source_verified)_
@@ -28,26 +28,26 @@ Classification key: Verified fact · Management claim · Third-party claim · An
 
 ### Major concerns
 - Management's oat-snack SAM ($6.5B) exceeds the third-party estimate of category sales ($5.1B). [E37] _(Analyst interpretation)_
-- The deck claims 45% of customers buy again within 90 days; the workbook shows 17,980 repeat customers out of 58,000 active in FY2025. [E50] _(Analyst interpretation)_
-- Sources disagree on active_customers for FY2025: 62000 (presentation, COM-FG1), 58000 (data_room, INT-LF10). [E51] _(Analyst calculation, source_verified)_
-- Sources disagree on revenue for FY2025: 4200000 (presentation, FIN-FG1), 3600000 (data_room, INT-LF16). [E77] _(Analyst calculation, source_verified)_
-- Critical information missing: Current cash balance: The data room does not provide: Current cash balance. [E95] _(Analyst interpretation)_
-- Critical information missing: Deal-breaker check not possible: less than six months of cash runway: The data room does not provide: Deal-breaker check not possible: less than six months of cash runway. [E96] _(Analyst interpretation)_
+- The deck claims 45% of customers buy again within 90 days; the workbook shows 17,980 repeat customers out of 58,000 active in FY2025. [E49] _(Analyst interpretation)_
+- Sources disagree on active_customers for FY2025: 62000 (presentation, COM-FG1), 58000 (data_room, INT-LF10). [E50] _(Analyst calculation, source_verified)_
+- Sources disagree on revenue for FY2025: 4200000 (presentation, FIN-FG1), 3600000 (data_room, INT-LF16). [E76] _(Analyst calculation, source_verified)_
+- Critical information missing: Current cash balance: The data room does not provide: Current cash balance. [E94] _(Analyst interpretation)_
+- Critical information missing: Deal-breaker check not possible: less than six months of cash runway: The data room does not provide: Deal-breaker check not possible: less than six months of cash runway. [E95] _(Analyst interpretation)_
 
 ### Financial snapshot
 - claimed_sam_vs_bottom_up 2026 computed = claimed 6500000000 vs bottom-up 40320000 (ratio 161); formula: claimed SAM / bottom-up SAM [warning: the claimed SAM is 161.2x the bottom-up estimate: treat it as unsupported until its method and inputs are provided] [K24] _(Analyst calculation)_
-- gross_margin FY2025 = 0.4500 ((revenue - cogs) / revenue) — formula: `(revenue - cogs) / revenue` [E63] _(Analyst calculation, source_verified)_
-- contribution_margin FY2025 = -0.0300 ((revenue - cogs - fulfillment_cost - marketing_spend) / revenue) — formula: `(revenue - cogs - fulfillment_cost - marketing_spend) / revenue` [E64] _(Analyst calculation, source_verified)_
-- cac FY2025 = 30.00 (marketing_spend / new_customers) — formula: `marketing_spend / new_customers` [E65] _(Analyst calculation, source_verified)_
-- aov FY2025 = 30.00 (revenue / orders) — formula: `revenue / orders` [E66] _(Analyst calculation, source_verified)_
-- orders_per_customer FY2025 = 2.07 (orders / active_customers) — formula: `orders / active_customers` [E67] _(Analyst calculation, source_verified)_
+- gross_margin FY2025 = 0.4500 ((revenue - cogs) / revenue) — formula: `(revenue - cogs) / revenue` [E62] _(Analyst calculation, source_verified)_
+- contribution_margin FY2025 = -0.0300 ((revenue - cogs - fulfillment_cost - marketing_spend) / revenue) — formula: `(revenue - cogs - fulfillment_cost - marketing_spend) / revenue` [E63] _(Analyst calculation, source_verified)_
+- cac FY2025 = 30.00 (marketing_spend / new_customers) — formula: `marketing_spend / new_customers` [E64] _(Analyst calculation, source_verified)_
+- aov FY2025 = 30.00 (revenue / orders) — formula: `revenue / orders` [E65] _(Analyst calculation, source_verified)_
+- orders_per_customer FY2025 = 2.07 (orders / active_customers) — formula: `orders / active_customers` [E66] _(Analyst calculation, source_verified)_
 
 ### Consumer evidence
 - 29 unique public consumer records collected (14 independent authors; 31 duplicates linked; platforms: {'reddit': 9, 'amazon': 20}); synthetic records: 29. [C1] _(Analyst calculation)_
 - Rule-based sentiment of the public sample: {'positive': 8, 'negative': 5, 'neutral': 6} (net sentiment 0.158); platform ratings: 20 ratings, average 3.60. [C2] _(Analyst interpretation)_
 
 ### Proposed decision
-- Further diligence required (conviction low) [E113] _(Analyst interpretation)_
+- Further diligence required (conviction low) [E109] _(Analyst interpretation)_
 
 
 ## 2. Company Overview
@@ -61,8 +61,8 @@ Classification key: Verified fact · Management claim · Third-party claim · An
 - Grocery expansion and performance marketing. [E7] _(Management claim, source_verified)_
 
 ### Founders and management
-- Maya Chen (CEO): Eight years as snacks category manager at FreshMart. [E81] _(Management claim, source_verified)_
-- Daniel Okafor (COO): Six years running operations at PackRight Foods. [E82] _(Management claim, source_verified)_
+- Maya Chen (CEO): Eight years as snacks category manager at FreshMart. [E80] _(Management claim, source_verified)_
+- Daniel Okafor (COO): Six years running operations at PackRight Foods. [E81] _(Management claim, source_verified)_
 
 ### Business model, products and distribution
 - The company is raising a $6M Series A. [E28] _(Management claim, source_verified)_
@@ -73,8 +73,8 @@ Classification key: Verified fact · Management claim · Third-party claim · An
 ## 3. Problem and Customer Proposition
 ### Customer problem and value proposition
 - Products are sold direct to consumers and in grocery. [E29] _(Management claim, source_verified)_
-- Repeat customers were 17,980 of 58,000 active customers in FY2025 (31%). [E47] _(Verified fact, source_verified)_
-- 38% of surveyed customers cite price as the main reason they buy. [E49] _(Management claim, source_verified)_
+- Repeat customers were 17,980 of 58,000 active customers in FY2025 (31%). [E46] _(Verified fact, source_verified)_
+- 38% of surveyed customers cite price as the main reason they buy. [E48] _(Management claim, source_verified)_
 
 ### Purchase motivations and product-market fit signals
 - Praise theme 'taste': 3 positive of 5 records mentioning it (5 authors). [C6] _(Analyst interpretation)_
@@ -85,9 +85,9 @@ Classification key: Verified fact · Management claim · Third-party claim · An
 - Purchase-intent mentions: 2; praise records: 8. [C11] _(Analyst interpretation)_
 
 ### Retention indicators
-- repeat_rate FY2025 = 0.3100 (repeat_customers / active_customers) — formula: `repeat_customers / active_customers` [E68] _(Analyst calculation, source_verified)_
+- repeat_rate FY2025 = 0.3100 (repeat_customers / active_customers) — formula: `repeat_customers / active_customers` [E67] _(Analyst calculation, source_verified)_
 - repeat_customer_rate FY2025 computed = 0.3100 (ratio); formula: repeat customers / active customers [K20] _(Analyst calculation)_
-- repeat_rate FY2024 = 0.2800 (repeat_customers / active_customers) — formula: `repeat_customers / active_customers` [E58] _(Analyst calculation, source_verified)_
+- repeat_rate FY2024 = 0.2800 (repeat_customers / active_customers) — formula: `repeat_customers / active_customers` [E57] _(Analyst calculation, source_verified)_
 - repeat_customer_rate FY2024 computed = 0.2800 (ratio); formula: repeat customers / active customers [K12] _(Analyst calculation)_
 - Repeat-purchase mentions: 3; switching/stopping mentions: 2. [C10] _(Analyst interpretation)_
 
@@ -97,9 +97,11 @@ Classification key: Verified fact · Management claim · Third-party claim · An
 - TAM US : 38,000,000,000 USD (management_estimate) [E33] _(Management claim, source_verified)_
 - SAM US : 6,500,000,000 USD (management_estimate) [E34] _(Management claim, disputed)_
 - SAM US 2024: 5,100,000,000 USD (management_estimate) [E35] _(Management claim, disputed)_
+- Bottom-up TAM (market model 'default' v1): 100,800,000 USD [E118] _(Analyst calculation)_
+- Bottom-up SAM (market model 'default' v1): 40,320,000 USD [E119] _(Analyst calculation)_
+- Bottom-up SOM (market model 'default' v1): 2,016,000 USD [E120] _(Analyst calculation)_
 - tam_bottom_up 2026 computed = 100800000 USD; formula: sum over segments of units x addressable share x purchases per year x average price [K21] _(Analyst calculation)_
 - sam 2026 computed = 40320000 USD; formula: TAM x product of serviceable filters [K22] _(Analyst calculation)_
-- som 2026 computed = 2016000 USD; formula: SAM x obtainable share [K23] _(Analyst calculation)_
 
 ### Market-size claims tested against the bottom-up estimate
 - claimed_sam_vs_bottom_up 2026 computed = claimed 6500000000 vs bottom-up 40320000 (ratio 161); formula: claimed SAM / bottom-up SAM [warning: the claimed SAM is 161.2x the bottom-up estimate: treat it as unsupported until its method and inputs are provided] [K24] _(Analyst calculation)_
@@ -110,12 +112,12 @@ Classification key: Verified fact · Management claim · Third-party claim · An
 
 ## 5. Competitive Landscape
 ### Competitors and positioning
-- Oatful: Brightleaf claims to be priced 15% below Oatful with twice the protein. [E39] _(Management claim, source_verified)_
-- Crunchwell: Named by management as a competitor. [E40] _(Management claim, source_verified)_
+- Oatful: Brightleaf claims to be priced 15% below Oatful with twice the protein. [E38] _(Management claim, source_verified)_
+- Crunchwell: Named by management as a competitor. [E39] _(Management claim, source_verified)_
 - Competitor Alpha Oats (synthetic) (direct): oat milk [R1] _(Analyst interpretation)_
 
 ### Competitive analysis
-- Oatful cut prices by 10% in Q3 2025 in its two largest grocery accounts. [E41] _(Management claim, source_verified)_
+- Oatful cut prices by 10% in Q3 2025 in its two largest grocery accounts. [E40] _(Management claim, source_verified)_
 
 ### Consumer comparisons with competitors
 - Reviews collected from Competitor Alpha Oats's listing: 10 (sentiment {'positive': 4, 'negative': 3, 'neutral': 3}, average rating 3.60). [C12] _(Analyst interpretation)_
@@ -123,9 +125,9 @@ Classification key: Verified fact · Management claim · Third-party claim · An
 
 ## 6. Product and Brand Assessment
 ### Product, pricing and brand evidence
-- Repeat customers were 17,980 of 58,000 active customers in FY2025 (31%). [E47] _(Verified fact, source_verified)_
-- Returns and refunds were 4.1% of orders in FY2025; the top complaint is crumbled product. [E48] _(Management claim, source_verified)_
-- 38% of surveyed customers cite price as the main reason they buy. [E49] _(Management claim, source_verified)_
+- Repeat customers were 17,980 of 58,000 active customers in FY2025 (31%). [E46] _(Verified fact, source_verified)_
+- Returns and refunds were 4.1% of orders in FY2025; the top complaint is crumbled product. [E47] _(Management claim, source_verified)_
+- 38% of surveyed customers cite price as the main reason they buy. [E48] _(Management claim, source_verified)_
 
 ### Consumer praise themes
 - Praise theme 'taste': 3 positive of 5 records mentioning it (5 authors). [C6] _(Analyst interpretation)_
@@ -199,31 +201,31 @@ Classification key: Verified fact · Management claim · Third-party claim · An
 - fulfillment_cost FY2025: 468000 (Brightleaf_financials_FY2024_FY2025.xlsx) [E19] _(Verified fact, source_verified)_
 
 ### Ingested financial statements (cell-referenced)
-- cogs FY ending 2024-03-31: 870000 USD (unknown, unknown) [F1] _(Management claim)_
-- gross_profit FY ending 2025-03-31: 1620000 USD (unknown, unknown) [F2] _(Management claim)_
-- net_income FY ending 2025-03-31: -910000 USD (unknown, unknown) [F3] _(Management claim)_
-- fulfilment FY ending 2024-03-31: 210000 USD (unknown, unknown) [F4] _(Management claim)_
-- net_income FY ending 2024-03-31: -640000 USD (unknown, unknown) [F5] _(Management claim)_
-- repeat_customers FY ending 2024-03-31: 8400 (unknown, unknown) [F6] _(Management claim)_
-- active_customers FY ending 2025-03-31: 58000 (unknown, unknown) [F7] _(Management claim)_
-- marketing FY ending 2025-03-31: 1260000 USD (unknown, unknown) [F8] _(Management claim)_
-- repeat_customers FY ending 2025-03-31: 17980 (unknown, unknown) [F9] _(Management claim)_
-- net_revenue FY ending 2025-03-31: 3600000 USD (unknown, unknown) [F10] _(Management claim)_
-- active_customers FY ending 2024-03-31: 30000 (unknown, unknown) [F11] _(Management claim)_
-- gross_profit FY ending 2024-03-31: 630000 USD (unknown, unknown) [F12] _(Management claim)_
+- repeat_customers FY ending 2024-03-31: 8400 (unknown, unknown) [F1] _(Management claim)_
+- new_customers FY ending 2024-03-31: 21000 (unknown, unknown) [F2] _(Management claim)_
+- active_customers FY ending 2025-03-31: 58000 (unknown, unknown) [F3] _(Management claim)_
+- net_revenue FY ending 2025-03-31: 3600000 USD (unknown, unknown) [F4] _(Management claim)_
+- gross_profit FY ending 2024-03-31: 630000 USD (unknown, unknown) [F5] _(Management claim)_
+- fulfilment FY ending 2025-03-31: 468000 USD (unknown, unknown) [F6] _(Management claim)_
+- net_revenue FY ending 2024-03-31: 1500000 USD (unknown, unknown) [F7] _(Management claim)_
+- repeat_customers FY ending 2025-03-31: 17980 (unknown, unknown) [F8] _(Management claim)_
+- marketing FY ending 2024-03-31: 520000 USD (unknown, unknown) [F9] _(Management claim)_
+- new_customers FY ending 2025-03-31: 42000 (unknown, unknown) [F10] _(Management claim)_
+- net_income FY ending 2024-03-31: -640000 USD (unknown, unknown) [F11] _(Management claim)_
+- fulfilment FY ending 2024-03-31: 210000 USD (unknown, unknown) [F12] _(Management claim)_
 
 ### Calculated metrics
-- gross_margin FY2025 = 0.4500 ((revenue - cogs) / revenue) — formula: `(revenue - cogs) / revenue` [E63] _(Analyst calculation, source_verified)_
-- contribution_margin FY2025 = -0.0300 ((revenue - cogs - fulfillment_cost - marketing_spend) / revenue) — formula: `(revenue - cogs - fulfillment_cost - marketing_spend) / revenue` [E64] _(Analyst calculation, source_verified)_
-- cac FY2025 = 30.00 (marketing_spend / new_customers) — formula: `marketing_spend / new_customers` [E65] _(Analyst calculation, source_verified)_
-- aov FY2025 = 30.00 (revenue / orders) — formula: `revenue / orders` [E66] _(Analyst calculation, source_verified)_
-- orders_per_customer FY2025 = 2.07 (orders / active_customers) — formula: `orders / active_customers` [E67] _(Analyst calculation, source_verified)_
-- repeat_rate FY2025 = 0.3100 (repeat_customers / active_customers) — formula: `repeat_customers / active_customers` [E68] _(Analyst calculation, source_verified)_
-- marketing_to_revenue FY2025 = 0.3500 (marketing_spend / revenue) — formula: `marketing_spend / revenue` [E69] _(Analyst calculation, source_verified)_
-- period_gp_per_customer FY2025 = 27.93 (aov * orders_per_customer * gross_margin) — formula: `aov * orders_per_customer * gross_margin` [E70] _(Analyst calculation, source_verified)_
-- period_gp_per_customer_to_cac FY2025 = 0.93 (period_gp_per_customer / cac) — formula: `period_gp_per_customer / cac` [E71] _(Analyst calculation, source_verified)_
-- cac_payback_orders FY2025 = 2.22 (cac / (aov * gross_margin)) — formula: `cac / (aov * gross_margin)` [E72] _(Analyst calculation, source_verified)_
-- revenue_growth FY2025 = 1.4000 (revenue[FY2025] / revenue[FY2024] - 1) — formula: `revenue[FY2025] / revenue[FY2024] - 1` [E73] _(Analyst calculation, source_verified)_
+- gross_margin FY2025 = 0.4500 ((revenue - cogs) / revenue) — formula: `(revenue - cogs) / revenue` [E62] _(Analyst calculation, source_verified)_
+- contribution_margin FY2025 = -0.0300 ((revenue - cogs - fulfillment_cost - marketing_spend) / revenue) — formula: `(revenue - cogs - fulfillment_cost - marketing_spend) / revenue` [E63] _(Analyst calculation, source_verified)_
+- cac FY2025 = 30.00 (marketing_spend / new_customers) — formula: `marketing_spend / new_customers` [E64] _(Analyst calculation, source_verified)_
+- aov FY2025 = 30.00 (revenue / orders) — formula: `revenue / orders` [E65] _(Analyst calculation, source_verified)_
+- orders_per_customer FY2025 = 2.07 (orders / active_customers) — formula: `orders / active_customers` [E66] _(Analyst calculation, source_verified)_
+- repeat_rate FY2025 = 0.3100 (repeat_customers / active_customers) — formula: `repeat_customers / active_customers` [E67] _(Analyst calculation, source_verified)_
+- marketing_to_revenue FY2025 = 0.3500 (marketing_spend / revenue) — formula: `marketing_spend / revenue` [E68] _(Analyst calculation, source_verified)_
+- period_gp_per_customer FY2025 = 27.93 (aov * orders_per_customer * gross_margin) — formula: `aov * orders_per_customer * gross_margin` [E69] _(Analyst calculation, source_verified)_
+- period_gp_per_customer_to_cac FY2025 = 0.93 (period_gp_per_customer / cac) — formula: `period_gp_per_customer / cac` [E70] _(Analyst calculation, source_verified)_
+- cac_payback_orders FY2025 = 2.22 (cac / (aov * gross_margin)) — formula: `cac / (aov * gross_margin)` [E71] _(Analyst calculation, source_verified)_
+- revenue_growth FY2025 = 1.4000 (revenue[FY2025] / revenue[FY2024] - 1) — formula: `revenue[FY2025] / revenue[FY2024] - 1` [E72] _(Analyst calculation, source_verified)_
 - gross_profit_tie_out FY2025 computed = computed: 1620000; reported: 1620000; difference: 0; formula: reported gross profit - (net revenue - COGS) [K2] _(Analyst calculation)_
 - cm1 FY2025 computed = 1620000 USD; formula: net_revenue - (cogs) [K13] _(Analyst calculation)_
 - cm1_pct FY2025 computed = 0.4500 (ratio); formula: cm1 / net_revenue [K14] _(Analyst calculation)_
@@ -233,43 +235,43 @@ Classification key: Verified fact · Management claim · Third-party claim · An
 - cm3_pct FY2025 computed = -0.0300 (ratio); formula: cm3 / net_revenue [K18] _(Analyst calculation)_
 - cac FY2025 computed = 30 USD; formula: marketing spend / new customers [K19] _(Analyst calculation)_
 - repeat_customer_rate FY2025 computed = 0.3100 (ratio); formula: repeat customers / active customers [K20] _(Analyst calculation)_
-- gross_margin FY2024 = 0.4200 ((revenue - cogs) / revenue) — formula: `(revenue - cogs) / revenue` [E53] _(Analyst calculation, source_verified)_
-- contribution_margin FY2024 = -0.0667 ((revenue - cogs - fulfillment_cost - marketing_spend) / revenue) — formula: `(revenue - cogs - fulfillment_cost - marketing_spend) / revenue` [E54] _(Analyst calculation, source_verified)_
-- cac FY2024 = 24.76 (marketing_spend / new_customers) — formula: `marketing_spend / new_customers` [E55] _(Analyst calculation, source_verified)_
-- aov FY2024 = 24.59 (revenue / orders) — formula: `revenue / orders` [E56] _(Analyst calculation, source_verified)_
+- gross_margin FY2024 = 0.4200 ((revenue - cogs) / revenue) — formula: `(revenue - cogs) / revenue` [E52] _(Analyst calculation, source_verified)_
+- contribution_margin FY2024 = -0.0667 ((revenue - cogs - fulfillment_cost - marketing_spend) / revenue) — formula: `(revenue - cogs - fulfillment_cost - marketing_spend) / revenue` [E53] _(Analyst calculation, source_verified)_
+- cac FY2024 = 24.76 (marketing_spend / new_customers) — formula: `marketing_spend / new_customers` [E54] _(Analyst calculation, source_verified)_
+- aov FY2024 = 24.59 (revenue / orders) — formula: `revenue / orders` [E55] _(Analyst calculation, source_verified)_
 
 ### Financial inconsistencies
-- Sources disagree on revenue for FY2025: 4200000 (presentation, FIN-FG1), 3600000 (data_room, INT-LF16). [E77] _(Analyst calculation, source_verified)_
+- Sources disagree on revenue for FY2025: 4200000 (presentation, FIN-FG1), 3600000 (data_room, INT-LF16). [E76] _(Analyst calculation, source_verified)_
 
 _Reported figures come from data-room documents (management claims unless audited); calculated metrics are deterministic (formula and inputs in Appendix: calculation traceability). Nothing is estimated where inputs are missing._
 
 
 ## 9. Unit Economics
 ### Unit-economics metrics
-- gross_margin FY2025 = 0.4500 ((revenue - cogs) / revenue) — formula: `(revenue - cogs) / revenue` [E63] _(Analyst calculation, source_verified)_
-- contribution_margin FY2025 = -0.0300 ((revenue - cogs - fulfillment_cost - marketing_spend) / revenue) — formula: `(revenue - cogs - fulfillment_cost - marketing_spend) / revenue` [E64] _(Analyst calculation, source_verified)_
-- cac FY2025 = 30.00 (marketing_spend / new_customers) — formula: `marketing_spend / new_customers` [E65] _(Analyst calculation, source_verified)_
-- aov FY2025 = 30.00 (revenue / orders) — formula: `revenue / orders` [E66] _(Analyst calculation, source_verified)_
-- orders_per_customer FY2025 = 2.07 (orders / active_customers) — formula: `orders / active_customers` [E67] _(Analyst calculation, source_verified)_
-- repeat_rate FY2025 = 0.3100 (repeat_customers / active_customers) — formula: `repeat_customers / active_customers` [E68] _(Analyst calculation, source_verified)_
-- marketing_to_revenue FY2025 = 0.3500 (marketing_spend / revenue) — formula: `marketing_spend / revenue` [E69] _(Analyst calculation, source_verified)_
-- period_gp_per_customer FY2025 = 27.93 (aov * orders_per_customer * gross_margin) — formula: `aov * orders_per_customer * gross_margin` [E70] _(Analyst calculation, source_verified)_
-- period_gp_per_customer_to_cac FY2025 = 0.93 (period_gp_per_customer / cac) — formula: `period_gp_per_customer / cac` [E71] _(Analyst calculation, source_verified)_
-- cac_payback_orders FY2025 = 2.22 (cac / (aov * gross_margin)) — formula: `cac / (aov * gross_margin)` [E72] _(Analyst calculation, source_verified)_
+- gross_margin FY2025 = 0.4500 ((revenue - cogs) / revenue) — formula: `(revenue - cogs) / revenue` [E62] _(Analyst calculation, source_verified)_
+- contribution_margin FY2025 = -0.0300 ((revenue - cogs - fulfillment_cost - marketing_spend) / revenue) — formula: `(revenue - cogs - fulfillment_cost - marketing_spend) / revenue` [E63] _(Analyst calculation, source_verified)_
+- cac FY2025 = 30.00 (marketing_spend / new_customers) — formula: `marketing_spend / new_customers` [E64] _(Analyst calculation, source_verified)_
+- aov FY2025 = 30.00 (revenue / orders) — formula: `revenue / orders` [E65] _(Analyst calculation, source_verified)_
+- orders_per_customer FY2025 = 2.07 (orders / active_customers) — formula: `orders / active_customers` [E66] _(Analyst calculation, source_verified)_
+- repeat_rate FY2025 = 0.3100 (repeat_customers / active_customers) — formula: `repeat_customers / active_customers` [E67] _(Analyst calculation, source_verified)_
+- marketing_to_revenue FY2025 = 0.3500 (marketing_spend / revenue) — formula: `marketing_spend / revenue` [E68] _(Analyst calculation, source_verified)_
+- period_gp_per_customer FY2025 = 27.93 (aov * orders_per_customer * gross_margin) — formula: `aov * orders_per_customer * gross_margin` [E69] _(Analyst calculation, source_verified)_
+- period_gp_per_customer_to_cac FY2025 = 0.93 (period_gp_per_customer / cac) — formula: `period_gp_per_customer / cac` [E70] _(Analyst calculation, source_verified)_
+- cac_payback_orders FY2025 = 2.22 (cac / (aov * gross_margin)) — formula: `cac / (aov * gross_margin)` [E71] _(Analyst calculation, source_verified)_
 - cm1_pct FY2025 computed = 0.4500 (ratio); formula: cm1 / net_revenue [K14] _(Analyst calculation)_
 - cm2_pct FY2025 computed = 0.3200 (ratio); formula: cm2 / net_revenue [warning: not reported for FY2025 and therefore not deducted: packaging, outbound_shipping, rto_shipping, return_shipping, payment_gateway, cod_charges, marketplace_commission, marketplace_fees, returns_writeoff] [K16] _(Analyst calculation)_
 - cac FY2025 computed = 30 USD; formula: marketing spend / new customers [K19] _(Analyst calculation)_
 - repeat_customer_rate FY2025 computed = 0.3100 (ratio); formula: repeat customers / active customers [K20] _(Analyst calculation)_
-- gross_margin FY2024 = 0.4200 ((revenue - cogs) / revenue) — formula: `(revenue - cogs) / revenue` [E53] _(Analyst calculation, source_verified)_
-- contribution_margin FY2024 = -0.0667 ((revenue - cogs - fulfillment_cost - marketing_spend) / revenue) — formula: `(revenue - cogs - fulfillment_cost - marketing_spend) / revenue` [E54] _(Analyst calculation, source_verified)_
-- cac FY2024 = 24.76 (marketing_spend / new_customers) — formula: `marketing_spend / new_customers` [E55] _(Analyst calculation, source_verified)_
-- aov FY2024 = 24.59 (revenue / orders) — formula: `revenue / orders` [E56] _(Analyst calculation, source_verified)_
-- orders_per_customer FY2024 = 2.03 (orders / active_customers) — formula: `orders / active_customers` [E57] _(Analyst calculation, source_verified)_
-- repeat_rate FY2024 = 0.2800 (repeat_customers / active_customers) — formula: `repeat_customers / active_customers` [E58] _(Analyst calculation, source_verified)_
-- marketing_to_revenue FY2024 = 0.3467 (marketing_spend / revenue) — formula: `marketing_spend / revenue` [E59] _(Analyst calculation, source_verified)_
-- period_gp_per_customer FY2024 = 21.00 (aov * orders_per_customer * gross_margin) — formula: `aov * orders_per_customer * gross_margin` [E60] _(Analyst calculation, source_verified)_
-- period_gp_per_customer_to_cac FY2024 = 0.85 (period_gp_per_customer / cac) — formula: `period_gp_per_customer / cac` [E61] _(Analyst calculation, source_verified)_
-- cac_payback_orders FY2024 = 2.40 (cac / (aov * gross_margin)) — formula: `cac / (aov * gross_margin)` [E62] _(Analyst calculation, source_verified)_
+- gross_margin FY2024 = 0.4200 ((revenue - cogs) / revenue) — formula: `(revenue - cogs) / revenue` [E52] _(Analyst calculation, source_verified)_
+- contribution_margin FY2024 = -0.0667 ((revenue - cogs - fulfillment_cost - marketing_spend) / revenue) — formula: `(revenue - cogs - fulfillment_cost - marketing_spend) / revenue` [E53] _(Analyst calculation, source_verified)_
+- cac FY2024 = 24.76 (marketing_spend / new_customers) — formula: `marketing_spend / new_customers` [E54] _(Analyst calculation, source_verified)_
+- aov FY2024 = 24.59 (revenue / orders) — formula: `revenue / orders` [E55] _(Analyst calculation, source_verified)_
+- orders_per_customer FY2024 = 2.03 (orders / active_customers) — formula: `orders / active_customers` [E56] _(Analyst calculation, source_verified)_
+- repeat_rate FY2024 = 0.2800 (repeat_customers / active_customers) — formula: `repeat_customers / active_customers` [E57] _(Analyst calculation, source_verified)_
+- marketing_to_revenue FY2024 = 0.3467 (marketing_spend / revenue) — formula: `marketing_spend / revenue` [E58] _(Analyst calculation, source_verified)_
+- period_gp_per_customer FY2024 = 21.00 (aov * orders_per_customer * gross_margin) — formula: `aov * orders_per_customer * gross_margin` [E59] _(Analyst calculation, source_verified)_
+- period_gp_per_customer_to_cac FY2024 = 0.85 (period_gp_per_customer / cac) — formula: `period_gp_per_customer / cac` [E60] _(Analyst calculation, source_verified)_
+- cac_payback_orders FY2024 = 2.40 (cac / (aov * gross_margin)) — formula: `cac / (aov * gross_margin)` [E61] _(Analyst calculation, source_verified)_
 
 _Blended CAC (all marketing ÷ all new customers) is not paid CAC. In-period gross profit per customer is not LTV; no projected LTV is presented._
 
@@ -278,19 +280,19 @@ _Blended CAC (all marketing ÷ all new customers) is not paid CAC. In-period gro
 ### Growth evidence
 - Products are sold direct to consumers and in grocery. [E29] _(Management claim, source_verified)_
 - Third-party data shows the oat-based snack category growing 9% a year. [E36] _(Management claim, disputed)_
-- The deck's FY2025 revenue ($4.2M, up 180%) exceeds the workbook's 3,600,000, which implies 140% growth. [E74] _(Analyst interpretation)_
-- The CEO's category-management background is relevant to grocery expansion. [E83] _(Analyst interpretation)_
-- Gross margin of 45.0% gives room to fund retail expansion if acquisition costs fall. [E111] _(Analyst interpretation)_
+- The deck's FY2025 revenue ($4.2M, up 180%) exceeds the workbook's 3,600,000, which implies 140% growth. [E73] _(Analyst interpretation)_
+- The CEO's category-management background is relevant to grocery expansion. [E82] _(Analyst interpretation)_
+- Gross margin of 45.0% gives room to fund retail expansion if acquisition costs fall. [E107] _(Analyst interpretation)_
 
 
 ## 11. Management and Execution Assessment
 ### Team
-- Maya Chen (CEO): Eight years as snacks category manager at FreshMart. [E81] _(Management claim, source_verified)_
-- Daniel Okafor (COO): Six years running operations at PackRight Foods. [E82] _(Management claim, source_verified)_
+- Maya Chen (CEO): Eight years as snacks category manager at FreshMart. [E80] _(Management claim, source_verified)_
+- Daniel Okafor (COO): Six years running operations at PackRight Foods. [E81] _(Management claim, source_verified)_
 
 ### Execution and governance findings
-- The CEO's category-management background is relevant to grocery expansion. [E83] _(Analyst interpretation)_
-- The COO previously ran operations at PackRight Foods, the company's sole co-packer. [E84] _(Management claim, source_verified)_
+- The CEO's category-management background is relevant to grocery expansion. [E82] _(Analyst interpretation)_
+- The COO previously ran operations at PackRight Foods, the company's sole co-packer. [E83] _(Management claim, source_verified)_
 
 ### Key-person and governance risks
 - **Unavailable.** No team or governance risks recorded. _(Unavailable information)_
@@ -298,39 +300,39 @@ _Blended CAC (all marketing ÷ all new customers) is not paid CAC. In-period gro
 
 ## 12. Risks and Red Flags
 ### Risks (by severity)
-- Critical information missing: Current cash balance: The data room does not provide: Current cash balance. [E95] _(Analyst interpretation)_
-- Critical information missing: Deal-breaker check not possible: less than six months of cash runway: The data room does not provide: Deal-breaker check not possible: less than six months of cash runway. [E96] _(Analyst interpretation)_
+- Critical information missing: Current cash balance: The data room does not provide: Current cash balance. [E94] _(Analyst interpretation)_
+- Critical information missing: Deal-breaker check not possible: less than six months of cash runway: The data room does not provide: Deal-breaker check not possible: less than six months of cash runway. [E95] _(Analyst interpretation)_
 - Negative contribution after marketing (CM3) in FY2025 (unit_economics; likelihood high, impact high; status open): Growth consumes cash at the contribution level; scale alone does not fix it. No mitigation recorded [X1] _(Analyst interpretation)_
 - Consumers report switching away (consumer; likelihood medium, impact high; status open): 2 items (10% of the sample). No mitigation recorded [X2] _(Analyst interpretation)_
 - Single co-packer dependency (PackRight Foods) (operations; likelihood medium, impact high; status open): All production depends on one co-packer under an annually renewing contract. No mitigation recorded [X3] _(Analyst interpretation)_
 - Claimed market size is not supported by the bottom-up estimate (market; likelihood medium, impact medium; status open): The claimed market is 161.21x the bottom-up estimate; the opportunity may be overstated. No mitigation recorded [X4] _(Analyst interpretation)_
-- In-period gross profit per customer below acquisition cost: In-period gross profit per customer below acquisition cost: period_gp_per_customer_to_cac for FY2025 is 0.93. [E90] _(Analyst interpretation)_
-- Single co-packer dependency: All production depends on PackRight Foods under an annually renewing contract. [E87] _(Analyst interpretation)_
-- Price competition: A competitor cut prices by 10% while customers report buying mainly on price. [E88] _(Analyst interpretation)_
-- Traction overstated in the deck: Deck revenue and customer counts exceed the financial workbook. [E89] _(Analyst interpretation)_
-- Negative contribution after marketing and fulfilment: Negative contribution after marketing and fulfilment: contribution_margin for FY2025 is -0.0300. [E91] _(Analyst interpretation)_
-- Unresolved contradiction MKT-C1: Sources disagree and the discrepancy is unexplained: Management's oat-snack SAM ($6.5B) exceeds the third-party estimate of category sales ($5.1B). [E92] _(Analyst interpretation)_
-- Unresolved contradiction COM-C1: Sources disagree and the discrepancy is unexplained: The deck claims 45% of customers buy again within 90 days; the workbook shows 17,980 repeat customers out of 58,000 active in FY2025. [E93] _(Analyst interpretation)_
-- Unresolved contradiction COM-C2: Sources disagree and the discrepancy is unexplained: Sources disagree on active_customers for FY2025: 62000 (presentation, COM-FG1), 58000 (data_room, INT-LF10). [E94] _(Analyst interpretation)_
+- In-period gross profit per customer below acquisition cost: In-period gross profit per customer below acquisition cost: period_gp_per_customer_to_cac for FY2025 is 0.93. [E89] _(Analyst interpretation)_
+- Single co-packer dependency: All production depends on PackRight Foods under an annually renewing contract. [E86] _(Analyst interpretation)_
+- Price competition: A competitor cut prices by 10% while customers report buying mainly on price. [E87] _(Analyst interpretation)_
+- Traction overstated in the deck: Deck revenue and customer counts exceed the financial workbook. [E88] _(Analyst interpretation)_
+- Negative contribution after marketing and fulfilment: Negative contribution after marketing and fulfilment: contribution_margin for FY2025 is -0.0300. [E90] _(Analyst interpretation)_
+- Unresolved contradiction MKT-C1: Sources disagree and the discrepancy is unexplained: Management's oat-snack SAM ($6.5B) exceeds the third-party estimate of category sales ($5.1B). [E91] _(Analyst interpretation)_
+- Unresolved contradiction COM-C1: Sources disagree and the discrepancy is unexplained: The deck claims 45% of customers buy again within 90 days; the workbook shows 17,980 repeat customers out of 58,000 active in FY2025. [E92] _(Analyst interpretation)_
+- Unresolved contradiction COM-C2: Sources disagree and the discrepancy is unexplained: Sources disagree on active_customers for FY2025: 62000 (presentation, COM-FG1), 58000 (data_room, INT-LF10). [E93] _(Analyst interpretation)_
 
 ### Mitigants
 - **Unavailable.** No mitigants recorded. _(Unavailable information)_
 
 ### Contradictions between sources
 - Management's oat-snack SAM ($6.5B) exceeds the third-party estimate of category sales ($5.1B). [E37] _(Analyst interpretation)_
-- The deck claims 45% of customers buy again within 90 days; the workbook shows 17,980 repeat customers out of 58,000 active in FY2025. [E50] _(Analyst interpretation)_
-- Sources disagree on active_customers for FY2025: 62000 (presentation, COM-FG1), 58000 (data_room, INT-LF10). [E51] _(Analyst calculation, source_verified)_
-- Sources disagree on revenue for FY2025: 4200000 (presentation, FIN-FG1), 3600000 (data_room, INT-LF16). [E77] _(Analyst calculation, source_verified)_
+- The deck claims 45% of customers buy again within 90 days; the workbook shows 17,980 repeat customers out of 58,000 active in FY2025. [E49] _(Analyst interpretation)_
+- Sources disagree on active_customers for FY2025: 62000 (presentation, COM-FG1), 58000 (data_room, INT-LF10). [E50] _(Analyst calculation, source_verified)_
+- Sources disagree on revenue for FY2025: 4200000 (presentation, FIN-FG1), 3600000 (data_room, INT-LF16). [E76] _(Analyst calculation, source_verified)_
 
 ### Red-team objections
-- In-period gross profit per customer is 0.93x acquisition cost: acquisition does not yet pay back. [E97] _(Analyst interpretation)_
-- Price-led demand plus a competitor's 10% price cut threatens retention and margin. [E98] _(Analyst interpretation)_
-- Survey sample may be biased toward loyal customers. [E99] _(Hypothesis)_
-- COM-F1 is a high-importance finding supported by a single source segment. [E100] _(Analyst interpretation)_
-- MKT-C1 is unresolved; conclusions relying on the affected figures are unsafe. [E101] _(Analyst interpretation)_
-- COM-C1 is unresolved; conclusions relying on the affected figures are unsafe. [E102] _(Analyst interpretation)_
-- COM-C2 is unresolved; conclusions relying on the affected figures are unsafe. [E103] _(Analyst interpretation)_
-- FIN-C1 is unresolved; conclusions relying on the affected figures are unsafe. [E104] _(Analyst interpretation)_
+- In-period gross profit per customer is 0.93x acquisition cost: acquisition does not yet pay back. [E96] _(Analyst interpretation)_
+- Price-led demand plus a competitor's 10% price cut threatens retention and margin. [E97] _(Analyst interpretation)_
+- Survey sample may be biased toward loyal customers. [E98] _(Hypothesis)_
+- COM-F1 is a high-importance finding supported by a single source segment. [E99] _(Analyst interpretation)_
+- MKT-C1 is unresolved; conclusions relying on the affected figures are unsafe. [E100] _(Analyst interpretation)_
+- COM-C1 is unresolved; conclusions relying on the affected figures are unsafe. [E101] _(Analyst interpretation)_
+- COM-C2 is unresolved; conclusions relying on the affected figures are unsafe. [E102] _(Analyst interpretation)_
+- FIN-C1 is unresolved; conclusions relying on the affected figures are unsafe. [E103] _(Analyst interpretation)_
 
 ### Consumer risks
 - Complaint theme 'value_pricing': 2 negative of 2 records mentioning it (2 authors; platforms {'reddit': 1, 'amazon': 1}). [C3] _(Analyst interpretation)_
@@ -355,37 +357,37 @@ _Blended CAC (all marketing ÷ all new customers) is not paid CAC. In-period gro
 
 ## 14. Investment Thesis and Counter-Thesis
 ### Thesis
-- Real demand: the customer base doubled in FY2025. [E110] _(Analyst interpretation)_
-- Gross margin of 45.0% gives room to fund retail expansion if acquisition costs fall. [E111] _(Analyst interpretation)_
-- Growing brand with healthy gross margin, but unit economics after marketing are negative and the deck overstates traction. [E112] _(Analyst interpretation)_
+- Real demand: the customer base doubled in FY2025. [E106] _(Analyst interpretation)_
+- Gross margin of 45.0% gives room to fund retail expansion if acquisition costs fall. [E107] _(Analyst interpretation)_
+- Growing brand with healthy gross margin, but unit economics after marketing are negative and the deck overstates traction. [E108] _(Analyst interpretation)_
 
 ### Counter-thesis (objections and high risks)
-- Critical information missing: Current cash balance: The data room does not provide: Current cash balance. [E95] _(Analyst interpretation)_
-- Critical information missing: Deal-breaker check not possible: less than six months of cash runway: The data room does not provide: Deal-breaker check not possible: less than six months of cash runway. [E96] _(Analyst interpretation)_
-- In-period gross profit per customer is 0.93x acquisition cost: acquisition does not yet pay back. [E97] _(Analyst interpretation)_
-- Price-led demand plus a competitor's 10% price cut threatens retention and margin. [E98] _(Analyst interpretation)_
-- Survey sample may be biased toward loyal customers. [E99] _(Hypothesis)_
-- COM-F1 is a high-importance finding supported by a single source segment. [E100] _(Analyst interpretation)_
-- MKT-C1 is unresolved; conclusions relying on the affected figures are unsafe. [E101] _(Analyst interpretation)_
-- COM-C1 is unresolved; conclusions relying on the affected figures are unsafe. [E102] _(Analyst interpretation)_
+- Critical information missing: Current cash balance: The data room does not provide: Current cash balance. [E94] _(Analyst interpretation)_
+- Critical information missing: Deal-breaker check not possible: less than six months of cash runway: The data room does not provide: Deal-breaker check not possible: less than six months of cash runway. [E95] _(Analyst interpretation)_
+- In-period gross profit per customer is 0.93x acquisition cost: acquisition does not yet pay back. [E96] _(Analyst interpretation)_
+- Price-led demand plus a competitor's 10% price cut threatens retention and margin. [E97] _(Analyst interpretation)_
+- Survey sample may be biased toward loyal customers. [E98] _(Hypothesis)_
+- COM-F1 is a high-importance finding supported by a single source segment. [E99] _(Analyst interpretation)_
+- MKT-C1 is unresolved; conclusions relying on the affected figures are unsafe. [E100] _(Analyst interpretation)_
+- COM-C1 is unresolved; conclusions relying on the affected figures are unsafe. [E101] _(Analyst interpretation)_
 
 ### Responses to objections
-- Agreed: the only independent source sizes oat-based snack sales lower, at $5.1B. [E114] _(Management claim, source_verified)_
-- Retention will improve after the round. [E115] _(Hypothesis)_
+- Agreed: the only independent source sizes oat-based snack sales lower, at $5.1B. [E110] _(Management claim, source_verified)_
+- Retention will improve after the round. [E111] _(Hypothesis)_
 
 ### What must be proven before investing
 - Revenue split by channel: DTC and grocery have different margins. [E31] _(Unavailable information)_
 - Revenue split by channel (DTC / retail / marketplace): Required by the Consumer brands (DTC, omnichannel and CPG) playbook (Company and business-model assessment). Not found in any of the 4 data-room documents searched. [E32] _(Unavailable information)_
-- Market size from a source other than management: Required by the Consumer brands (DTC, omnichannel and CPG) playbook (Market and category diligence). [E38] _(Unavailable information)_
-- Competitor share and pricing data: Positioning claims are unverified without market data. [E42] _(Unavailable information)_
-- Cash balance and monthly burn: Runway cannot be assessed. [E78] _(Unavailable information)_
-- Current cash balance: Required by the Consumer brands (DTC, omnichannel and CPG) playbook (Financial diligence). Not found in any of the 4 data-room documents searched. [E79] _(Unavailable information)_
-- Monthly net burn: Required by the Consumer brands (DTC, omnichannel and CPG) playbook (Financial diligence). Not found in any of the 4 data-room documents searched. [E80] _(Unavailable information)_
-- Founder references and background checks: Bios are self-reported. [E85] _(Unavailable information)_
-- Deal-breaker check not possible: less than six months of cash runway: The playbook check 'Less than six months of cash runway' (runway_months < 6) could not be performed; missing: the required figures are not in the data room. [E86] _(Unavailable information)_
+- Competitor share and pricing data: Positioning claims are unverified without market data. [E41] _(Unavailable information)_
+- Cash balance and monthly burn: Runway cannot be assessed. [E77] _(Unavailable information)_
+- Current cash balance: Required by the Consumer brands (DTC, omnichannel and CPG) playbook (Financial diligence). Not found in any of the 4 data-room documents searched. [E78] _(Unavailable information)_
+- Monthly net burn: Required by the Consumer brands (DTC, omnichannel and CPG) playbook (Financial diligence). Not found in any of the 4 data-room documents searched. [E79] _(Unavailable information)_
+- Founder references and background checks: Bios are self-reported. [E84] _(Unavailable information)_
+- Deal-breaker check not possible: less than six months of cash runway: The playbook check 'Less than six months of cash runway' (runway_months < 6) could not be performed; missing: the required figures are not in the data room. [E85] _(Unavailable information)_
 - Current cash balance — Provide: Current cash balance. [Q1] _(Unavailable information)_
 - Reported revenue — Explain the discrepancy between the company's own materials and better-sourced evidence for: Reported revenue. [Q2] _(Unavailable information)_
 - Monthly net burn — Provide: Monthly net burn. [Q3] _(Unavailable information)_
+- Founder backgrounds verified independently (not only self-reported) — Provide a primary record or independent evidence that verifies: Founder backgrounds verified independently (not only self-reported). [Q4] _(Unavailable information)_
 
 
 ## 15. Investment Recommendation
@@ -395,7 +397,7 @@ Basis (rules, not model judgement):
 - Diligence workflow recommendation: FURTHER DILIGENCE REQUIRED
 - Capped by: Decision-critical information missing: Current cash balance (GAP-financial-cash)
 - Capped by: Decision-critical information missing: Deal-breaker check not possible: less than six months of cash runway (GAP-check-short_runway)
-- Capped by: 7 distinct unresolved high-severity issues; more than 3 cannot credibly be handled as investment conditions
+- Capped by: 10 distinct unresolved high-severity issues; more than 3 cannot credibly be handled as investment conditions
 - Capped by: High-severity issue: Single co-packer dependency: All production depends on PackRight Foods under an annually renewing contract. (RISK-R1)
 - Capped by: High-severity issue: In-period gross profit per customer below acquisition cost: period_gp_per_customer_to_cac for FY2025 is 0.93. (M-period_gp_per_customer_to_cac-FY2025)
 - Capped by: High-severity issue: Negative contribution after marketing and fulfilment: contribution_margin for FY2025 is -0.0300. (M-contribution_margin-FY2025)
@@ -403,6 +405,9 @@ Basis (rules, not model judgement):
 - Capped by: High-severity issue: Unresolved source conflict: The deck claims 45% of customers buy again within 90 days; the workbook shows 17,980 repeat customers out of 58,000 active in FY2025. (COM-C1)
 - Capped by: High-severity issue: Unresolved source conflict: Sources disagree on active_customers for FY2025: 62000 (presentation, COM-FG1), 58000 (data_room, INT-LF10). (COM-C2)
 - Capped by: High-severity issue: Unresolved source conflict: Sources disagree on revenue for FY2025: 4200000 (presentation, FIN-FG1), 3600000 (data_room, INT-LF16). (FIN-C1)
+- Capped by: High-severity issue: Red-team objection: MKT-S1 (TAM) is a management estimate. The analyst's bottom-up TAM (market model 'default' v1) is 100,800,000 USD, so the claim is 377.0x t… (MKT-S1)
+- Capped by: High-severity issue: Red-team objection: MKT-S2 (SAM) is a management estimate. The analyst's bottom-up SAM (market model 'default' v1) is 40,320,000 USD, so the claim is 161.2x th… (MKT-S2)
+- Capped by: High-severity issue: Red-team objection: MKT-S3 (SAM) is a management estimate. The analyst's bottom-up SAM (market model 'default' v1) is 40,320,000 USD, so the claim is 126.5x th… (MKT-S3)
 - Consumer intelligence is SYNTHETIC demo data and carries no weight in this decision.
 
 Conditions:
@@ -415,8 +420,8 @@ Conditions:
 - Provide the inputs for runway_months so that the 'Less than six months of cash runway' check can be run. (GAP-check-short_runway)
 
 ### Recommendation and rationale
-- Growing brand with healthy gross margin, but unit economics after marketing are negative and the deck overstates traction. [E112] _(Analyst interpretation)_
-- Further diligence required (conviction low) [E113] _(Analyst interpretation)_
+- Growing brand with healthy gross margin, but unit economics after marketing are negative and the deck overstates traction. [E108] _(Analyst interpretation)_
+- Further diligence required (conviction low) [E109] _(Analyst interpretation)_
 
 ### Top five questions for management
 - What evidence resolves the risk 'Negative contribution after marketing (CM3) in FY2025' and what is the mitigation? [P1] _(Unavailable information)_
@@ -432,7 +437,6 @@ Conditions:
 - Founder backgrounds verified independently (not only self-reported) — Provide a primary record or independent evidence that verifies: Founder backgrounds verified independently (not only self-reported). [Q4] _(Unavailable information)_
 - Repeat or cohort retention data — Explain the discrepancy between the company's own materials and better-sourced evidence for: Repeat or cohort retention data. [Q5] _(Unavailable information)_
 - Revenue split by channel (DTC / retail / marketplace) — Provide: Revenue split by channel (DTC / retail / marketplace). [Q6] _(Unavailable information)_
-- Market size from a source other than management — Provide: Market size from a source other than management. [Q7] _(Unavailable information)_
 
 
 ## 16. Appendices
@@ -477,102 +481,110 @@ Conditions:
 | E35 | Management claim | SAM US 2024: 5,100,000,000 USD (management_estimate) | Brightleaf_customer_research_2025.docx (version 1) | ¶ 5–7 | Northfield Research (third-party category study, 2025): US oat-based snack sales were $5.1B in 2024, |
 | E36 | Management claim | Third-party data shows the oat-based snack category growing 9% a year. | Brightleaf_customer_research_2025.docx (version 1) | ¶ 5–7 | Northfield Research (third-party category study, 2025): US oat-based snack sales were $5.1B in 2024, |
 | E37 | Analyst interpretation | Management's oat-snack SAM ($6.5B) exceeds the third-party estimate of category sales ($5.1B). | Brightleaf_pitch_deck.pptx (version 1) | slide 3 | Oat-based snacks are a $6.5B SAM (management estimate). |
-| E38 | Unavailable information | Market size from a source other than management: Required by the Consumer brands (DTC, omnichannel and CPG) playbook (Market and category di | — | — |  |
-| E39 | Management claim | Oatful: Brightleaf claims to be priced 15% below Oatful with twice the protein. | Brightleaf_pitch_deck.pptx (version 1) | slide 4 | Brightleaf is priced 15% below Oatful with twice the protein per serving. |
-| E40 | Management claim | Crunchwell: Named by management as a competitor. | Brightleaf_pitch_deck.pptx (version 1) | slide 4 | Competitors include Oatful and Crunchwell. |
-| E41 | Management claim | Oatful cut prices by 10% in Q3 2025 in its two largest grocery accounts. | Brightleaf_customer_research_2025.docx (version 1) | ¶ 5–7 | Oatful cut prices by 10% in Q3 2025 in its two largest grocery accounts. |
-| E42 | Unavailable information | Competitor share and pricing data: Positioning claims are unverified without market data. | — | — |  |
-| E43 | Management claim | active_customers FY2025: 62000 (Brightleaf_pitch_deck.pptx) | Brightleaf_pitch_deck.pptx (version 1) | slide 2 | 62,000 active customers in FY2025. |
-| E44 | Verified fact | orders FY2024: 61000 (Brightleaf_financials_FY2024_FY2025.xlsx) | Brightleaf_financials_FY2024_FY2025.xlsx (version 1) | Customers!A1:C5 | 5: Orders / 61000 / 120000 |
-| E45 | Verified fact | orders FY2025: 120000 (Brightleaf_financials_FY2024_FY2025.xlsx) | Brightleaf_financials_FY2024_FY2025.xlsx (version 1) | Customers!A1:C5 | 5: Orders / 61000 / 120000 |
-| E46 | Management claim | repeat_rate FY2025: 0.45 (Brightleaf_pitch_deck.pptx) | Brightleaf_pitch_deck.pptx (version 1) | slide 2 | 45% of customers buy again within 90 days. |
-| E47 | Verified fact | Repeat customers were 17,980 of 58,000 active customers in FY2025 (31%). | Brightleaf_financials_FY2024_FY2025.xlsx (version 1) | Customers!A1:C5 | 4: Repeat customers / 8400 / 17980 |
-| E48 | Management claim | Returns and refunds were 4.1% of orders in FY2025; the top complaint is crumbled product. | Brightleaf_customer_research_2025.docx (version 1) | ¶ 1–4 | Returns and refunds were 4.1% of orders in FY2025; the top complaint is product arriving crumbled. |
-| E49 | Management claim | 38% of surveyed customers cite price as the main reason they buy. | Brightleaf_customer_research_2025.docx (version 1) | ¶ 1–4 | 38% of respondents cite price as the main reason they buy Brightleaf. |
-| E50 | Analyst interpretation | The deck claims 45% of customers buy again within 90 days; the workbook shows 17,980 repeat customers out of 58,000 active in FY2025. | Brightleaf_pitch_deck.pptx (version 1) | slide 2 | 45% of customers buy again within 90 days. |
-| E51 | Analyst calculation | Sources disagree on active_customers for FY2025: 62000 (presentation, COM-FG1), 58000 (data_room, INT-LF10). | Brightleaf_pitch_deck.pptx (version 1) | slide 2 | 62,000 active customers in FY2025. |
-| E52 | Management claim | revenue FY2025: 4.2e+06 (Brightleaf_pitch_deck.pptx) | Brightleaf_pitch_deck.pptx (version 1) | slide 2 | FY2025 revenue of $4.2M, up 180% year on year. |
-| E53 | Analyst calculation | gross_margin FY2024 = 0.4200 ((revenue - cogs) / revenue) | — | — |  |
-| E54 | Analyst calculation | contribution_margin FY2024 = -0.0667 ((revenue - cogs - fulfillment_cost - marketing_spend) / revenue) | — | — |  |
-| E55 | Analyst calculation | cac FY2024 = 24.76 (marketing_spend / new_customers) | — | — |  |
-| E56 | Analyst calculation | aov FY2024 = 24.59 (revenue / orders) | — | — |  |
-| E57 | Analyst calculation | orders_per_customer FY2024 = 2.03 (orders / active_customers) | — | — |  |
-| E58 | Analyst calculation | repeat_rate FY2024 = 0.2800 (repeat_customers / active_customers) | — | — |  |
-| E59 | Analyst calculation | marketing_to_revenue FY2024 = 0.3467 (marketing_spend / revenue) | — | — |  |
-| E60 | Analyst calculation | period_gp_per_customer FY2024 = 21.00 (aov * orders_per_customer * gross_margin) | — | — |  |
-| E61 | Analyst calculation | period_gp_per_customer_to_cac FY2024 = 0.85 (period_gp_per_customer / cac) | — | — |  |
-| E62 | Analyst calculation | cac_payback_orders FY2024 = 2.40 (cac / (aov * gross_margin)) | — | — |  |
-| E63 | Analyst calculation | gross_margin FY2025 = 0.4500 ((revenue - cogs) / revenue) | — | — |  |
-| E64 | Analyst calculation | contribution_margin FY2025 = -0.0300 ((revenue - cogs - fulfillment_cost - marketing_spend) / revenue) | — | — |  |
-| E65 | Analyst calculation | cac FY2025 = 30.00 (marketing_spend / new_customers) | — | — |  |
-| E66 | Analyst calculation | aov FY2025 = 30.00 (revenue / orders) | — | — |  |
-| E67 | Analyst calculation | orders_per_customer FY2025 = 2.07 (orders / active_customers) | — | — |  |
-| E68 | Analyst calculation | repeat_rate FY2025 = 0.3100 (repeat_customers / active_customers) | — | — |  |
-| E69 | Analyst calculation | marketing_to_revenue FY2025 = 0.3500 (marketing_spend / revenue) | — | — |  |
-| E70 | Analyst calculation | period_gp_per_customer FY2025 = 27.93 (aov * orders_per_customer * gross_margin) | — | — |  |
-| E71 | Analyst calculation | period_gp_per_customer_to_cac FY2025 = 0.93 (period_gp_per_customer / cac) | — | — |  |
-| E72 | Analyst calculation | cac_payback_orders FY2025 = 2.22 (cac / (aov * gross_margin)) | — | — |  |
-| E73 | Analyst calculation | revenue_growth FY2025 = 1.4000 (revenue[FY2025] / revenue[FY2024] - 1) | — | — |  |
-| E74 | Analyst interpretation | The deck's FY2025 revenue ($4.2M, up 180%) exceeds the workbook's 3,600,000, which implies 140% growth. | Brightleaf_pitch_deck.pptx (version 1) | slide 2 | FY2025 revenue of $4.2M, up 180% year on year. |
-| E75 | Analyst interpretation | Contribution after marketing and fulfilment was negative in FY2025 (-3.0% of revenue). | — | — |  |
-| E76 | Analyst interpretation | Gross margin was 45.0% in FY2025. | — | — |  |
-| E77 | Analyst calculation | Sources disagree on revenue for FY2025: 4200000 (presentation, FIN-FG1), 3600000 (data_room, INT-LF16). | Brightleaf_pitch_deck.pptx (version 1) | slide 2 | FY2025 revenue of $4.2M, up 180% year on year. |
-| E78 | Unavailable information | Cash balance and monthly burn: Runway cannot be assessed. | — | — |  |
-| E79 | Unavailable information | Current cash balance: Required by the Consumer brands (DTC, omnichannel and CPG) playbook (Financial diligence). Not found in any of the 4 d | — | — |  |
-| E80 | Unavailable information | Monthly net burn: Required by the Consumer brands (DTC, omnichannel and CPG) playbook (Financial diligence). Not found in any of the 4 data- | — | — |  |
-| E81 | Management claim | Maya Chen (CEO): Eight years as snacks category manager at FreshMart. | Brightleaf_founder_bios.docx (version 1) | ¶ 1–3 | Maya Chen (CEO) spent eight years as snacks category manager at FreshMart, a regional grocery chain. |
-| E82 | Management claim | Daniel Okafor (COO): Six years running operations at PackRight Foods. | Brightleaf_founder_bios.docx (version 1) | ¶ 1–3 | Daniel Okafor (COO) spent six years running operations at PackRight Foods, a contract manufacturer. |
-| E83 | Analyst interpretation | The CEO's category-management background is relevant to grocery expansion. | Brightleaf_founder_bios.docx (version 1) | ¶ 1–3 | Maya Chen (CEO) spent eight years as snacks category manager at FreshMart, a regional grocery chain. |
-| E84 | Management claim | The COO previously ran operations at PackRight Foods, the company's sole co-packer. | Brightleaf_founder_bios.docx (version 1) | ¶ 1–3 | Daniel Okafor (COO) spent six years running operations at PackRight Foods, a contract manufacturer. |
-| E85 | Unavailable information | Founder references and background checks: Bios are self-reported. | — | — |  |
-| E86 | Unavailable information | Deal-breaker check not possible: less than six months of cash runway: The playbook check 'Less than six months of cash runway' (runway_month | — | — |  |
-| E87 | Analyst interpretation | Single co-packer dependency: All production depends on PackRight Foods under an annually renewing contract. | Brightleaf_founder_bios.docx (version 1) | ¶ 4–6 | All Brightleaf products are manufactured by a single co-packer, PackRight Foods, under a contract th |
-| E88 | Analyst interpretation | Price competition: A competitor cut prices by 10% while customers report buying mainly on price. | Brightleaf_customer_research_2025.docx (version 1) | ¶ 5–7 | Oatful cut prices by 10% in Q3 2025 in its two largest grocery accounts. |
-| E89 | Analyst interpretation | Traction overstated in the deck: Deck revenue and customer counts exceed the financial workbook. | — | — |  |
-| E90 | Analyst interpretation | In-period gross profit per customer below acquisition cost: In-period gross profit per customer below acquisition cost: period_gp_per_custom | — | — |  |
-| E91 | Analyst interpretation | Negative contribution after marketing and fulfilment: Negative contribution after marketing and fulfilment: contribution_margin for FY2025 i | — | — |  |
-| E92 | Analyst interpretation | Unresolved contradiction MKT-C1: Sources disagree and the discrepancy is unexplained: Management's oat-snack SAM ($6.5B) exceeds the third-p | Brightleaf_pitch_deck.pptx (version 1) | slide 3 | Oat-based snacks are a $6.5B SAM (management estimate). |
-| E93 | Analyst interpretation | Unresolved contradiction COM-C1: Sources disagree and the discrepancy is unexplained: The deck claims 45% of customers buy again within 90 d | Brightleaf_pitch_deck.pptx (version 1) | slide 2 | 45% of customers buy again within 90 days. |
-| E94 | Analyst interpretation | Unresolved contradiction COM-C2: Sources disagree and the discrepancy is unexplained: Sources disagree on active_customers for FY2025: 62000 | Brightleaf_pitch_deck.pptx (version 1) | slide 2 | 62,000 active customers in FY2025. |
-| E95 | Analyst interpretation | Critical information missing: Current cash balance: The data room does not provide: Current cash balance. | — | — |  |
-| E96 | Analyst interpretation | Critical information missing: Deal-breaker check not possible: less than six months of cash runway: The data room does not provide: Deal-bre | — | — |  |
-| E97 | Analyst interpretation | In-period gross profit per customer is 0.93x acquisition cost: acquisition does not yet pay back. | — | — |  |
-| E98 | Analyst interpretation | Price-led demand plus a competitor's 10% price cut threatens retention and margin. | Brightleaf_customer_research_2025.docx (version 1) | ¶ 1–4 | 38% of respondents cite price as the main reason they buy Brightleaf. |
-| E99 | Hypothesis | Survey sample may be biased toward loyal customers. | — | — |  |
-| E100 | Analyst interpretation | COM-F1 is a high-importance finding supported by a single source segment. | — | — |  |
-| E101 | Analyst interpretation | MKT-C1 is unresolved; conclusions relying on the affected figures are unsafe. | — | — |  |
-| E102 | Analyst interpretation | COM-C1 is unresolved; conclusions relying on the affected figures are unsafe. | — | — |  |
-| E103 | Analyst interpretation | COM-C2 is unresolved; conclusions relying on the affected figures are unsafe. | — | — |  |
-| E104 | Analyst interpretation | FIN-C1 is unresolved; conclusions relying on the affected figures are unsafe. | — | — |  |
-| E105 | Analyst interpretation | Critical information is missing (Current cash balance); the decision cannot rely on it. | — | — |  |
-| E106 | Analyst interpretation | Critical information is missing (Deal-breaker check not possible: less than six months of cash runway); the decision cannot rely on it. | — | — |  |
-| E107 | Analyst interpretation | MKT-S1 (TAM) is a management estimate with no independent source. | — | — |  |
-| E108 | Analyst interpretation | MKT-S2 (SAM) is a management estimate with no independent source. | — | — |  |
-| E109 | Analyst interpretation | MKT-S3 (SAM) is a management estimate with no independent source. | — | — |  |
-| E110 | Analyst interpretation | Real demand: the customer base doubled in FY2025. | Brightleaf_financials_FY2024_FY2025.xlsx (version 1) | Customers!A1:C5 | 2: New customers / 21000 / 42000 |
-| E111 | Analyst interpretation | Gross margin of 45.0% gives room to fund retail expansion if acquisition costs fall. | — | — |  |
-| E112 | Analyst interpretation | Growing brand with healthy gross margin, but unit economics after marketing are negative and the deck overstates traction. | — | — |  |
-| E113 | Analyst interpretation | Further diligence required (conviction low) | — | — |  |
-| E114 | Management claim | Agreed: the only independent source sizes oat-based snack sales lower, at $5.1B. | Brightleaf_customer_research_2025.docx (version 1) | ¶ 5–7 | Northfield Research (third-party category study, 2025): US oat-based snack sales were $5.1B in 2024, |
-| E115 | Hypothesis | Retention will improve after the round. | — | — |  |
-| F1 | Management claim | cogs FY ending 2024-03-31: 870000 USD (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!B3 | COGS (USD) / FY2024 / 870000 |
-| F2 | Management claim | gross_profit FY ending 2025-03-31: 1620000 USD (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!C4 | Gross profit (USD) / FY2025 / 1620000 |
-| F3 | Management claim | net_income FY ending 2025-03-31: -910000 USD (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!C7 | Net income (USD) / FY2025 / -910000 |
-| F4 | Management claim | fulfilment FY ending 2024-03-31: 210000 USD (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!B6 | Fulfilment cost (USD) / FY2024 / 210000 |
-| F5 | Management claim | net_income FY ending 2024-03-31: -640000 USD (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!B7 | Net income (USD) / FY2024 / -640000 |
-| F6 | Management claim | repeat_customers FY ending 2024-03-31: 8400  (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | Customers!B4 | Repeat customers / FY2024 / 8400 |
-| F7 | Management claim | active_customers FY ending 2025-03-31: 58000  (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | Customers!C3 | Active customers / FY2025 / 58000 |
-| F8 | Management claim | marketing FY ending 2025-03-31: 1260000 USD (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!C5 | Marketing spend (USD) / FY2025 / 1260000 |
-| F9 | Management claim | repeat_customers FY ending 2025-03-31: 17980  (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | Customers!C4 | Repeat customers / FY2025 / 17980 |
-| F10 | Management claim | net_revenue FY ending 2025-03-31: 3600000 USD (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!C2 | Revenue (USD) / FY2025 / 3600000 |
-| F11 | Management claim | active_customers FY ending 2024-03-31: 30000  (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | Customers!B3 | Active customers / FY2024 / 30000 |
-| F12 | Management claim | gross_profit FY ending 2024-03-31: 630000 USD (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!B4 | Gross profit (USD) / FY2024 / 630000 |
-| F13 | Management claim | new_customers FY ending 2025-03-31: 42000  (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | Customers!C2 | New customers / FY2025 / 42000 |
-| F14 | Management claim | new_customers FY ending 2024-03-31: 21000  (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | Customers!B2 | New customers / FY2024 / 21000 |
-| F15 | Management claim | net_revenue FY ending 2024-03-31: 1500000 USD (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!B2 | Revenue (USD) / FY2024 / 1500000 |
-| F16 | Management claim | marketing FY ending 2024-03-31: 520000 USD (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!B5 | Marketing spend (USD) / FY2024 / 520000 |
-| F17 | Management claim | cogs FY ending 2025-03-31: 1980000 USD (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!C3 | COGS (USD) / FY2025 / 1980000 |
-| F18 | Management claim | fulfilment FY ending 2025-03-31: 468000 USD (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!C6 | Fulfilment cost (USD) / FY2025 / 468000 |
+| E38 | Management claim | Oatful: Brightleaf claims to be priced 15% below Oatful with twice the protein. | Brightleaf_pitch_deck.pptx (version 1) | slide 4 | Brightleaf is priced 15% below Oatful with twice the protein per serving. |
+| E39 | Management claim | Crunchwell: Named by management as a competitor. | Brightleaf_pitch_deck.pptx (version 1) | slide 4 | Competitors include Oatful and Crunchwell. |
+| E40 | Management claim | Oatful cut prices by 10% in Q3 2025 in its two largest grocery accounts. | Brightleaf_customer_research_2025.docx (version 1) | ¶ 5–7 | Oatful cut prices by 10% in Q3 2025 in its two largest grocery accounts. |
+| E41 | Unavailable information | Competitor share and pricing data: Positioning claims are unverified without market data. | — | — |  |
+| E42 | Management claim | active_customers FY2025: 62000 (Brightleaf_pitch_deck.pptx) | Brightleaf_pitch_deck.pptx (version 1) | slide 2 | 62,000 active customers in FY2025. |
+| E43 | Verified fact | orders FY2024: 61000 (Brightleaf_financials_FY2024_FY2025.xlsx) | Brightleaf_financials_FY2024_FY2025.xlsx (version 1) | Customers!A1:C5 | 5: Orders / 61000 / 120000 |
+| E44 | Verified fact | orders FY2025: 120000 (Brightleaf_financials_FY2024_FY2025.xlsx) | Brightleaf_financials_FY2024_FY2025.xlsx (version 1) | Customers!A1:C5 | 5: Orders / 61000 / 120000 |
+| E45 | Management claim | repeat_rate FY2025: 0.45 (Brightleaf_pitch_deck.pptx) | Brightleaf_pitch_deck.pptx (version 1) | slide 2 | 45% of customers buy again within 90 days. |
+| E46 | Verified fact | Repeat customers were 17,980 of 58,000 active customers in FY2025 (31%). | Brightleaf_financials_FY2024_FY2025.xlsx (version 1) | Customers!A1:C5 | 4: Repeat customers / 8400 / 17980 |
+| E47 | Management claim | Returns and refunds were 4.1% of orders in FY2025; the top complaint is crumbled product. | Brightleaf_customer_research_2025.docx (version 1) | ¶ 1–4 | Returns and refunds were 4.1% of orders in FY2025; the top complaint is product arriving crumbled. |
+| E48 | Management claim | 38% of surveyed customers cite price as the main reason they buy. | Brightleaf_customer_research_2025.docx (version 1) | ¶ 1–4 | 38% of respondents cite price as the main reason they buy Brightleaf. |
+| E49 | Analyst interpretation | The deck claims 45% of customers buy again within 90 days; the workbook shows 17,980 repeat customers out of 58,000 active in FY2025. | Brightleaf_pitch_deck.pptx (version 1) | slide 2 | 45% of customers buy again within 90 days. |
+| E50 | Analyst calculation | Sources disagree on active_customers for FY2025: 62000 (presentation, COM-FG1), 58000 (data_room, INT-LF10). | Brightleaf_pitch_deck.pptx (version 1) | slide 2 | 62,000 active customers in FY2025. |
+| E51 | Management claim | revenue FY2025: 4.2e+06 (Brightleaf_pitch_deck.pptx) | Brightleaf_pitch_deck.pptx (version 1) | slide 2 | FY2025 revenue of $4.2M, up 180% year on year. |
+| E52 | Analyst calculation | gross_margin FY2024 = 0.4200 ((revenue - cogs) / revenue) | — | — |  |
+| E53 | Analyst calculation | contribution_margin FY2024 = -0.0667 ((revenue - cogs - fulfillment_cost - marketing_spend) / revenue) | — | — |  |
+| E54 | Analyst calculation | cac FY2024 = 24.76 (marketing_spend / new_customers) | — | — |  |
+| E55 | Analyst calculation | aov FY2024 = 24.59 (revenue / orders) | — | — |  |
+| E56 | Analyst calculation | orders_per_customer FY2024 = 2.03 (orders / active_customers) | — | — |  |
+| E57 | Analyst calculation | repeat_rate FY2024 = 0.2800 (repeat_customers / active_customers) | — | — |  |
+| E58 | Analyst calculation | marketing_to_revenue FY2024 = 0.3467 (marketing_spend / revenue) | — | — |  |
+| E59 | Analyst calculation | period_gp_per_customer FY2024 = 21.00 (aov * orders_per_customer * gross_margin) | — | — |  |
+| E60 | Analyst calculation | period_gp_per_customer_to_cac FY2024 = 0.85 (period_gp_per_customer / cac) | — | — |  |
+| E61 | Analyst calculation | cac_payback_orders FY2024 = 2.40 (cac / (aov * gross_margin)) | — | — |  |
+| E62 | Analyst calculation | gross_margin FY2025 = 0.4500 ((revenue - cogs) / revenue) | — | — |  |
+| E63 | Analyst calculation | contribution_margin FY2025 = -0.0300 ((revenue - cogs - fulfillment_cost - marketing_spend) / revenue) | — | — |  |
+| E64 | Analyst calculation | cac FY2025 = 30.00 (marketing_spend / new_customers) | — | — |  |
+| E65 | Analyst calculation | aov FY2025 = 30.00 (revenue / orders) | — | — |  |
+| E66 | Analyst calculation | orders_per_customer FY2025 = 2.07 (orders / active_customers) | — | — |  |
+| E67 | Analyst calculation | repeat_rate FY2025 = 0.3100 (repeat_customers / active_customers) | — | — |  |
+| E68 | Analyst calculation | marketing_to_revenue FY2025 = 0.3500 (marketing_spend / revenue) | — | — |  |
+| E69 | Analyst calculation | period_gp_per_customer FY2025 = 27.93 (aov * orders_per_customer * gross_margin) | — | — |  |
+| E70 | Analyst calculation | period_gp_per_customer_to_cac FY2025 = 0.93 (period_gp_per_customer / cac) | — | — |  |
+| E71 | Analyst calculation | cac_payback_orders FY2025 = 2.22 (cac / (aov * gross_margin)) | — | — |  |
+| E72 | Analyst calculation | revenue_growth FY2025 = 1.4000 (revenue[FY2025] / revenue[FY2024] - 1) | — | — |  |
+| E73 | Analyst interpretation | The deck's FY2025 revenue ($4.2M, up 180%) exceeds the workbook's 3,600,000, which implies 140% growth. | Brightleaf_pitch_deck.pptx (version 1) | slide 2 | FY2025 revenue of $4.2M, up 180% year on year. |
+| E74 | Analyst interpretation | Contribution after marketing and fulfilment was negative in FY2025 (-3.0% of revenue). | — | — |  |
+| E75 | Analyst interpretation | Gross margin was 45.0% in FY2025. | — | — |  |
+| E76 | Analyst calculation | Sources disagree on revenue for FY2025: 4200000 (presentation, FIN-FG1), 3600000 (data_room, INT-LF16). | Brightleaf_pitch_deck.pptx (version 1) | slide 2 | FY2025 revenue of $4.2M, up 180% year on year. |
+| E77 | Unavailable information | Cash balance and monthly burn: Runway cannot be assessed. | — | — |  |
+| E78 | Unavailable information | Current cash balance: Required by the Consumer brands (DTC, omnichannel and CPG) playbook (Financial diligence). Not found in any of the 4 d | — | — |  |
+| E79 | Unavailable information | Monthly net burn: Required by the Consumer brands (DTC, omnichannel and CPG) playbook (Financial diligence). Not found in any of the 4 data- | — | — |  |
+| E80 | Management claim | Maya Chen (CEO): Eight years as snacks category manager at FreshMart. | Brightleaf_founder_bios.docx (version 1) | ¶ 1–3 | Maya Chen (CEO) spent eight years as snacks category manager at FreshMart, a regional grocery chain. |
+| E81 | Management claim | Daniel Okafor (COO): Six years running operations at PackRight Foods. | Brightleaf_founder_bios.docx (version 1) | ¶ 1–3 | Daniel Okafor (COO) spent six years running operations at PackRight Foods, a contract manufacturer. |
+| E82 | Analyst interpretation | The CEO's category-management background is relevant to grocery expansion. | Brightleaf_founder_bios.docx (version 1) | ¶ 1–3 | Maya Chen (CEO) spent eight years as snacks category manager at FreshMart, a regional grocery chain. |
+| E83 | Management claim | The COO previously ran operations at PackRight Foods, the company's sole co-packer. | Brightleaf_founder_bios.docx (version 1) | ¶ 1–3 | Daniel Okafor (COO) spent six years running operations at PackRight Foods, a contract manufacturer. |
+| E84 | Unavailable information | Founder references and background checks: Bios are self-reported. | — | — |  |
+| E85 | Unavailable information | Deal-breaker check not possible: less than six months of cash runway: The playbook check 'Less than six months of cash runway' (runway_month | — | — |  |
+| E86 | Analyst interpretation | Single co-packer dependency: All production depends on PackRight Foods under an annually renewing contract. | Brightleaf_founder_bios.docx (version 1) | ¶ 4–6 | All Brightleaf products are manufactured by a single co-packer, PackRight Foods, under a contract th |
+| E87 | Analyst interpretation | Price competition: A competitor cut prices by 10% while customers report buying mainly on price. | Brightleaf_customer_research_2025.docx (version 1) | ¶ 5–7 | Oatful cut prices by 10% in Q3 2025 in its two largest grocery accounts. |
+| E88 | Analyst interpretation | Traction overstated in the deck: Deck revenue and customer counts exceed the financial workbook. | — | — |  |
+| E89 | Analyst interpretation | In-period gross profit per customer below acquisition cost: In-period gross profit per customer below acquisition cost: period_gp_per_custom | — | — |  |
+| E90 | Analyst interpretation | Negative contribution after marketing and fulfilment: Negative contribution after marketing and fulfilment: contribution_margin for FY2025 i | — | — |  |
+| E91 | Analyst interpretation | Unresolved contradiction MKT-C1: Sources disagree and the discrepancy is unexplained: Management's oat-snack SAM ($6.5B) exceeds the third-p | Brightleaf_pitch_deck.pptx (version 1) | slide 3 | Oat-based snacks are a $6.5B SAM (management estimate). |
+| E92 | Analyst interpretation | Unresolved contradiction COM-C1: Sources disagree and the discrepancy is unexplained: The deck claims 45% of customers buy again within 90 d | Brightleaf_pitch_deck.pptx (version 1) | slide 2 | 45% of customers buy again within 90 days. |
+| E93 | Analyst interpretation | Unresolved contradiction COM-C2: Sources disagree and the discrepancy is unexplained: Sources disagree on active_customers for FY2025: 62000 | Brightleaf_pitch_deck.pptx (version 1) | slide 2 | 62,000 active customers in FY2025. |
+| E94 | Analyst interpretation | Critical information missing: Current cash balance: The data room does not provide: Current cash balance. | — | — |  |
+| E95 | Analyst interpretation | Critical information missing: Deal-breaker check not possible: less than six months of cash runway: The data room does not provide: Deal-bre | — | — |  |
+| E96 | Analyst interpretation | In-period gross profit per customer is 0.93x acquisition cost: acquisition does not yet pay back. | — | — |  |
+| E97 | Analyst interpretation | Price-led demand plus a competitor's 10% price cut threatens retention and margin. | Brightleaf_customer_research_2025.docx (version 1) | ¶ 1–4 | 38% of respondents cite price as the main reason they buy Brightleaf. |
+| E98 | Hypothesis | Survey sample may be biased toward loyal customers. | — | — |  |
+| E99 | Analyst interpretation | COM-F1 is a high-importance finding supported by a single source segment. | — | — |  |
+| E100 | Analyst interpretation | MKT-C1 is unresolved; conclusions relying on the affected figures are unsafe. | — | — |  |
+| E101 | Analyst interpretation | COM-C1 is unresolved; conclusions relying on the affected figures are unsafe. | — | — |  |
+| E102 | Analyst interpretation | COM-C2 is unresolved; conclusions relying on the affected figures are unsafe. | — | — |  |
+| E103 | Analyst interpretation | FIN-C1 is unresolved; conclusions relying on the affected figures are unsafe. | — | — |  |
+| E104 | Analyst interpretation | Critical information is missing (Current cash balance); the decision cannot rely on it. | — | — |  |
+| E105 | Analyst interpretation | Critical information is missing (Deal-breaker check not possible: less than six months of cash runway); the decision cannot rely on it. | — | — |  |
+| E106 | Analyst interpretation | Real demand: the customer base doubled in FY2025. | Brightleaf_financials_FY2024_FY2025.xlsx (version 1) | Customers!A1:C5 | 2: New customers / 21000 / 42000 |
+| E107 | Analyst interpretation | Gross margin of 45.0% gives room to fund retail expansion if acquisition costs fall. | — | — |  |
+| E108 | Analyst interpretation | Growing brand with healthy gross margin, but unit economics after marketing are negative and the deck overstates traction. | — | — |  |
+| E109 | Analyst interpretation | Further diligence required (conviction low) | — | — |  |
+| E110 | Management claim | Agreed: the only independent source sizes oat-based snack sales lower, at $5.1B. | Brightleaf_customer_research_2025.docx (version 1) | ¶ 5–7 | Northfield Research (third-party category study, 2025): US oat-based snack sales were $5.1B in 2024, |
+| E111 | Hypothesis | Retention will improve after the round. | — | — |  |
+| E112 | Third-party claim | Market model 'default' v1: segments[0].units (basis: third party; source as stated by the analyst: Synthetic category study 2025) | — | — |  |
+| E113 | Analyst interpretation | Market model 'default' v1: segments[0].average_price (basis: data room analysis; source as stated by the analyst: Data-room price list) | — | — |  |
+| E114 | Third-party claim | Market model 'default' v1: segments[0].addressable_share (basis: third party; source as stated by the analyst: Synthetic survey) | — | — |  |
+| E115 | Third-party claim | Market model 'default' v1: segments[0].purchases_per_year (basis: third party; source as stated by the analyst: Synthetic panel) | — | — |  |
+| E116 | Analyst assumption | Market model 'default' v1: obtainable_share (basis: analyst assumption; source as stated by the analyst: Acceptance case assumption) | — | — |  |
+| E117 | Third-party claim | Market model 'default' v1: serviceable_filters[0].share (basis: third party; source as stated by the analyst: Synthetic channel study) | — | — |  |
+| E118 | Analyst calculation | Bottom-up TAM (market model 'default' v1): 100,800,000 USD | — | — |  |
+| E119 | Analyst calculation | Bottom-up SAM (market model 'default' v1): 40,320,000 USD | — | — |  |
+| E120 | Analyst calculation | Bottom-up SOM (market model 'default' v1): 2,016,000 USD | — | — |  |
+| E121 | Analyst interpretation | MKT-S1 (TAM) is a management estimate. The analyst's bottom-up TAM (market model 'default' v1) is 100,800,000 USD, so the claim is 377.0x th | — | — |  |
+| E122 | Analyst interpretation | MKT-S2 (SAM) is a management estimate. The analyst's bottom-up SAM (market model 'default' v1) is 40,320,000 USD, so the claim is 161.2x the | — | — |  |
+| E123 | Analyst interpretation | MKT-S3 (SAM) is a management estimate. The analyst's bottom-up SAM (market model 'default' v1) is 40,320,000 USD, so the claim is 126.5x the | — | — |  |
+| F1 | Management claim | repeat_customers FY ending 2024-03-31: 8400  (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | Customers!B4 | Repeat customers / FY2024 / 8400 |
+| F2 | Management claim | new_customers FY ending 2024-03-31: 21000  (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | Customers!B2 | New customers / FY2024 / 21000 |
+| F3 | Management claim | active_customers FY ending 2025-03-31: 58000  (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | Customers!C3 | Active customers / FY2025 / 58000 |
+| F4 | Management claim | net_revenue FY ending 2025-03-31: 3600000 USD (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!C2 | Revenue (USD) / FY2025 / 3600000 |
+| F5 | Management claim | gross_profit FY ending 2024-03-31: 630000 USD (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!B4 | Gross profit (USD) / FY2024 / 630000 |
+| F6 | Management claim | fulfilment FY ending 2025-03-31: 468000 USD (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!C6 | Fulfilment cost (USD) / FY2025 / 468000 |
+| F7 | Management claim | net_revenue FY ending 2024-03-31: 1500000 USD (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!B2 | Revenue (USD) / FY2024 / 1500000 |
+| F8 | Management claim | repeat_customers FY ending 2025-03-31: 17980  (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | Customers!C4 | Repeat customers / FY2025 / 17980 |
+| F9 | Management claim | marketing FY ending 2024-03-31: 520000 USD (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!B5 | Marketing spend (USD) / FY2024 / 520000 |
+| F10 | Management claim | new_customers FY ending 2025-03-31: 42000  (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | Customers!C2 | New customers / FY2025 / 42000 |
+| F11 | Management claim | net_income FY ending 2024-03-31: -640000 USD (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!B7 | Net income (USD) / FY2024 / -640000 |
+| F12 | Management claim | fulfilment FY ending 2024-03-31: 210000 USD (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!B6 | Fulfilment cost (USD) / FY2024 / 210000 |
+| F13 | Management claim | cogs FY ending 2024-03-31: 870000 USD (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!B3 | COGS (USD) / FY2024 / 870000 |
+| F14 | Management claim | marketing FY ending 2025-03-31: 1260000 USD (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!C5 | Marketing spend (USD) / FY2025 / 1260000 |
+| F15 | Management claim | cogs FY ending 2025-03-31: 1980000 USD (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!C3 | COGS (USD) / FY2025 / 1980000 |
+| F16 | Management claim | net_income FY ending 2025-03-31: -910000 USD (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!C7 | Net income (USD) / FY2025 / -910000 |
+| F17 | Management claim | gross_profit FY ending 2025-03-31: 1620000 USD (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!C4 | Gross profit (USD) / FY2025 / 1620000 |
+| F18 | Management claim | active_customers FY ending 2024-03-31: 30000  (unknown, unknown) | Brightleaf_financials_FY2024_FY2025.xlsx | Customers!B3 | Active customers / FY2024 / 30000 |
 | C1 | Analyst calculation | 29 unique public consumer records collected (14 independent authors; 31 duplicates linked; platforms: {'reddit': 9, 'amazon': 20}); syntheti | Consumer Intelligence Report | §6–7 |  |
 | C2 | Analyst interpretation | Rule-based sentiment of the public sample: {'positive': 8, 'negative': 5, 'neutral': 6} (net sentiment 0.158); platform ratings: 20 ratings, | Consumer Intelligence Report | §10 |  |
 | C3 | Analyst interpretation | Complaint theme 'value_pricing': 2 negative of 2 records mentioning it (2 authors; platforms {'reddit': 1, 'amazon': 1}). | reddit record | 2025-02-02 | Too expensive for the quantity. The Oat Milk is fine but not worth the price. |
@@ -608,7 +620,6 @@ Conditions:
 | Q4 | Unavailable information | Founder backgrounds verified independently (not only self-reported) — Provide a primary record or independent evidence that verifies: Founde | — | — |  |
 | Q5 | Unavailable information | Repeat or cohort retention data — Explain the discrepancy between the company's own materials and better-sourced evidence for: Repeat or coh | — | — |  |
 | Q6 | Unavailable information | Revenue split by channel (DTC / retail / marketplace) — Provide: Revenue split by channel (DTC / retail / marketplace). | — | — |  |
-| Q7 | Unavailable information | Market size from a source other than management — Provide: Market size from a source other than management. | — | — |  |
 | K1 | Analyst calculation | gross_profit_tie_out FY2024 computed = computed: 630000; reported: 630000; difference: 0; formula: reported gross profit - (net revenue - CO | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!P&L!B4 | gross_profit = 630000 |
 | K2 | Analyst calculation | gross_profit_tie_out FY2025 computed = computed: 1620000; reported: 1620000; difference: 0; formula: reported gross profit - (net revenue -  | Brightleaf_financials_FY2024_FY2025.xlsx | P&L!P&L!C4 | gross_profit = 1620000 |
 | K3 | Analyst calculation | net_revenue_growth computed = FY2025: 1.4000; formula: (v_t / v_t-1) - 1 | Apex financial engine | fact analysis |  |
@@ -648,7 +659,7 @@ Conditions:
 | T2 | Hypothesis | Contribution after marketing is negative in FY2025; growth funded by this round may enlarge losses rather than reach scale economies. | Red-team rule | negative_cm3 | cites K17 |
 | T3 | Hypothesis | CAC is measured but lifetime value is not: there is no cohort evidence that customers repay their acquisition cost. | Red-team rule | ltv_unproven | cites K19 |
 | T4 | Hypothesis | Every consumer-evidence answer is anecdotal (small or single-source sample); claims of brand love or product-market fit are not established  | Red-team rule | consumer_anecdotal | cites U1, U2, U3, U4 |
-| T5 | Hypothesis | 4 contradiction(s) between sources are unresolved; the figures of record may change. | Red-team rule | conflicting_sources | cites E37, E50, E51, E77 |
+| T5 | Hypothesis | 4 contradiction(s) between sources are unresolved; the figures of record may change. | Red-team rule | conflicting_sources | cites E37, E49, E50, E76 |
 | P1 | Unavailable information | What evidence resolves the risk 'Negative contribution after marketing (CM3) in FY2025' and what is the mitigation? | Top-questions rule | rank 1 | cites X1 |
 | P2 | Unavailable information | What evidence resolves the risk 'Consumers report switching away' and what is the mitigation? | Top-questions rule | rank 2 | cites X2 |
 | P3 | Unavailable information | What evidence resolves the risk 'Single co-packer dependency (PackRight Foods)' and what is the mitigation? | Top-questions rule | rank 3 | cites X3 |
@@ -657,27 +668,27 @@ Conditions:
 
 ### B. Calculation traceability
 
-- E53: gross_margin FY2024 = 0.4200 ((revenue - cogs) / revenue) (status n/a; inputs ['INT-LF7', 'INT-LF2'])
-- E54: contribution_margin FY2024 = -0.0667 ((revenue - cogs - fulfillment_cost - marketing_spend) / revenue) (status n/a; inputs ['INT-LF7', 'INT-LF2', 'INT-LF3', 'INT-LF5'])
-- E55: cac FY2024 = 24.76 (marketing_spend / new_customers) (status n/a; inputs ['INT-LF5', 'INT-LF8'])
-- E56: aov FY2024 = 24.59 (revenue / orders) (status n/a; inputs ['INT-LF7', 'COM-FG2'])
-- E57: orders_per_customer FY2024 = 2.03 (orders / active_customers) (status n/a; inputs ['COM-FG2', 'INT-LF1'])
-- E58: repeat_rate FY2024 = 0.2800 (repeat_customers / active_customers) (status n/a; inputs ['INT-LF9', 'INT-LF1'])
-- E59: marketing_to_revenue FY2024 = 0.3467 (marketing_spend / revenue) (status n/a; inputs ['INT-LF5', 'INT-LF7'])
-- E60: period_gp_per_customer FY2024 = 21.00 (aov * orders_per_customer * gross_margin) (status n/a; inputs ['INT-LF7', 'COM-FG2', 'INT-LF1', 'INT-LF2'])
-- E61: period_gp_per_customer_to_cac FY2024 = 0.85 (period_gp_per_customer / cac) (status n/a; inputs ['INT-LF7', 'COM-FG2', 'INT-LF1', 'INT-LF2', 'INT-LF5', 'INT-LF8'])
-- E62: cac_payback_orders FY2024 = 2.40 (cac / (aov * gross_margin)) (status n/a; inputs ['INT-LF5', 'INT-LF8', 'INT-LF7', 'COM-FG2', 'INT-LF2'])
-- E63: gross_margin FY2025 = 0.4500 ((revenue - cogs) / revenue) (status n/a; inputs ['INT-LF16', 'INT-LF11'])
-- E64: contribution_margin FY2025 = -0.0300 ((revenue - cogs - fulfillment_cost - marketing_spend) / revenue) (status n/a; inputs ['INT-LF16', 'INT-LF11', 'INT-LF12', 'INT-LF14'])
-- E65: cac FY2025 = 30.00 (marketing_spend / new_customers) (status n/a; inputs ['INT-LF14', 'INT-LF17'])
-- E66: aov FY2025 = 30.00 (revenue / orders) (status n/a; inputs ['INT-LF16', 'COM-FG3'])
-- E67: orders_per_customer FY2025 = 2.07 (orders / active_customers) (status n/a; inputs ['COM-FG3', 'INT-LF10'])
-- E68: repeat_rate FY2025 = 0.3100 (repeat_customers / active_customers) (status n/a; inputs ['INT-LF18', 'INT-LF10'])
-- E69: marketing_to_revenue FY2025 = 0.3500 (marketing_spend / revenue) (status n/a; inputs ['INT-LF14', 'INT-LF16'])
-- E70: period_gp_per_customer FY2025 = 27.93 (aov * orders_per_customer * gross_margin) (status n/a; inputs ['INT-LF16', 'COM-FG3', 'INT-LF10', 'INT-LF11'])
-- E71: period_gp_per_customer_to_cac FY2025 = 0.93 (period_gp_per_customer / cac) (status n/a; inputs ['INT-LF16', 'COM-FG3', 'INT-LF10', 'INT-LF11', 'INT-LF14', 'INT-LF17'])
-- E72: cac_payback_orders FY2025 = 2.22 (cac / (aov * gross_margin)) (status n/a; inputs ['INT-LF14', 'INT-LF17', 'INT-LF16', 'COM-FG3', 'INT-LF11'])
-- E73: revenue_growth FY2025 = 1.4000 (revenue[FY2025] / revenue[FY2024] - 1) (status n/a; inputs ['INT-LF7', 'INT-LF16'])
+- E52: gross_margin FY2024 = 0.4200 ((revenue - cogs) / revenue) (status n/a; inputs ['INT-LF7', 'INT-LF2'])
+- E53: contribution_margin FY2024 = -0.0667 ((revenue - cogs - fulfillment_cost - marketing_spend) / revenue) (status n/a; inputs ['INT-LF7', 'INT-LF2', 'INT-LF3', 'INT-LF5'])
+- E54: cac FY2024 = 24.76 (marketing_spend / new_customers) (status n/a; inputs ['INT-LF5', 'INT-LF8'])
+- E55: aov FY2024 = 24.59 (revenue / orders) (status n/a; inputs ['INT-LF7', 'COM-FG2'])
+- E56: orders_per_customer FY2024 = 2.03 (orders / active_customers) (status n/a; inputs ['COM-FG2', 'INT-LF1'])
+- E57: repeat_rate FY2024 = 0.2800 (repeat_customers / active_customers) (status n/a; inputs ['INT-LF9', 'INT-LF1'])
+- E58: marketing_to_revenue FY2024 = 0.3467 (marketing_spend / revenue) (status n/a; inputs ['INT-LF5', 'INT-LF7'])
+- E59: period_gp_per_customer FY2024 = 21.00 (aov * orders_per_customer * gross_margin) (status n/a; inputs ['INT-LF7', 'COM-FG2', 'INT-LF1', 'INT-LF2'])
+- E60: period_gp_per_customer_to_cac FY2024 = 0.85 (period_gp_per_customer / cac) (status n/a; inputs ['INT-LF7', 'COM-FG2', 'INT-LF1', 'INT-LF2', 'INT-LF5', 'INT-LF8'])
+- E61: cac_payback_orders FY2024 = 2.40 (cac / (aov * gross_margin)) (status n/a; inputs ['INT-LF5', 'INT-LF8', 'INT-LF7', 'COM-FG2', 'INT-LF2'])
+- E62: gross_margin FY2025 = 0.4500 ((revenue - cogs) / revenue) (status n/a; inputs ['INT-LF16', 'INT-LF11'])
+- E63: contribution_margin FY2025 = -0.0300 ((revenue - cogs - fulfillment_cost - marketing_spend) / revenue) (status n/a; inputs ['INT-LF16', 'INT-LF11', 'INT-LF12', 'INT-LF14'])
+- E64: cac FY2025 = 30.00 (marketing_spend / new_customers) (status n/a; inputs ['INT-LF14', 'INT-LF17'])
+- E65: aov FY2025 = 30.00 (revenue / orders) (status n/a; inputs ['INT-LF16', 'COM-FG3'])
+- E66: orders_per_customer FY2025 = 2.07 (orders / active_customers) (status n/a; inputs ['COM-FG3', 'INT-LF10'])
+- E67: repeat_rate FY2025 = 0.3100 (repeat_customers / active_customers) (status n/a; inputs ['INT-LF18', 'INT-LF10'])
+- E68: marketing_to_revenue FY2025 = 0.3500 (marketing_spend / revenue) (status n/a; inputs ['INT-LF14', 'INT-LF16'])
+- E69: period_gp_per_customer FY2025 = 27.93 (aov * orders_per_customer * gross_margin) (status n/a; inputs ['INT-LF16', 'COM-FG3', 'INT-LF10', 'INT-LF11'])
+- E70: period_gp_per_customer_to_cac FY2025 = 0.93 (period_gp_per_customer / cac) (status n/a; inputs ['INT-LF16', 'COM-FG3', 'INT-LF10', 'INT-LF11', 'INT-LF14', 'INT-LF17'])
+- E71: cac_payback_orders FY2025 = 2.22 (cac / (aov * gross_margin)) (status n/a; inputs ['INT-LF14', 'INT-LF17', 'INT-LF16', 'COM-FG3', 'INT-LF11'])
+- E72: revenue_growth FY2025 = 1.4000 (revenue[FY2025] / revenue[FY2024] - 1) (status n/a; inputs ['INT-LF7', 'INT-LF16'])
 - K1: gross_profit_tie_out FY2024 computed = computed: 630000; reported: 630000; difference: 0; formula: reported gross profit - (net revenue - COGS) (status valid; inputs see statement)
 - K2: gross_profit_tie_out FY2025 computed = computed: 1620000; reported: 1620000; difference: 0; formula: reported gross profit - (net revenue - COGS) (status valid; inputs see statement)
 - K3: net_revenue_growth computed = FY2025: 1.4000; formula: (v_t / v_t-1) - 1 (status valid; inputs see statement)
@@ -702,24 +713,24 @@ Conditions:
 
 ### C. Financial statements ingested
 
-- F1: cogs FY ending 2024-03-31: 870000 USD (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx P&L!B3
-- F2: gross_profit FY ending 2025-03-31: 1620000 USD (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx P&L!C4
-- F3: net_income FY ending 2025-03-31: -910000 USD (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx P&L!C7
-- F4: fulfilment FY ending 2024-03-31: 210000 USD (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx P&L!B6
-- F5: net_income FY ending 2024-03-31: -640000 USD (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx P&L!B7
-- F6: repeat_customers FY ending 2024-03-31: 8400  (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx Customers!B4
-- F7: active_customers FY ending 2025-03-31: 58000  (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx Customers!C3
-- F8: marketing FY ending 2025-03-31: 1260000 USD (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx P&L!C5
-- F9: repeat_customers FY ending 2025-03-31: 17980  (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx Customers!C4
-- F10: net_revenue FY ending 2025-03-31: 3600000 USD (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx P&L!C2
-- F11: active_customers FY ending 2024-03-31: 30000  (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx Customers!B3
-- F12: gross_profit FY ending 2024-03-31: 630000 USD (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx P&L!B4
-- F13: new_customers FY ending 2025-03-31: 42000  (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx Customers!C2
-- F14: new_customers FY ending 2024-03-31: 21000  (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx Customers!B2
-- F15: net_revenue FY ending 2024-03-31: 1500000 USD (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx P&L!B2
-- F16: marketing FY ending 2024-03-31: 520000 USD (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx P&L!B5
-- F17: cogs FY ending 2025-03-31: 1980000 USD (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx P&L!C3
-- F18: fulfilment FY ending 2025-03-31: 468000 USD (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx P&L!C6
+- F1: repeat_customers FY ending 2024-03-31: 8400  (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx Customers!B4
+- F2: new_customers FY ending 2024-03-31: 21000  (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx Customers!B2
+- F3: active_customers FY ending 2025-03-31: 58000  (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx Customers!C3
+- F4: net_revenue FY ending 2025-03-31: 3600000 USD (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx P&L!C2
+- F5: gross_profit FY ending 2024-03-31: 630000 USD (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx P&L!B4
+- F6: fulfilment FY ending 2025-03-31: 468000 USD (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx P&L!C6
+- F7: net_revenue FY ending 2024-03-31: 1500000 USD (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx P&L!B2
+- F8: repeat_customers FY ending 2025-03-31: 17980  (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx Customers!C4
+- F9: marketing FY ending 2024-03-31: 520000 USD (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx P&L!B5
+- F10: new_customers FY ending 2025-03-31: 42000  (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx Customers!C2
+- F11: net_income FY ending 2024-03-31: -640000 USD (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx P&L!B7
+- F12: fulfilment FY ending 2024-03-31: 210000 USD (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx P&L!B6
+- F13: cogs FY ending 2024-03-31: 870000 USD (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx P&L!B3
+- F14: marketing FY ending 2025-03-31: 1260000 USD (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx P&L!C5
+- F15: cogs FY ending 2025-03-31: 1980000 USD (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx P&L!C3
+- F16: net_income FY ending 2025-03-31: -910000 USD (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx P&L!C7
+- F17: gross_profit FY ending 2025-03-31: 1620000 USD (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx P&L!C4
+- F18: active_customers FY ending 2024-03-31: 30000  (unknown, unknown) — Brightleaf_financials_FY2024_FY2025.xlsx Customers!B3
 
 ### D. Consumer evidence
 
@@ -757,20 +768,18 @@ Conditions:
 
 - E31: Revenue split by channel: DTC and grocery have different margins.
 - E32: Revenue split by channel (DTC / retail / marketplace): Required by the Consumer brands (DTC, omnichannel and CPG) playbook (Company and business-model assessment). Not found in any of the 4 data-room documents searched.
-- E38: Market size from a source other than management: Required by the Consumer brands (DTC, omnichannel and CPG) playbook (Market and category diligence).
-- E42: Competitor share and pricing data: Positioning claims are unverified without market data.
-- E78: Cash balance and monthly burn: Runway cannot be assessed.
-- E79: Current cash balance: Required by the Consumer brands (DTC, omnichannel and CPG) playbook (Financial diligence). Not found in any of the 4 data-room documents searched.
-- E80: Monthly net burn: Required by the Consumer brands (DTC, omnichannel and CPG) playbook (Financial diligence). Not found in any of the 4 data-room documents searched.
-- E85: Founder references and background checks: Bios are self-reported.
-- E86: Deal-breaker check not possible: less than six months of cash runway: The playbook check 'Less than six months of cash runway' (runway_months < 6) could not be performed; missing: the required figures are not in the data room.
+- E41: Competitor share and pricing data: Positioning claims are unverified without market data.
+- E77: Cash balance and monthly burn: Runway cannot be assessed.
+- E78: Current cash balance: Required by the Consumer brands (DTC, omnichannel and CPG) playbook (Financial diligence). Not found in any of the 4 data-room documents searched.
+- E79: Monthly net burn: Required by the Consumer brands (DTC, omnichannel and CPG) playbook (Financial diligence). Not found in any of the 4 data-room documents searched.
+- E84: Founder references and background checks: Bios are self-reported.
+- E85: Deal-breaker check not possible: less than six months of cash runway: The playbook check 'Less than six months of cash runway' (runway_months < 6) could not be performed; missing: the required figures are not in the data room.
 - Q1: Current cash balance — Provide: Current cash balance.
 - Q2: Reported revenue — Explain the discrepancy between the company's own materials and better-sourced evidence for: Reported revenue.
 - Q3: Monthly net burn — Provide: Monthly net burn.
 - Q4: Founder backgrounds verified independently (not only self-reported) — Provide a primary record or independent evidence that verifies: Founder backgrounds verified independently (not only self-reported).
 - Q5: Repeat or cohort retention data — Explain the discrepancy between the company's own materials and better-sourced evidence for: Repeat or cohort retention data.
 - Q6: Revenue split by channel (DTC / retail / marketplace) — Provide: Revenue split by channel (DTC / retail / marketplace).
-- Q7: Market size from a source other than management — Provide: Market size from a source other than management.
 
 ### F. Documents
 

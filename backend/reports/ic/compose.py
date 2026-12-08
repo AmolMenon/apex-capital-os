@@ -246,7 +246,7 @@ def _close(n: Decimal, allowed: set[Decimal]) -> bool:
 # How strongly a block may assert what it cites. A block may never claim more than its weakest cited item:
 # a management claim stays a management claim, whatever label the model gives it.
 _STRENGTH = {"verified_fact": 4, "analyst_calculation": 3, "third_party_claim": 2, "management_claim": 1,
-             "analyst_interpretation": 0, "hypothesis": 0, "unavailable": 0}
+             "analyst_interpretation": 0, "hypothesis": 0, "unavailable": 0, "assumption": 0}
 _REC_STATED = re.compile(
     r"\brecommend(?:s|ed|ation)?\b\W{0,3}(?:is\s+|to\s+|that\s+we\s+)?(?:an?\s+)?"
     r"(invest\s+(?:subject\s+to|with)\s+conditions|further\s+diligence|invest|pass)\b", re.IGNORECASE)

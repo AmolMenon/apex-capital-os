@@ -330,7 +330,7 @@ export interface StatementTrace {
 }
 
 export const CLASSIFICATIONS = ["verified_fact", "management_claim", "third_party_claim", "analyst_calculation",
-  "analyst_interpretation", "hypothesis", "unavailable"] as const;
+  "analyst_interpretation", "hypothesis", "unavailable", "assumption"] as const;
 export const VERIFICATION_ACTIONS = ["analyst_verified", "disputed", "rejected", "unverified"] as const;
 
 // ------------------------------------------------------------------------------------------ model inputs

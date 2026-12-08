@@ -304,6 +304,12 @@ def run(a: Acceptance, out: pathlib.Path, session_file: pathlib.Path) -> None:
                 (dr["recommendation"], len(memo.get("recommendation_capped_by") or [])), "further_diligence (cash missing)")
         a.check("consumer evidence used in the memo", "9a. Consumer intelligence" in md and "No consumer intelligence collected"
                 not in md, "memo section 9a")
+        # F9 / M3: the analyst's sourced market model reaches diligence.
+        mkt = a.j("GET", f"/api/v2/diligence-runs/{dr['id']}/stages/market", "07_market_stage")
+        a.check("analyst bottom-up model closes the 'independent market source' gap (F9)",
+                "GAP-market-independent_market_source" not in {g["id"] for g in mkt["gaps"]}
+                and "Analyst bottom-up model 'default' v1: TAM 100,800,000" in md,
+                [g["id"] for g in mkt["gaps"]], "gap absent; model in memo section 8")
 
     # ================================================================ 8. risks and diligence questions
     @a.step(8, "Generate the risk register and diligence questions")
@@ -344,6 +350,9 @@ def run(a: Acceptance, out: pathlib.Path, session_file: pathlib.Path) -> None:
         (out / "ic_report.md").write_text(md)
         a.check("PDF valid", pdf[:5] == b"%PDF-", len(pdf))
         a.check("DOCX valid", docx_b[:2] == b"PK", len(docx_b))
+        a.check("IC report does not ask for an independent market source the analyst model provides (F9)",
+                "Market size from a source other than management" not in md and "Bottom-up TAM (market model" in md,
+                "text search", "no request; bottom-up TAM listed")
         import pymupdf
         import docx as pydocx
         ptxt = "".join(p.get_text() for p in pymupdf.open(stream=pdf, filetype="pdf"))

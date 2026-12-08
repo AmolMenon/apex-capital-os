@@ -238,6 +238,9 @@ class _Builder:
                 out.append(ProfileField(field=p.field, statement=s))
         return out
 
+    def _market_models(self) -> list[dict]:
+        return list((self.state.ledger or {}).get("market_models") or [])
+
     def _ledger_keys(self) -> set[tuple[str, str, str]]:
         led = self.state.ledger or {}
         return {(f["metric"], f["period"], f["document_version"]) for f in [*led.get("facts", []), *led.get("withheld", [])]}
@@ -284,6 +287,8 @@ class _Builder:
     def _figures(self, drafts) -> list[Figure]:
         out = []
         ledger = self._ledger_keys()
+        rejected = {(r["metric"], r["period"], r["document"])
+                    for r in (self.state.ledger or {}).get("rejected_figures") or []}
         for f in drafts:
             unit = self.pb.figure_metrics.get(f.metric)
             if unit is None:
@@ -301,6 +306,9 @@ class _Builder:
                 continue
             if (f.metric, FX.normalize_period(f.period), self.v.sources[str(q.segment_id)].version_id) in ledger:
                 self.v.drop("figure_in_ledger")   # the finance ledger decides this cell: used or withheld
+                continue
+            if (f.metric, FX.normalize_period(f.period), self.v.sources[str(q.segment_id)].document_id) in rejected:
+                self.v.drop("figure_rejected_by_analyst")   # an analyst rejected it in the evidence store
                 continue
             seg = self.v.segment(q.segment_id) or {}
             problem = figure_checks.check(seg.get("text", ""), q.quote, f.metric, f.period, f.value,
@@ -362,9 +370,11 @@ class _Builder:
                 continue
             presentation = self.v.ref_class(q) == "presentation"
             basis = "management_claim" if presentation or s.source_type == "management_estimate" else "evidence"
+            source_type = "management_estimate" if presentation else s.source_type
+            if self.v.ref_class(q) == "third_party" and source_type == "data_room_analysis":
+                source_type = "third_party"     # quoted from a document tagged third-party at upload
             out.append(MarketSize(id=self.nid("S"), kind=s.kind, value=s.value, currency=s.currency,
-                                  geography=s.geography, year=s.year,
-                                  source_type="management_estimate" if presentation else s.source_type,
+                                  geography=s.geography, year=s.year, source_type=source_type,
                                   basis=basis, evidence=q))
         return out
 
@@ -419,7 +429,8 @@ class _Builder:
         records = {f.metric for f in all_figs if f.source_class == "data_room"}
         gaps = []
         for req in self.cfg.required:
-            if _satisfied(req.satisfied_by, out, records if req.records_only else figures):
+            if _satisfied(req.satisfied_by, out, records if req.records_only else figures,
+                          independent_models=sum(bool(mm["independent"]) for mm in self._market_models())):
                 continue
             why = f"Required by the {self.pb.name} playbook ({self.cfg.title})."
             request = f"Provide: {req.description.lower()}."
@@ -601,7 +612,7 @@ class _Builder:
                 desc = Statement(text=text, basis="inference", derived_from=[item.id])
             else:
                 text = f"{rule.title}: reported {rule.figure} for {item.period} is {value:g}."
-                desc = Statement(text=text, basis="evidence" if item.source_class == "data_room" else
+                desc = Statement(text=text, basis="evidence" if item.source_class in ("data_room", "third_party") else
                                  "management_claim", evidence=[item.evidence])
             out.append(Risk(id=self.nid("R"), title=rule.title, category=rule.category, severity=rule.severity,
                             likelihood="high", description=desc, linked_ids=[item.id], origin="deterministic",
@@ -675,10 +686,23 @@ class _Builder:
             if g.critical:
                 add(g.id, "high", f"Critical information is missing ({g.item}); the decision cannot rely on it.",
                     g.request)
+        models = [mm for mm in self._market_models() if mm["independent"]]
         for s in self.state.all("market_sizes"):
-            if s.basis == "management_claim":
+            if s.basis != "management_claim":
+                continue
+            own = next((mm for mm in models if mm.get(s.kind.lower())), None)
+            if own is None:
                 add(s.id, "medium", f"{s.id} ({s.kind}) is a management estimate with no independent source.",
                     "Obtain a third-party market study or build a bottom-up estimate from cited inputs.")
+                continue
+            bottom_up = Decimal(own[s.kind.lower()])
+            ratio = (Decimal(str(s.value)) / bottom_up) if bottom_up else None
+            add(s.id, "high" if ratio is not None and (ratio > 3 or ratio < Decimal("0.33")) else "medium",
+                f"{s.id} ({s.kind}) is a management estimate. The analyst's bottom-up {s.kind} "
+                f"(market model '{own['name']}' v{own['version_no']}) is {bottom_up:,.0f} {own['currency'] or ''}"
+                + (f", so the claim is {ratio:.1f}x the bottom-up estimate." if ratio is not None else "."),
+                "Reconcile management's figure with the bottom-up drivers; the drivers' sources were stated by "
+                "the analyst and still need to be checked against the documents.")
         rejected = sum(o.validation.statements_rejected for o in self.state.outputs.values())
         if rejected:
             add("thesis", "low", f"{rejected} drafted statements were rejected for unsupported figures; treat "
@@ -743,7 +767,7 @@ def _words(text: str) -> set[str]:
     return {w for w in re.findall(r"[a-z0-9]+", (text or "").lower()) if w not in _STOP}
 
 
-def _satisfied(rule: dict, out: StageOutput, figures: set[str]) -> bool:
+def _satisfied(rule: dict, out: StageOutput, figures: set[str], independent_models: int = 0) -> bool:
     for key, want in rule.items():
         if key == "figures" and not set(want) <= figures:
             return False
@@ -756,7 +780,7 @@ def _satisfied(rule: dict, out: StageOutput, figures: set[str]) -> bool:
         if key == "market_sizes" and not set(want) <= {s.kind for s in out.market_sizes}:
             return False
         if key == "market_sizes_third_party" and \
-                sum(s.source_type == "third_party" for s in out.market_sizes) < want:
+                sum(s.source_type == "third_party" for s in out.market_sizes) + independent_models < want:
             return False
         if key == "competitors" and len(out.competitors) < want:
             return False

@@ -31,7 +31,7 @@ from tests.conftest import TestingSessionLocal
 from tests.test_diligence_workflow import api, completed, deal, gateway, start, work  # noqa: F401 (fixtures)
 
 CLASSES = {"verified_fact", "management_claim", "third_party_claim", "analyst_calculation",
-           "analyst_interpretation", "hypothesis", "unavailable"}
+           "analyst_interpretation", "hypothesis", "unavailable", "assumption"}
 TODAY = datetime(2026, 12, 6, 12, 0, 0)
 
 

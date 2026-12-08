@@ -1,6 +1,6 @@
 # Stage 6 acceptance test: synthetic consumer-company case
 
-Run 2026-12-08T08:20:28Z against `http://127.0.0.1:8000` (local instance, mock worker, mock Apify transport). **9/9 API steps pass; 59/59 checks.**
+Run 2026-12-08T08:47:57Z against `http://127.0.0.1:8000` (local instance, mock worker, mock Apify transport). **9/9 API steps pass; 61/61 checks.**
 
 ## Step 1: Create a deal — PASS
 
@@ -27,7 +27,7 @@ Run 2026-12-08T08:20:28Z against `http://127.0.0.1:8000` (local instance, mock w
 | active_customers FY2025 extracted with its cell reference | 58,000 | ('58000', 'Customers!C3') | PASS |
 | repeat_customers FY2025 extracted with its cell reference | 17,980 | ('17980', 'Customers!C4') | PASS |
 | revenue with unstated GST treatment held back (incomplete, tax_treatment missing) | incomplete, tax_treatment | [('FY2024', 'incomplete', ['tax_treatment']), ('FY2025', 'incomplete', ['tax_treatment'])] | PASS |
-| tax attestation recorded as a new policy version | {workbook: excl_gst} | {'63ec3c06-8db7-4bd2-bfe4-30d4b3f1e1e0': 'excl_gst'} | PASS |
+| tax attestation recorded as a new policy version | {workbook: excl_gst} | {'f28ee9ed-3704-4752-879a-35ecf12fb1f3': 'excl_gst'} | PASS |
 | after attestation, revenue facts normalised and flagged TAX_ATTESTED | normalised, TAX_ATTESTED | [('FY2024', 'normalised', ['PLACEHOLDER_POLICY', 'TAX_ATTESTED']), ('FY2025', 'normalised', ['PLACEHOLDER_POLICY', 'TAX_ATTESTED'])] | PASS |
 | repeat-customer rate FY2025 recomputed from the workbook (deck claims 45%) | 0.31 | 0.31 | PASS |
 | revenue growth FY2024 -> FY2025 computed | 1.40 | 1.4; {'issues': [], 'status': 'valid'} | PASS |
@@ -82,8 +82,9 @@ Run 2026-12-08T08:20:28Z against `http://127.0.0.1:8000` (local instance, mock w
 | thesis points present |  | 2 | PASS |
 | red-team objections (counter-thesis) present |  | {'objections': 13, 'sources': 4, 'statements_rejected': 1} | PASS |
 | each objection answered or left open explicitly |  | 2 | PASS |
-| recommendation capped by decision gates | further_diligence (cash missing) | ('further_diligence', 10) | PASS |
+| recommendation capped by decision gates | further_diligence (cash missing) | ('further_diligence', 13) | PASS |
 | consumer evidence used in the memo |  | memo section 9a | PASS |
+| analyst bottom-up model closes the 'independent market source' gap (F9) | gap absent; model in memo section 8 | [] | PASS |
 
 ## Step 8: Generate the risk register and diligence questions — PASS
 
@@ -100,9 +101,10 @@ Run 2026-12-08T08:20:28Z against `http://127.0.0.1:8000` (local instance, mock w
 |---|---|---|---|
 | report complete |  | complete | PASS |
 | recommendation follows the diligence gates |  | FURTHER DILIGENCE REQUIRED | PASS |
-| consumer evidence included in the IC pack |  | {'consumer': 29, 'calculation': 24, 'risk_register': 4, 'top_questions': 5, 'evidence_store': 115, 'red_team_rules': 5, 'financial_facts': 18, 'consumer_questions': 6, 'competitor_register': 1, 'infor | PASS |
-| PDF valid |  | 672894 | PASS |
-| DOCX valid |  | 63793 | PASS |
+| consumer evidence included in the IC pack |  | {'consumer': 29, 'calculation': 24, 'risk_register': 4, 'top_questions': 5, 'evidence_store': 123, 'red_team_rules': 5, 'financial_facts': 18, 'consumer_questions': 6, 'competitor_register': 1, 'infor | PASS |
+| PDF valid |  | 680614 | PASS |
+| DOCX valid |  | 64200 | PASS |
+| IC report does not ask for an independent market source the analyst model provides (F9) | no request; bottom-up TAM listed | text search | PASS |
 | PDF: revenue contradiction stated |  | text search | PASS |
 | PDF: synthetic-data label |  | text search | PASS |
 | PDF: cash balance stated as missing |  | text search | PASS |

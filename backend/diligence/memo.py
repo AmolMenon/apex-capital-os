@@ -195,6 +195,13 @@ def render_markdown(memo: Memo, state: RunState, own_sources: dict) -> str:
                  f"{cite(Statement(text='', basis=s.basis, evidence=[s.evidence]))}")
     if not sizes:
         L.append("- No sourced market size in the data room.")
+    for mm in (state.ledger or {}).get("market_models") or []:
+        figs_ = ", ".join(f"{k.upper()} {Decimal(mm[k]):,.0f}" for k in ("tam", "sam", "som") if mm.get(k))
+        L.append(f"- Analyst bottom-up model '{mm['name']}' v{mm['version_no']}: {figs_ or 'not computed'} "
+                 f"{mm.get('currency') or ''} ({mm.get('year') or 'year not stated'}). Driver bases: "
+                 f"{', '.join(b.replace('_', ' ') for b in mm['bases']) or 'none'}. *(Analyst calculation; driver "
+                 f"sources as stated by the analyst, not verified against documents"
+                 f"{'' if mm['independent'] else '; not counted as an independent estimate'}.)*")
     for c in state.all("competitors"):
         stmt(c.positioning, f"- Competitor **{c.name}**: ")
     for p in state.all("people"):

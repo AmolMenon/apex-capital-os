@@ -28,7 +28,7 @@ from evidence.store import EvidenceStore
 CLASS_LABEL = {"verified_fact": "Verified fact", "management_claim": "Management claim",
                "third_party_claim": "Third-party claim", "analyst_calculation": "Analyst calculation",
                "analyst_interpretation": "Analyst interpretation", "hypothesis": "Hypothesis",
-               "unavailable": "Unavailable information"}
+               "unavailable": "Unavailable information", "assumption": "Analyst assumption"}
 
 
 def _num(v) -> Optional[str]:

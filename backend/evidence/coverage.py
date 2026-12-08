@@ -130,7 +130,10 @@ def _criteria(deal: _Deal, crit: dict, stage: str) -> tuple[bool, list[int]]:
             sat = set(want) <= {deal.st[i].metric for i in found}
         elif key == "market_sizes_third_party":
             found = [i for i in deal.of("market_size") if deal.cur[i].classification == "third_party_claim"
-                     or (deal.cur[i].attributes or {}).get("source_type") == "third_party"]
+                     or (deal.cur[i].attributes or {}).get("source_type") == "third_party"
+                     # an analyst bottom-up model whose drivers rest on no management claim (diligence/ledger.py)
+                     or (deal.cur[i].classification == "analyst_calculation"
+                         and (deal.cur[i].attributes or {}).get("independent") is True)]
             sat = len(found) >= want
         elif key in ("competitors", "people"):
             found = deal.of({"competitors": "competitor", "people": "person"}[key])

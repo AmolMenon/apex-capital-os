@@ -35,7 +35,8 @@ The end-to-end acceptance case passes 10 of 10 steps since M1 (9 of 10 at Stage 
 | IC report AI path (mock providers) | 31/32 evaluation cases pass; 1 known limitation | `docs/AI_EVALUATION.md`, `docs/evaluation/ic_ai_eval.md` |
 | Consumer intelligence pipeline (mock transport) | 36/38 validation cases pass, 2 known limitations; 7 defects fixed | `docs/CONSUMER_VALIDATION.md`, `docs/evaluation/ci_validation.md` |
 | Consumer intelligence (live) | **not validated**; a 10-record, 0.05 USD Reddit test is prepared, approval-gated, not run | `docs/LIVE_COLLECTION_TEST_PLAN.md` |
-| End-to-end acceptance (synthetic case, API and UI) | 10/10 steps pass; 59/59 API checks (M2); UI review passes |
+| End-to-end acceptance (synthetic case, API and UI) | 10/10 steps pass; 61/61 API checks (M3); UI review passes |
+| Evidence as source of truth (M3) | third-party uploads are their own source class; analyst market models reach diligence and the completeness engine (F9); eighth evidence class `assumption`; figures an analyst rejects are not used by the next run | `test_diligence_m3_evidence.py`; acceptance steps 7, 9 |
 | One calculation path (M2) | diligence takes revenue, costs and customers from the normalised finance facts, frozen per run; the memo and the Financials tab agree; held-back facts are held back in both | `test_diligence_ledger.py`; acceptance step 4 | `docs/ACCEPTANCE.md`, `docs/acceptance/` |
 | Financial-analysis tab | revenue with unstated GST treatment is held back until an analyst attests it is net of GST (M1); unavailable metrics show their reason | `docs/ACCEPTANCE.md` F1, F4; `test_finance_tax_attestation.py`; `e2e/gst_attestation.spec.ts` |
 | Local safety guard | now also refuses `APIFY_AUTH_MODE=proxy` | `test_local_mock_worker.py` |
@@ -131,7 +132,7 @@ changes were covered by the 527 related tests.
 3. **B3 (high): live consumer collection.** Never run live through the governed pipeline (one live Reddit Actor
    run, 7 records, was made by script outside it on 2026-12-06). The prepared Reddit test needs approval, a
    credential in the operator's shell and a filled approval file. Every other Actor still needs a pricing review.
-4. **B4 (medium): the market model does not feed diligence.** The analyst's sourced market model does not close
+4. ~~**B4 (medium): the market model does not feed diligence.**~~ **Resolved in M3.** The analyst's sourced market model does not close
    the diligence "independent market source" gap, so the IC report contradicts itself (F9).
 5. **B5 (medium): citation semantics.** Unsupported non-numerical citations are not detected (evaluation case C4).
    Analyst review is the control.

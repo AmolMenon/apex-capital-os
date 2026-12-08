@@ -22,7 +22,7 @@
 - The test passes 3/3 in isolation, and all 200 tests in the `test_d*` files pass.
 - A clean full run on `b9337b5`, in a separate worktree, is in progress.
 
-**Schema:** 31 Alembic revisions at the baseline; head `s5f6a7b8c9d0`. M2 added `t6a7b8c9d0e1` (32).
+**Schema:** 31 Alembic revisions at the baseline; head `s5f6a7b8c9d0`. M2 added `t6a7b8c9d0e1` and M3 `u7b8c9d0e1f2` (33).
 
 **Capability state:** see `docs/STAGE7_AUDIT.md` §1–§3. In summary:
 - the document-centred diligence workbench is proven on synthetic data with scripted model output;
@@ -67,7 +67,7 @@ The gates marked ⛔ need your approval; all other work proceeds without it.
 | **M0** | Baseline, this plan, the test-fixture fix | — | A clean full suite on the committed HEAD | S (in progress) |
 | **M1** ✅ | **Financial correctness, part 1:** analyst attestation of revenue tax treatment (B1); facts re-normalised with the attested treatment; the Financials tab explains unavailable metrics (F4) | M0 | On the Brightleaf case, growth (1.40), CM1 (1,620,000) and gross margin are computed after attestation. Before attestation they show "unavailable: GST treatment not stated" with a call to action. The attestation is versioned, reasoned and in the audit trail, and changes no evidence. | M |
 | **M2** ✅ | **One calculation path:** the diligence commercial and financial stages consume `fin_facts` and engine calculations when the workbook has been ingested, keeping LLM figures only for non-tabular sources; one metric registry | M1 | The memo and the Financials tab report identical values for shared metrics, checked by a test. Analyst corrections to a fact change both. | L |
-| **M3** | **Evidence as source of truth:** `third_party` basis in diligence; an `assumption` class; diligence market stage reads the analyst market model (F9); corrected evidence used on re-run | M2 | The acceptance case's false "no independent market source" gap disappears when a sourced model exists. A third-party upload is classified as a third-party claim end to end. | M |
+| **M3** ✅ | **Evidence as source of truth:** `third_party` basis in diligence; an `assumption` class; diligence market stage reads the analyst market model (F9); corrected evidence used on re-run | M2 | The acceptance case's false "no independent market source" gap disappears when a sourced model exists. A third-party upload is classified as a third-party claim end to end. | M |
 | **M4** | **IC report v2:** the 22-section structure from the mandate (adding GTM, projections, bull/base/bear, counter-thesis, conditions precedent and calculations appendix); unavailable sections stated, never padded; workflow status (F3); memo rendering (F5) | M3 | Every section is present or explicitly unavailable with a reason. Each number in the calculations appendix links to its formula and inputs. Browser test passes. | L |
 | **M5** | **Research-tool layer:** governed tool interface (allowlist, budget, cache, provenance, licence tag); first tool: third-party-report intake; second: an allowlisted web fetch using the existing crawler, off by default; demo stubs fenced out of any non-development build | M3 | Tools are recorded in the ledger. Web fetch is refused without domain approval. Provenance reaches the evidence store. 0 stub data reachable outside development. | M |
 | **M6** | **Bounded agent loop and five specialists:** step cap, retry limit, durable state per step, tool calls logged; Deal, Financial, Market, Consumer and Investment roles over the existing stages, each with its own schema, tools and validation | M2, M5 | Each specialist runs on its own and in the workflow. Exceeding a cap ends the run cleanly with partial results kept. Mock evaluation per specialist. | XL |
@@ -143,3 +143,38 @@ with a clean full suite.
   - Contribution margin is defined differently in the two paths: diligence's single ratio versus the engine's
     CM1–CM3. Diligence's version is not replaced.
   - Model-extracted figures from PDFs are unchanged: the ledger covers spreadsheets only.
+
+### M3: done (2026-12-08)
+
+- **Implemented:**
+  - **Third-party source class in diligence.** A document tagged `third_party` at upload was classified
+    `data_room`, so its figures could outrank company records and satisfy "records only" requirements. It is now
+    its own class: its market sizes are `third_party`, and the evidence store classes them as third-party claims.
+  - **Analyst market models reach diligence (F9).** The latest version of each market-sizing model is frozen with
+    the run, with its TAM/SAM/SOM and the basis of every driver.
+    - A model counts as *independent* only if it computed a TAM, no driver rests on a management claim, and at
+      least one driver is third-party or a public record.
+    - An independent model satisfies "market size from a source other than management" in both diligence and the
+      completeness engine.
+    - The memo lists the model as an analyst calculation whose driver sources were stated by the analyst and are
+      not verified against documents.
+    - The red team compares each management TAM/SAM with the bottom-up figure (for example 161.2x), with severity
+      "high" beyond 3x.
+  - **Eighth evidence class, `assumption`** (migration `u7b8c9d0e1f2` widens the check; downgrade refused while
+    assumptions exist).
+    - Market-model drivers are projected as statements: analyst assumptions as `assumption`, third-party inputs as
+      unverified third-party claims.
+    - The bottom-up TAM/SAM/SOM are unverified analyst calculations linked to every driver.
+  - **Analyst rejections hold.** A figure the analyst rejected in the evidence store is frozen with the next run
+    and not used by it; the store already kept the rejection across re-extraction.
+- **Tests:**
+  - `test_diligence_m3_evidence.py`: 7 passed. The rejection test fails without the engine change.
+  - Migration tests, including `u7`.
+  - Diligence, evidence, IC, market, risk and memo suites: 243 passed.
+  - Consumer-intelligence and evaluation suites: 120 passed.
+  - Evidence, IC and coverage, re-run after the coverage change: 107 passed.
+  - Acceptance: 9/9 steps, 61/61 checks; UI review passed.
+- **Not done here:**
+  - Driver sources in market models are free text, not linked to document segments, so they stay unverified.
+  - Classification and verification corrections other than *rejected* do not change diligence inputs.
+  - Model assumptions outside market sizing (scenarios, exits) are not yet projected as `assumption` statements.

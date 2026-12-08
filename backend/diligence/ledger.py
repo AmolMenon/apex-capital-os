@@ -139,3 +139,80 @@ def snapshot(db, workspace_id: int, decision_id: int) -> Optional[dict]:
     _, policy = store.policy(create=False)
     return {"version": SNAPSHOT_VERSION, "facts": out, "withheld": withheld, "excluded": excluded,
             "policy_sha256": policy.sha256()}
+
+
+# ---------------------------------------------------------------------- analyst market models (M3, acceptance F9)
+INDEPENDENT_BASES = ("third_party", "public_record")
+
+
+def _drivers(inputs: dict) -> list[dict]:
+    """Every sourced driver of a market-sizing model's inputs (claims excluded: they are what is challenged)."""
+    out = []
+
+    def visit(node, path):
+        if isinstance(node, dict):
+            if "value" in node and ("basis" in node or "source" in node):
+                out.append({"driver": path, "basis": node.get("basis") or "analyst_assumption",
+                            "source": node.get("source")})
+                return
+            for k, v in node.items():
+                if k != "claims":
+                    visit(v, f"{path}.{k}" if path else k)
+        elif isinstance(node, list):
+            for i, v in enumerate(node):
+                visit(v, f"{path}[{i}]")
+    visit(inputs or {}, "")
+    return out
+
+
+def market_snapshot(db, decision_id: int) -> list[dict]:
+    """The latest version of each analyst market-sizing model, with its computed TAM/SAM/SOM and the basis of every
+    driver. A model counts as an **independent** estimate only if it computed a TAM, no driver rests on a management
+    claim, and at least one driver is third-party or a public record. Driver sources are as the analyst stated them:
+    the platform has not verified them against documents, and the snapshot says so."""
+    from db.models import FinCalculation, FinCalcRun, FinModel
+
+    names = [n for (n,) in db.query(FinModel.name).filter_by(decision_id=decision_id, kind="market_sizing").distinct()]
+    out = []
+    for name in sorted(names):
+        model = (db.query(FinModel).filter_by(decision_id=decision_id, kind="market_sizing", name=name)
+                 .order_by(FinModel.version_no.desc()).first())
+        run = db.query(FinCalcRun).filter_by(model_id=model.id).order_by(FinCalcRun.id.desc()).first()
+        calcs = {c.metric: c.result for c in db.query(FinCalculation).filter_by(run_id=run.id)} if run else {}
+
+        def val(metric):
+            c = calcs.get(metric) or {}
+            v = c.get("value")
+            return str(v) if v is not None and not isinstance(v, (dict, list)) else None
+        drivers = _drivers(model.inputs)
+        bases = sorted({d["basis"] for d in drivers})
+        independent = (val("tam_bottom_up") is not None and "management_claim" not in bases
+                       and any(b in INDEPENDENT_BASES for b in bases))
+        out.append({"model_id": model.public_id, "name": model.name, "version_no": model.version_no,
+                    "currency": (model.inputs or {}).get("currency"), "year": (model.inputs or {}).get("year"),
+                    "tam": val("tam_bottom_up"), "sam": val("sam"), "som": val("som"),
+                    "drivers": drivers, "bases": bases, "independent": independent,
+                    "sources_verified": False})
+    return out
+
+
+# ---------------------------------------------------------------------- analyst rejections (M3)
+def rejected_figures(db, workspace_id: int, decision_id: int) -> list[dict]:
+    """Reported figures an analyst has rejected in the evidence store (latest version verification "rejected").
+    A new diligence run does not use them, so an analyst's correction is not undone by re-extraction. Figure
+    statements are keyed figure:<metric>:<period>:<document public id> (evidence/project.py)."""
+    from db.models import EvStatement
+    from evidence.store import EvidenceStore
+
+    store = EvidenceStore(db, workspace_id, decision_id)
+    figs = {s.id: s for s in db.query(EvStatement).filter_by(workspace_id=workspace_id, decision_id=decision_id,
+                                                              kind="figure")}
+    out = []
+    for sid, v in store.latest_many(figs).items():
+        if v.verification != "rejected":
+            continue
+        parts = figs[sid].stmt_key.split(":")
+        if len(parts) >= 4:
+            out.append({"metric": parts[1], "period": parts[2], "document": ":".join(parts[3:]),
+                        "statement": figs[sid].public_id})
+    return sorted(out, key=lambda r: (r["metric"], r["period"], r["document"]))

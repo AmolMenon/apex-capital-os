@@ -38,13 +38,14 @@ ACCEPTANCE_SESSION=<file> ACCEPTANCE_SHOTS=<dir> npx playwright test e2e/accepta
 
 ## Result
 
-**Steps 1–9 (API): 9 of 9 pass, 59 of 59 checks. Step 10 (UI review): passes.** (Re-run after M2, 2026-12-08.)
+**Steps 1–9 (API): 9 of 9 pass, 61 of 61 checks. Step 10 (UI review): passes.** (Re-run after M3, 2026-12-08.)
 
 At Stage 6, step 3 failed 3 checks, all caused by F1. Since M1 the analyst attests the GST treatment in step 3, so
 the step now checks both the hold-back before attestation and the computed metrics after it. The outputs in
 `docs/acceptance/` are from the re-run. Because CM1–CM3 are now computed, the IC report also carries an engine
 red-team point (contribution after marketing is negative in FY2025). Since M2, step 4 also checks that the
-diligence memo's revenue growth equals the Financials tab's and is computed from the same ledger facts.
+diligence memo's revenue growth equals the Financials tab's and is computed from the same ledger facts. Since M3,
+steps 7 and 9 check that the analyst's market model closes the "independent market source" gap (F9).
 
 | # | Step | Result | What was checked |
 |---|---|---|---|
@@ -70,7 +71,7 @@ diligence memo's revenue growth equals the Financials tab's and is computed from
 | F5 | Low | The diligence panel shows the memo as raw Markdown (`**Recommendation:**`). The IC report panel and the exports render correctly. | No |
 | F6 | Low | **Consumer panel defaults.** It defaults to "Live Apify collection" even when no credential is configured; the live run is then refused (`blocked_config`). A mock run shows "Spend: 0.23 / cap 2.00 USD": the spend is simulated, and is not counted against the live budgets. | No |
 | F7 | Low | In test mode, diligence stages show the configured model's name (`anthropic/claude-sonnet-5-5`) although a scripted test provider ran. The red-team stage shows `…-test`. The labels should say "test provider". | No |
-| F9 | Medium | **The analyst's market model does not close the diligence market gap.** The sourced bottom-up TAM (100,800,000, third-party drivers) appears in the IC report as an analyst calculation. The same report still lists "market size from a source other than management" as unavailable (E20, Q7), and red-team objections O11–O13 say the TAM and SAM have no independent source. The diligence workflow does not read the Market tab's model; only the IC report pack does. | No |
+| F9 | Medium | **The analyst's market model does not close the diligence market gap.** The sourced bottom-up TAM (100,800,000, third-party drivers) appears in the IC report as an analyst calculation. The same report still lists "market size from a source other than management" as unavailable (E20, Q7), and red-team objections O11–O13 say the TAM and SAM have no independent source. The diligence workflow does not read the Market tab's model; only the IC report pack does. | **Yes (M3):** the model is frozen with each run; the gap and Q7 are gone; the red team compares the deck's TAM/SAM with the bottom-up |
 | F8 | Low | The workbook's "Orders" row is unmapped, so AOV is unavailable. The analyst can map it with a label mapping. This is working as designed, but it was not done in this run. | n/a |
 
 **Script errors I made and corrected, not app defects:**

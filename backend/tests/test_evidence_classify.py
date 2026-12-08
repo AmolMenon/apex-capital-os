@@ -24,8 +24,8 @@ def test_classification(basis, provs, issues, expected):
     assert C.classify(basis, provs, issues) == expected
 
 
-def test_seven_classes_and_fact_subset():
-    assert len(C.CLASSES) == 7 and set(C.FACT_CLASSES) < set(C.CLASSES)
+def test_eight_classes_and_fact_subset():
+    assert len(C.CLASSES) == 8 and set(C.FACT_CLASSES) < set(C.CLASSES) and "assumption" in C.CLASSES
 
 
 @pytest.mark.parametrize("cls, ver, inputs, expected", [

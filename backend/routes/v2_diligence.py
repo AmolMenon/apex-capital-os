@@ -137,10 +137,15 @@ def start_run(decision_id: int, body: RunCreate, db: Session = Depends(get_db), 
         raise _problem(exc)
     from consumer_intel.diligence_bridge import snapshot_for_decision
 
-    from diligence.ledger import snapshot as ledger_snapshot
+    from diligence.ledger import market_snapshot, rejected_figures, snapshot as ledger_snapshot
 
     snap = snapshot_for_decision(db, workspace_id, decision_id)
     ledger = ledger_snapshot(db, workspace_id, decision_id)
+    markets = market_snapshot(db, decision_id)
+    rejected = rejected_figures(db, workspace_id, decision_id)
+    if markets or rejected:   # the analyst's market models and rejections travel with the ledger snapshot
+        ledger = {**(ledger or {"version": 1, "facts": [], "withheld": [], "excluded": {}}),
+                  "market_models": markets, "rejected_figures": rejected}
     return _view(db, store.create_run(db, user, decision_id, workspace_id, body.playbook, consumer_snapshot=snap,
                                       ledger_snapshot=ledger))
 
