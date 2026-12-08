@@ -1,0 +1,12 @@
+{
+  "_comment": "TEMPLATE ONLY: refused as is. To approve the Stage 5 live test, copy this file OUTSIDE the repository, replace every <...> value and keep the copy out of Git. One approval covers one collection run and cannot be reused. See docs/LIVE_COLLECTION_TEST_PLAN.md.",
+  "ref": "<APPROVAL-REF e.g. S5-LIVE-1>",
+  "approved_on": "<YYYY-MM-DD, the date the deal owner approved>",
+  "brand": "<BRAND, exactly as passed to --brand>",
+  "source_kind": "reddit",
+  "actor_id": "clearpath/reddit-search-scraper",
+  "scope": ["\"<BRAND>\""],
+  "max_records": 10,
+  "max_spend_usd": "0.05",
+  "cost_responsibility": "developer_pays_platform"
+}

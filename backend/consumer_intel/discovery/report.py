@@ -1,5 +1,5 @@
 """Consumer Intelligence Report (25 sections), built from collected records, their rule-based analysis
-(consumer_intel.analysis, ci-rules-2) and the collection jobs' coverage.
+(consumer_intel.analysis, ANALYZER_VERSION) and the collection jobs' coverage.
 
 Every finding carries: the number of supporting records (unique items and independent authors), the
 platforms, representative verbatim text with links to the original records, and a label separating

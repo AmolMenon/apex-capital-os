@@ -31,9 +31,10 @@ from agent_runtime.common import utcnow
 from consumer_intel import evidence_quality as EQ
 from consumer_intel.discovery import evidence_categories as EC
 from consumer_intel.pipeline import normalize
-from db.models import CIItem, CIItemAnalysis, CITerm
+from db.models import CIItem, CIItemAnalysis, CIReviewMeta, CITerm
 
-ANALYZER_VERSION = "ci-rules-3"   # v2: clause-level complaint aspects; v3: evidence categories in signals
+ANALYZER_VERSION = "ci-rules-4"   # v2: clause-level complaint aspects; v3: evidence categories in signals;
+                                  # v4: "prefer X" favours X; brand view excludes competitor-listing reviews
 METHOD = ("Rule-based lexicon v2 (English + common Hinglish cue phrases, negation-aware, clause-level complaint polarity). No sarcasm or irony "
           "detection, no paraphrase understanding, not calibrated against labelled data. Collected items are not a "
           "representative sample of customers.")
@@ -180,6 +181,13 @@ def analyse_text(text: str, terms: list[CITerm]) -> dict:
         for comp in competitors:
             ci = t.find(normalize(comp))
             for p, i in _hits(t, COMPARATIVE_FOR):
+                if p == "prefer":
+                    # "I prefer <X> (over <Y>)": the side named first after "prefer" is the one preferred
+                    after = [(ci, "competitor")] if ci > i else []
+                    after += [(j, "company") for x in own for j in [t.find(x.normalized, i)] if j > i]
+                    if after:
+                        fav = min(after)[1]
+                    continue
                 # "<own> better than <competitor>" favours the company; reversed favours the competitor
                 fav = "company" if (own and i < ci) else "competitor"
             for p, i in _hits(t, COMPARATIVE_AGAINST):
@@ -248,9 +256,13 @@ def _close(b):
 
 
 def insights(db, company, *, since: Optional[datetime] = None, until: Optional[datetime] = None) -> dict:
+    """The company's own consumer picture. Reviews collected from a competitor's own listing (CIReviewMeta with a
+    competitor) are excluded: they describe the competitor, and are reported separately as competitor reviews.
+    Brand records that mention a competitor stay in (they are comparisons, counted under 'competitors')."""
+    competitor_listing = db.query(CIReviewMeta.item_id).filter(CIReviewMeta.competitor.isnot(None))
     q = (db.query(CIItem, CIItemAnalysis).join(CIItemAnalysis, CIItemAnalysis.item_id == CIItem.id)
          .filter(CIItem.company_id == company.id, CIItem.duplicate_of_id.is_(None),
-                 CIItemAnalysis.analyzer_version == ANALYZER_VERSION))
+                 CIItemAnalysis.analyzer_version == ANALYZER_VERSION, ~CIItem.id.in_(competitor_listing)))
     if since:
         q = q.filter(CIItem.collected_at >= since)
     if until:
@@ -268,7 +280,7 @@ def insights(db, company, *, since: Optional[datetime] = None, until: Optional[d
     comps: dict = defaultdict(lambda: {"favours": Counter(), **_bucket()})
     camps: dict = defaultdict(lambda: {"sentiment": Counter(), **_bucket()})
     pending = db.query(CIItem.id).filter(CIItem.company_id == company.id, CIItem.processing_status == "pending",
-                                         CIItem.duplicate_of_id.is_(None)).count()
+                                         CIItem.duplicate_of_id.is_(None), ~CIItem.id.in_(competitor_listing)).count()
     author_items = Counter(it.author_key for it, _ in rows if it.author_key)
     clusters = EQ.near_identical_clusters([(it.id, it.author_key, f"{it.title or ''} {it.text or ''}")
                                            for it, _ in rows])

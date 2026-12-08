@@ -54,7 +54,7 @@ def test_insights_include_quality_clusters_and_questions(client, team):  # noqa:
     assert r.status_code == 201 and r.json()["collected"] == 4, r.text
     assert client.post(f"/api/v2/consumer-intel/companies/{a}/analyse", headers=H["Analyst"]).json()["analysed"] == 4
     ins = client.get(f"/api/v2/consumer-intel/companies/{a}/insights", headers=H["Viewer"]).json()
-    assert ins["analyzer_version"] == "ci-rules-3"
+    assert ins["analyzer_version"] == "ci-rules-4"
     near = ins["near_identical"]
     assert near["items_in_clusters"] == 2 and near["independent_evidence_units"] == 3 and len(near["clusters"]) == 1
     eq = ins["evidence_quality"]

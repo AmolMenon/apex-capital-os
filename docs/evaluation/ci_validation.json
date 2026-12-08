@@ -1,0 +1,424 @@
+{
+ "version": "ci-validation-1",
+ "summary": {
+  "cases": 38,
+  "passed": 36,
+  "known_limitations": 2
+ },
+ "groups": {
+  "discovery": {
+   "cases": 4,
+   "passed": 4
+  },
+  "pagination": {
+   "cases": 5,
+   "passed": 5
+  },
+  "dedup": {
+   "cases": 5,
+   "passed": 5
+  },
+  "provenance": {
+   "cases": 5,
+   "passed": 5
+  },
+  "coverage": {
+   "cases": 5,
+   "passed": 5
+  },
+  "sentiment": {
+   "cases": 7,
+   "passed": 5
+  },
+  "comparison": {
+   "cases": 3,
+   "passed": 3
+  },
+  "report": {
+   "cases": 4,
+   "passed": 4
+  }
+ },
+ "cases": [
+  {
+   "id": "S1",
+   "group": "discovery",
+   "title": "Brand with website, product and competitor",
+   "expected": "official site from analyst input; brand and competitor listings attributed correctly; social profile, Reddit thread and YouTube video found",
+   "passed": true,
+   "observed": "site=https://www.brightleafoats.example (analyst_input) listings={'B0SYNTH001': ('brand', None), 'B0SYNTH002': ('competitor', 'Competitor Alpha Oats')} social=['instagram'] reddit=1 youtube=1",
+   "known_limitation": false,
+   "detail": {}
+  },
+  {
+   "id": "S2",
+   "group": "discovery",
+   "title": "No website given: official site found from search",
+   "expected": "official site taken from the brand's own domain, labelled as found by search (to be confirmed)",
+   "passed": true,
+   "observed": "site=https://www.brightleafoats.example basis=search_result",
+   "known_limitation": false,
+   "detail": {}
+  },
+  {
+   "id": "S3",
+   "group": "discovery",
+   "title": "Look-alike reseller domain ranks above the real site (no website given)",
+   "expected": "the look-alike is never proposed as the official site; the brand's own domain is, labelled as found by search",
+   "passed": true,
+   "observed": "site=https://www.brightleafoats.example basis=search_result",
+   "known_limitation": false,
+   "detail": {}
+  },
+  {
+   "id": "S4",
+   "group": "discovery",
+   "title": "Brand with no search results",
+   "expected": "run completes; nothing invented; every review source reported as not found",
+   "passed": true,
+   "observed": "status=partial outcomes={'collected': 1, 'not_found': 1, 'inaccessible': 1, 'not_supported': 1} items=0",
+   "known_limitation": false,
+   "detail": {}
+  },
+  {
+   "id": "P1",
+   "group": "pagination",
+   "title": "Dataset larger than one page (600 records, record limit 500)",
+   "expected": "500 records read in two pages of 250; maxItems=500 sent; nothing beyond the limit",
+   "passed": true,
+   "observed": "retrieved=500 page_offsets=[0, 250] maxItems=[500, 500]",
+   "known_limitation": false,
+   "detail": {}
+  },
+  {
+   "id": "P2",
+   "group": "pagination",
+   "title": "Multi-page dataset with an empty record in the first page and a hidden field",
+   "expected": "every non-empty record read (499 of 500 positions; no early stop at a short page); hidden '#' fields not stored",
+   "passed": true,
+   "observed": "retrieved=499 of 499 non-empty; stored records with hidden field=0",
+   "known_limitation": false,
+   "detail": {}
+  },
+  {
+   "id": "P3",
+   "group": "pagination",
+   "title": "Transient HTTP 503 on a dataset page",
+   "expected": "retried; all records read",
+   "passed": true,
+   "observed": "status=succeeded retrieved=20",
+   "known_limitation": false,
+   "detail": {}
+  },
+  {
+   "id": "P4",
+   "group": "pagination",
+   "title": "Requested record limit above the hard ceiling",
+   "expected": "clamped to the hard limit (500); the Actor is never asked for more",
+   "passed": true,
+   "observed": "limit stored=500 max maxItems sent=500",
+   "known_limitation": false,
+   "detail": {}
+  },
+  {
+   "id": "P5",
+   "group": "pagination",
+   "title": "Actor run fails after producing records",
+   "expected": "status partial; records kept; reason recorded",
+   "passed": true,
+   "observed": "status=partial accepted=10 reason='Apify run FAILED: crashed after 10 items'",
+   "known_limitation": false,
+   "detail": {}
+  },
+  {
+   "id": "D1",
+   "group": "dedup",
+   "title": "Same review id twice in one dataset",
+   "expected": "stored once; counted as a duplicate",
+   "passed": true,
+   "observed": "stored=2 duplicates=1",
+   "known_limitation": false,
+   "detail": {}
+  },
+  {
+   "id": "D2",
+   "group": "dedup",
+   "title": "Same text with different case and spacing, different ids",
+   "expected": "linked as a duplicate of the first; counted once in the report",
+   "passed": true,
+   "observed": "stored=2 linked=1 unique_in_report=1",
+   "known_limitation": false,
+   "detail": {}
+  },
+  {
+   "id": "D3",
+   "group": "dedup",
+   "title": "Identical text posted on two platforms with different links (copy-paste)",
+   "expected": "linked as one record across platforms; both source links kept",
+   "passed": true,
+   "observed": "copies stored=2 linked=1 distinct links kept=2",
+   "known_limitation": false,
+   "detail": {}
+  },
+  {
+   "id": "D4",
+   "group": "dedup",
+   "title": "Similar but different reviews",
+   "expected": "not linked (no false duplicates)",
+   "passed": true,
+   "observed": "linked=0 of 3 distinct reviews",
+   "known_limitation": false,
+   "detail": {}
+  },
+  {
+   "id": "D5",
+   "group": "dedup",
+   "title": "Same collection run again for the same deal",
+   "expected": "no new records stored; duplicates counted",
+   "passed": true,
+   "observed": "items before=60 after=60 duplicates in rerun=70",
+   "known_limitation": false,
+   "detail": {}
+  },
+  {
+   "id": "V1",
+   "group": "provenance",
+   "title": "Every collected record carries its provenance",
+   "expected": "platform, Actor, Actor run, dataset, run, job, collection method, verification status, content hash, collection time",
+   "passed": true,
+   "observed": "records=60 missing={} items_without_provenance=0",
+   "known_limitation": false,
+   "detail": {}
+  },
+  {
+   "id": "V2",
+   "group": "provenance",
+   "title": "Reddit post that links to an image host",
+   "expected": "the stored link is the Reddit thread, not the image or external page",
+   "passed": true,
+   "observed": "stored url=https://www.reddit.com/r/IndianFood/comments/abc1/brightleaf_review/",
+   "known_limitation": false,
+   "detail": {}
+  },
+  {
+   "id": "V3",
+   "group": "provenance",
+   "title": "Author handles",
+   "expected": "never stored in clear: pseudonymous key on the item, raw record pseudonymised",
+   "passed": true,
+   "observed": "handles found in storage=0; items with pseudonymous key=60",
+   "known_limitation": false,
+   "detail": {}
+  },
+  {
+   "id": "V4",
+   "group": "provenance",
+   "title": "Credential-like parameter in a record link",
+   "expected": "removed before storage",
+   "passed": true,
+   "observed": "stored url=https://www.amazon.in/review/R1?ref=x",
+   "known_limitation": false,
+   "detail": {}
+  },
+  {
+   "id": "V5",
+   "group": "provenance",
+   "title": "Mock collection is labelled",
+   "expected": "every record marked synthetic / apify_mock; report data status SYNTHETIC with a warning first in the limitations",
+   "passed": true,
+   "observed": "verification={'synthetic'} method={'apify_mock'} data_status=synthetic",
+   "known_limitation": false,
+   "detail": {}
+  },
+  {
+   "id": "C1",
+   "group": "coverage",
+   "title": "One collection with mixed outcomes",
+   "expected": "collected, partial (records then failure), technical failure, inaccessible and not supported are each reported with the right outcome, and the counts add up",
+   "passed": true,
+   "observed": "outcomes={'collected': 5, 'collection_failed': 1, 'inaccessible': 1, 'not_supported': 1} statuses=['amazon_reviews:succeeded', 'brand_website_reviews:unsupported', 'instagram_ads:inaccessible', 'instagram_comments:failed', 'reddit:partial', 'youtube_comments:succeeded']",
+   "known_limitation": false,
+   "detail": {}
+  },
+  {
+   "id": "C5",
+   "group": "coverage",
+   "title": "Spend cap reached during a collection",
+   "expected": "the remaining sources are reported as blocked by a spend limit, with the reason, and never as failures",
+   "passed": true,
+   "observed": "blocked=[('instagram_comments', 'spend cap reached before this source started'), ('youtube_comments', 'spend cap reached before this source started')] listed as failures=0",
+   "known_limitation": false,
+   "detail": {}
+  },
+  {
+   "id": "C2",
+   "group": "coverage",
+   "title": "Every planned source is accounted for",
+   "expected": "the outcome counts add up to the number of collection jobs and use only the defined vocabulary",
+   "passed": true,
+   "observed": "jobs=8 summary coverage={'not_run': 0, 'pending': 0, 'collected': 6, 'not_found': 0, 'inaccessible': 1, 'unclassified': 0, 'not_supported': 1, 'blocked_by_policy': 0, 'collection_failed': 0}",
+   "known_limitation": false,
+   "detail": {}
+  },
+  {
+   "id": "C3",
+   "group": "coverage",
+   "title": "Marketplace without a collector (Flipkart listing found by search)",
+   "expected": "reported as not supported, with the reason; never silently dropped",
+   "passed": true,
+   "observed": "flipkart listings discovered=1 jobs=[('flipkart', 'unsupported', 'no Apify Actor configured for Flipkart reviews')]",
+   "known_limitation": false,
+   "detail": {}
+  },
+  {
+   "id": "C4",
+   "group": "coverage",
+   "title": "Sources not collected are explained in the report",
+   "expected": "limitations state that a missing source is a coverage gap, not evidence of no complaints",
+   "passed": true,
+   "observed": "limitation present",
+   "known_limitation": false,
+   "detail": {}
+  },
+  {
+   "id": "A1",
+   "group": "sentiment",
+   "title": "Labelled set: clear, negation, contrast, Hinglish and neutral sentences (21)",
+   "expected": "at least 90% classified as labelled (rule-based lexicon)",
+   "passed": true,
+   "observed": "accuracy=95% (21/22); wrong=[('It was never stale, always fresh.', 'positive', 'mixed')]",
+   "known_limitation": false,
+   "detail": {}
+  },
+  {
+   "id": "A2",
+   "group": "sentiment",
+   "title": "Sarcasm (2 sentences)",
+   "expected": "detected as negative",
+   "passed": false,
+   "observed": "misread=[('Oh great, another leaking carton. Just perfect.', 'positive'), ('Wow, only three weeks for a refund, amazing service.', 'mixed')]",
+   "known_limitation": true,
+   "detail": {}
+  },
+  {
+   "id": "A3",
+   "group": "sentiment",
+   "title": "Complaint aspects are assessed per clause",
+   "expected": "'tastes great but the packaging leaks' is a packaging complaint, not a taste complaint",
+   "passed": true,
+   "observed": "aspects=['packaging']",
+   "known_limitation": false,
+   "detail": {}
+  },
+  {
+   "id": "A4",
+   "group": "sentiment",
+   "title": "Themes on single brand records (6)",
+   "expected": "each record lands in the expected theme and polarity bucket",
+   "passed": true,
+   "observed": "missed=[]",
+   "known_limitation": false,
+   "detail": {}
+  },
+  {
+   "id": "A7",
+   "group": "sentiment",
+   "title": "Complaint stated without any negative cue word ('second order was different from the first, batch changed')",
+   "expected": "classified as negative and shown as a negative theme",
+   "passed": false,
+   "observed": "sentiment=neutral; consistency theme shown in the report=False (a theme whose records are all neutral appears in neither theme section)",
+   "known_limitation": true,
+   "detail": {}
+  },
+  {
+   "id": "A5",
+   "group": "sentiment",
+   "title": "Labels and method stated",
+   "expected": "sentiment and themes labelled rule-based; method and its limits stated; small sample flagged as anecdotal",
+   "passed": true,
+   "observed": "label='Rule-based classification (not a customer statement)' anecdotal_flag=True",
+   "known_limitation": false,
+   "detail": {}
+  },
+  {
+   "id": "A6",
+   "group": "sentiment",
+   "title": "Accounts are never classified as paid or fake",
+   "expected": "no account-level paid/fake/bot label anywhere in the report; near-identical wording is described as a pattern, not a finding",
+   "passed": true,
+   "observed": "account-label keys=[]; note='near-identical wording is a pattern for review, counted once as evidence; it is not a finding that the items are paid or fake'",
+   "known_limitation": false,
+   "detail": {}
+  },
+  {
+   "id": "K1",
+   "group": "comparison",
+   "title": "Reviews from the competitor's own listing",
+   "expected": "kept out of the brand's sentiment, complaints and implications; reported separately as competitor reviews",
+   "passed": true,
+   "observed": "brand sentiment={'positive': 4} competitor listing records=6 competitor sentiment={'negative': 6}",
+   "known_limitation": false,
+   "detail": {}
+  },
+  {
+   "id": "K2",
+   "group": "comparison",
+   "title": "Comparative statements in brand records (6)",
+   "expected": "each attributed to the side it favours",
+   "passed": true,
+   "observed": "6/6 correct; wrong=[]",
+   "known_limitation": false,
+   "detail": {}
+  },
+  {
+   "id": "K3",
+   "group": "comparison",
+   "title": "Competitor figures in the report reconcile with the stored records",
+   "expected": "competitor listing review counts equal the stored records for that competitor",
+   "passed": true,
+   "observed": "stored={'Competitor Alpha Oats': 10} report={'Competitor Alpha Oats': 10}",
+   "known_limitation": false,
+   "detail": {}
+  },
+  {
+   "id": "R1",
+   "group": "report",
+   "title": "Report figures reconcile with the stored records",
+   "expected": "unique records, platform volumes, sentiment counts and theme totals all add up",
+   "passed": true,
+   "observed": "{'unique_records': True, 'platform_sum': True, 'sentiment_sum': True, 'themes': True, 'sections': True} unique=29 brand=19 sentiment_total=19",
+   "known_limitation": false,
+   "detail": {}
+  },
+  {
+   "id": "R2",
+   "group": "report",
+   "title": "Every verbatim in the report is traceable",
+   "expected": "text identical to a stored record, with a link",
+   "passed": true,
+   "observed": "examples=15 untraceable=[]",
+   "known_limitation": false,
+   "detail": {}
+  },
+  {
+   "id": "R3",
+   "group": "report",
+   "title": "Exports",
+   "expected": "Markdown with all section headings; valid DOCX and PDF",
+   "passed": true,
+   "observed": "sections covered by headings=25/25 docx=40752 bytes pdf=198387 bytes",
+   "known_limitation": false,
+   "detail": {}
+  },
+  {
+   "id": "R4",
+   "group": "report",
+   "title": "Investment implications",
+   "expected": "derived by fixed rules, labelled as analyst interpretation, and stating that synthetic findings carry no weight",
+   "passed": true,
+   "observed": "implications=3",
+   "known_limitation": false,
+   "detail": {}
+  }
+ ]
+}

@@ -7,7 +7,7 @@ Endpoints used (Apify API v2):
   POST /v2/acts/{actorId}/runs?timeout&memory&maxItems&maxTotalChargeUsd   start a run (body = Actor input)
   GET  /v2/actor-runs/{runId}?waitForFinish=N          run status (long-poll up to N seconds)
   POST /v2/actor-runs/{runId}/abort                    cancel
-  GET  /v2/datasets/{datasetId}/items?offset&limit&clean=true&format=json   dataset pages
+  GET  /v2/datasets/{datasetId}/items?offset&limit&skipHidden=true&format=json   dataset pages
 
 LIVE STATUS: implemented against the documented API; NOT yet verified against the live service from this
 build environment (api.apify.com is unreachable from it). `python -m scripts.apify_live_test` verifies it.
@@ -308,12 +308,17 @@ class ApifyApi:
         return info
 
     def dataset_items(self, dataset_id: str, *, max_items: int, page_size: int = 250) -> Iterator[dict]:
-        """Paginate the dataset (offset/limit) up to max_items. Non-object entries raise ApifyContractError."""
+        """Paginate the dataset (offset/limit) up to max_items. Non-object entries raise ApifyContractError.
+
+        Only skipHidden is requested, not clean/skipEmpty: with skipEmpty the API drops empty items from a page, so
+        a page can hold fewer than `limit` items while more remain, and a short page would no longer mark the end of
+        the dataset. Empty items are skipped here instead; they still count towards max_items (they occupy dataset
+        positions), so the number of items read never exceeds the run's record limit."""
         offset = 0
         while offset < max_items:
             limit = min(page_size, max_items - offset)
             body = self._request("GET", f"/v2/datasets/{quote(dataset_id, safe='')}/items",
-                                 params={"offset": offset, "limit": limit, "clean": "true", "format": "json"})
+                                 params={"offset": offset, "limit": limit, "skipHidden": "true", "format": "json"})
             if not isinstance(body, list):
                 raise ApifyContractError("dataset items must be a JSON array")
             if not body:
@@ -321,7 +326,8 @@ class ApifyApi:
             for it in body:
                 if not isinstance(it, dict):
                     raise ApifyContractError("dataset item is not an object")
-                yield it
+                if it:
+                    yield it
             offset += len(body)
             if len(body) < limit:
                 return

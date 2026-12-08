@@ -8,8 +8,8 @@ produces RawItems that pass through the same steps:
    repeats the brand name), so conversations are not cut apart;
 3. author pseudonymisation (HMAC per workspace; raw handles are never stored);
 4. idempotent insert keyed by (company, source, external id);
-5. cross-source duplicate *linking* (same canonical URL or same normalised text):
-   the original source reference of every copy is kept;
+5. cross-source duplicate *linking* (same canonical URL, or same normalised text when the text is substantive;
+   see content_hash): the original source reference of every copy is kept;
 6. batch accounting (discovered / collected / duplicates / unmatched / rejected /
    failed) feeding coverage and health;
 7. hand-off: new items enter processing_status='pending' for the downstream
@@ -179,7 +179,7 @@ def ingest(db, company: CICompany, batch: CIBatch, items: Iterable[RawItem], *, 
         external_id = (redact_text(raw.external_id) or "").strip()[:300] or (
             "url:" + hashlib.sha256((canon or url or "").encode()).hexdigest() if (canon or url) else
             "text:" + hashlib.sha256(normalize(f"{title} {text}").encode()).hexdigest())
-        content_sha = hashlib.sha256(normalize(f"{title or ''}\n{text or ''}\n{canon or ''}").encode()).hexdigest()
+        content_sha = content_hash(title, text, canon)
         duplicate_of = _find_duplicate(db, company.id, canon, content_sha)
         item = CIItem(workspace_id=company.workspace_id, company_id=company.id, batch_id=batch.id,
                       source_id=batch.source_id, platform=raw.platform[:40], discovered_via=discovered_via[:60],
@@ -204,6 +204,19 @@ def ingest(db, company: CICompany, batch: CIBatch, items: Iterable[RawItem], *, 
         if duplicate_of:
             batch.duplicates += 1
     return BatchResult(batch, errors)
+
+
+SUBSTANTIVE_WORDS, SUBSTANTIVE_CHARS = 8, 40
+
+
+def content_hash(title: Optional[str], text: Optional[str], canon: Optional[str]) -> str:
+    """Hash used to link duplicate copies. Substantive text (8+ words, 40+ characters) is hashed without its link,
+    so the same review copied to another platform or listing is linked and counted once. Short text keeps the link
+    in the hash: two people writing "love it" on different listings are different records."""
+    body = normalize(f"{title or ''}\n{text or ''}")
+    if len(body) >= SUBSTANTIVE_CHARS and len(body.split()) >= SUBSTANTIVE_WORDS:
+        return hashlib.sha256(body.encode()).hexdigest()
+    return hashlib.sha256(normalize(f"{title or ''}\n{text or ''}\n{canon or ''}").encode()).hexdigest()
 
 
 def _find_duplicate(db, company_id: int, canon: Optional[str], content_sha: str) -> Optional[int]:

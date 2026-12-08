@@ -52,6 +52,31 @@ def aliases(brand: str) -> list[str]:
     return sorted({a for a in out if a})
 
 
+_CORP_WORDS = {"co", "company", "inc", "ltd", "limited", "pvt", "private", "llp", "llc", "the", "official", "india"}
+# what may follow the brand's core name in its own domain (brightleafoats, brightleafindia, brightleafstore, ...)
+_SITE_SUFFIXES = ("", "s", "co", "india", "in", "official", "store", "shop", "foods", "food", "hq", "online")
+
+
+def site_match(brand: str, hostname: str, extra_words: tuple = ()) -> Optional[int]:
+    """How well a host's domain label matches the brand: 0 = exact, 1 = core name plus a usual suffix, None = no
+    match. 'brightleafoatco-discounts.example' does not match 'Brightleaf Oat Co': a reseller or look-alike domain
+    that merely contains the brand name is never proposed as the official site. `extra_words` (single words from
+    the deal's products and category, e.g. 'coffee') are accepted as suffixes too: 'sleepyowlcoffee.com'."""
+    parts = hostname.lower().removeprefix("www.").split(".")
+    if len(parts) < 2:
+        return None
+    label = slug(parts[0])
+    full = slug(brand)
+    core = slug(" ".join(w for w in re.split(r"[\s&-]+", brand.lower()) if w and w not in _CORP_WORDS)) or full
+    if label in (full, core):
+        return 0
+    allowed = set(_SITE_SUFFIXES) | {w for x in extra_words for w in (slug(x), slug(x) + "s") if w}
+    for base in {full, core}:
+        if len(base) >= 3 and label.startswith(base) and label[len(base):] in allowed:
+            return 1
+    return None
+
+
 def canonical(url: str) -> str:
     p = urlsplit(url)
     return urlunsplit((p.scheme or "https", (p.hostname or "").lower(), p.path.rstrip("/"), "", ""))
@@ -103,18 +128,25 @@ def discover(inputs: dict, hits: list[Hit]) -> Discovered:
     seen = set()
     platform_hosts = [x for v in (*MARKETPLACES.values(), *SOCIAL.values(), *REVIEW_SITES.values()) for x in v] + \
         ["reddit.com", "youtu.be", "wikipedia.org", "google.com"]
-    for h in hits:
+    site_candidates = []
+    site_words = tuple({w for x in [*(inputs.get("products") or []), inputs.get("category") or ""]
+                        for w in re.split(r"[\s&/_-]+", str(x)) if len(w) >= 3})
+    for rank, h in enumerate(hits):
         if not h.url:
             continue
         hh = host(h.url)
-        if not d.official_site and h.kind == "search_result" and bslug and bslug in slug(hh) and \
-                not _on(hh, platform_hosts):
-            d.official_site, d.official_site_basis = canonical(h.url).split("/", 3)[0] + "//" + hh, "search_result"
+        if not d.official_site and h.kind == "search_result" and not _on(hh, platform_hosts):
+            fit = site_match(brand, hh, site_words)
+            if fit is not None:
+                site_candidates.append((fit, rank, canonical(h.url).split("/", 3)[0] + "//" + hh))
         key = canonical(h.url)
         if key in seen:
             continue
         seen.add(key)
         _classify(d, h, hh, bslug, competitors_in)
+    if not d.official_site and site_candidates:
+        # the closest name match wins, then search rank; still only a suggestion for the analyst to confirm
+        d.official_site, d.official_site_basis = min(site_candidates)[2], "search_result"
     site_host = host(d.official_site) if d.official_site else None
     for h in hits:
         if h.kind == "page" and site_host and host(h.url) == site_host and PRODUCT_PATH.search(urlsplit(h.url).path):

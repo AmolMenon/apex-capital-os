@@ -145,7 +145,17 @@ class FakeApifyTransport:
         if sc.malformed_dataset:
             return 200, {"items": items}
         off, lim = int(params.get("offset", 0)), int(params.get("limit", 1000))
-        return 200, items[off:off + lim]
+        window = items[off:off + lim]
+        # As the Apify API does: offset/limit select a window of stored items, then skipEmpty (or clean) drops empty
+        # items from it, so a page can hold fewer than `limit` items while more remain; skipHidden (or clean) drops
+        # fields starting with '#'.
+        on = lambda k: str(params.get(k, "")).lower() in ("true", "1")                         # noqa: E731
+        if on("clean") or on("skipEmpty"):
+            window = [x for x in window if x != {}]
+        if on("clean") or on("skipHidden"):
+            window = [{k: v for k, v in x.items() if not str(k).startswith("#")} if isinstance(x, dict) else x
+                      for x in window]
+        return 200, window
 
 
 # --------------------------------------------------------------------------- synthetic demo scenario
