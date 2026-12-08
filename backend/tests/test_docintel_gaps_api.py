@@ -63,8 +63,9 @@ def test_csv_upload_classification_and_override(client, team):  # noqa: F811
 def test_duplicates_across_filenames(client, team):  # noqa: F811
     H, _ = team
     did = _deal(client, H["Analyst"])
-    assert _up(client, H["Analyst"], did, "MIS_final.xlsx", FP.p1_mis()).status_code == 201
-    assert _up(client, H["Analyst"], did, "MIS_final (1).xlsx", FP.p1_mis()).status_code == 201   # same bytes
+    mis = FP.p1_mis()      # built once: openpyxl stamps the save time, so two builds can differ by a second
+    assert _up(client, H["Analyst"], did, "MIS_final.xlsx", mis).status_code == 201
+    assert _up(client, H["Analyst"], did, "MIS_final (1).xlsx", mis).status_code == 201   # same bytes
     big = CSV + b"".join(f"O{i},2025-09-02,SKU-2,2,{200 + i}\n".encode() for i in range(80, 200))
     edited = big.replace(b"O199,2025-09-02,SKU-2,2,399", b"O199,2025-09-02,SKU-2,2,400")
     assert _up(client, H["Analyst"], did, "orders_v1.csv", big).status_code == 201
