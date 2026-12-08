@@ -48,7 +48,7 @@ never becomes a company fact. A model draft cannot raise the recommendation abov
 
 **Final state:**
 
-- backend suite: **1,528 passed, 0 failed, 7 skipped** at `9b66fb0`; the final HEAD's run is in §11;
+- backend suite: **1,528 passed, 0 failed, 7 skipped** at `24f58d1`, the final code (§11);
 - both fictional acceptance cases pass on the final build;
 - 7 of 8 browser specs pass, and 1 was not run (§11).
 
@@ -244,7 +244,7 @@ pilot, they are documented risks.
 | Suite | Result | Build |
 |---|---|---|
 | Backend, full (PostgreSQL, separate worktree) | **1,528 passed, 0 failed, 7 skipped** in 29 min 20 s | `9b66fb0` |
-| Backend, full, final code | see the addendum at the end | `24f58d1` |
+| Backend, full, final code | **1,528 passed, 0 failed, 7 skipped** in 29 min 45 s | `24f58d1` |
 | Earlier full run | 1,512 passed, **2 failed** (v1 contract goldens, fixed in `9b66fb0`), 7 skipped | `0abb24a` |
 | Targeted, after each semantic correction | semantic, specialist, diligence, IC (including the IC AI evaluation), research and Indian-case suites: 138 passed | `5d354ee`, `ad6783a`, `180fd2f` |
 | Targeted, after the IC review rules | IC, review, deal-stage, Indian case, research E2E, contract and sector-pack suites: 45 passed | `24f58d1` |
@@ -384,7 +384,7 @@ Then close at least security items 1–3 (cookie tokens, CSP, workspace roles).
 | `db7c81d` | IC review: only the latest report version can be submitted |
 | `24f58d1` | IC report: no new version while the latest is under IC review |
 
-The commit that adds this report follows them. The working tree is otherwise clean.
+Then `3f44688` adds this report and the final acceptance outputs, and the next commit records the final suite counts.
 
 ## 20. Approvals still required
 
@@ -449,4 +449,8 @@ Every step below was exercised by the acceptance scripts, the browser specs or t
 
 ### Addendum: full suite on the final HEAD
 
-_Running at `24f58d1`; the exact counts are added in the next commit._
+At `24f58d1`, on PostgreSQL in a separate worktree: **1,528 passed, 0 failed, 7 skipped** in 29 min 45 s.
+
+All 7 skips are in `tests/test_ci_evidence_registry.py`. They need the local live evidence file, which is never committed
+because it holds raw consumer data. The count equals the `9b66fb0` run because the later changes added assertions to
+existing tests rather than new tests.
