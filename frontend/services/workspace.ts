@@ -122,6 +122,7 @@ export interface ReviewView {
   report_id: string;
   version: number;
   state: "draft" | "submitted" | "changes_requested" | "approved" | "rejected" | "decided";
+  report_status: string;
   recommendation: string | null;
   decision: {
     decision: string;

@@ -31,3 +31,6 @@ backend/data/blobstore/
 
 # Local consumer evidence (raw social records; never committed, see consumer_intel/discovery/evidence_registry.py)
 backend/data/consumer_evidence/
+
+# local run state (scripts/apex_local.sh)
+.apex-local/

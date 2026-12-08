@@ -47,6 +47,7 @@ def view(db, report: m.ICReport) -> dict:
     rows = trail(db, report)
     dec = next((r for r in reversed(rows) if r.action == "decision_recorded"), None)
     return {"report_id": report.public_id, "version": report.version_no, "state": state(rows),
+            "report_status": report.status,       # generating | complete | incomplete | failed
             "recommendation": report.recommendation,
             "decision": None if dec is None else {
                 "decision": dec.decision, "rationale": dec.rationale, "conditions": dec.conditions,

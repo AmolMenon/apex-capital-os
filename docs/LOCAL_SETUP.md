@@ -1,5 +1,7 @@
 # Apex Capital: local setup (LOCAL-FIRST pilot)
 
+> **Use `docs/LOCAL_RUN.md` and `scripts/apex_local.sh` for the current, tested workflow** (setup, start, stop, status; Docker or native PostgreSQL). This page keeps the background and the manual steps.
+
 **Decision (2026-12-06):**
 - Apex runs locally on one machine for internal DSG use.
 - No Railway, Vercel or Render deployment.
@@ -54,7 +56,7 @@ Disk: about 2 GB for Python and Node dependencies. Playwright and Scrapy are ins
 Run from the repository root.
 
 ```bash
-git checkout claude/cool-franklin-fot8zk-pilot
+git checkout claude/loving-albattani-irozvd
 ```
 
 ```bash
@@ -171,7 +173,7 @@ Apply all pending migrations:
 alembic upgrade head
 ```
 
-Confirm it now shows `i5d6e7f8a9b0 (head)`:
+Confirm it now shows `r4e5f6a7b8c9 (head)` (the latest revision as of 2026-12-08):
 
 ```bash
 alembic current
