@@ -1,5 +1,6 @@
 "use client";
 
+import { MarkdownText } from "@/components/ui/MarkdownText";
 import { ConsumerDiscoveryPanel } from "@/components/diligence/ConsumerDiscoveryPanel";
 import { ICReportPanel } from "@/components/diligence/ICReportPanel";
 import { useCallback, useEffect, useState } from "react";
@@ -188,7 +189,7 @@ export function DiligenceWorkspace({ dealId }: { dealId: string }) {
       {memo && (
         <div className="space-y-2">
           <h3 className="font-medium">Investment committee memo</h3>
-          <article className="whitespace-pre-wrap text-sm border rounded p-4 max-h-[70vh] overflow-auto">{memo}</article>
+          <article className="border rounded p-4 max-h-[70vh] overflow-auto" data-testid="diligence-memo"><MarkdownText text={memo} /></article>
         </div>
       )}
 

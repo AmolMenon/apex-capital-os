@@ -17,7 +17,7 @@ from typing import Optional
 
 from agent_runtime.common import utcnow
 from db import models as m
-from deals.service import DealError, record
+from deals.service import IC_DECISION_STAGE, DealError, follow_workflow, record
 
 APPROVERS = frozenset({"Admin", "Partner"})
 TRANSITIONS = {"submitted": {"draft", "changes_requested"}, "changes_requested": {"submitted"},
@@ -108,4 +108,9 @@ def act(db, report: m.ICReport, user: m.User, action: str, *, rationale: Optiona
            f"IC report v{report.version_no}: {action.replace('_', ' ')}" + (f" — {decision}" if decision else ""),
            {"report_id": report.public_id, "review_id": row.public_id, "decision": decision,
             "overrides_recommendation": override})
+    if action == "submitted":
+        follow_workflow(db, d, "ic_review", f"IC report v{report.version_no} submitted for review")
+    elif action == "decision_recorded":
+        follow_workflow(db, d, IC_DECISION_STAGE[decision], f"IC decision recorded: {decision.replace('_', ' ')}",
+                        decided=True)
     return row

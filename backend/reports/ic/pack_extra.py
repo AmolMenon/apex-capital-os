@@ -15,7 +15,7 @@ from db import models as m
 METRIC_ALIASES = {"cm1_pct": "gross_margin", "cm2_pct": "contribution_margin", "cac": "cac", "aov": "aov",
                   "repeat_customer_rate": "repeat_rate", "contribution_per_order": "contribution_per_order",
                   "cac_payback_months": "cac_payback_months", "ltv_to_cac_observed": "ltv_to_cac"}
-SKIP_TABLE_METRICS = ("cumulative_contribution_curve", "projection:", "tam_by_segment", "cap_table", "pre_round_ownership")
+SKIP_TABLE_METRICS = ("cumulative_contribution_curve", "tam_by_segment", "cap_table", "pre_round_ownership")
 
 
 def _fmt(v) -> str:
@@ -60,6 +60,33 @@ def _table_text(metric: str, v) -> str:
     if isinstance(v, dict):
         return "; ".join(f"{k}: {_fmt(x) if not isinstance(x, (dict, list)) else '…'}" for k, x in list(v.items())[:8])
     return f"{len(v)} rows"
+
+
+def _projection_text(c: dict) -> str:
+    """One line per projection table: the horizon's end state and the cash trough, from the engine's rows."""
+    rows = c.get("value") or []
+    scen = c["metric"].split(":", 1)[1]
+    if not rows:
+        return f"Projection ({scen} scenario): no rows"
+    last = rows[-1]
+    low = min(rows, key=lambda r: Decimal(str(r["cash"])))
+    cur = f" {c['currency']}" if c.get("currency") else ""
+    return (f"Projection ({scen} scenario, {len(rows)} months): month {last['month']} revenue {_fmt(last['revenue'])}{cur}, "
+            f"EBITDA {_fmt(last['ebitda'])}{cur}, cash {_fmt(last['cash'])}{cur}; lowest cash {_fmt(low['cash'])}{cur} in "
+            f"month {low['month']}; formula: {c['formula']}")
+
+
+def _inputs(c: dict) -> list[dict]:
+    """The calculation's inputs as recorded by the engine: name, value and where the value came from."""
+    out = []
+    for i in c.get("inputs") or []:
+        s = i.get("source") or {}
+        v = i.get("value")
+        shown = "(table)" if isinstance(v, (dict, list)) else str(v) if isinstance(v, (str, int)) else _fmt(v)
+        out.append({"name": i.get("name"), "value": shown,     # as entered (0.04 stays 0.04)
+                    "source": s.get("document") and f"{s.get('document')} {s.get('location') or ''}".strip()
+                    or s.get("source") or s.get("note") or s.get("type")})
+    return out
 
 
 def _calc_sources(c: dict) -> list[dict]:
@@ -128,20 +155,25 @@ def build(db, decision_id: int) -> list[dict]:
             if d["validation"]["status"] == "unavailable" or any(d["metric"].startswith(s) for s in SKIP_TABLE_METRICS):
                 continue
             section = c.section
+            projection = d["metric"].startswith("projection:")
             module = {"unit_economics": "financial", "revenue_quality": "financial", "statement_checks": "financial",
                       "cash": "financial", "working_capital": "financial", "market": "market",
                       "returns": "valuation", "round": "valuation", "waterfall": "valuation",
-                      "scenarios": "financial", "cohorts": "financial"}.get(section, "financial")
+                      "scenarios": "projections", "cohorts": "financial"}.get(section, "financial")
             kind = "market_size" if section == "market" and d["metric"] in ("tam_bottom_up", "sam", "som",
                                                                              "tam_top_down") else "metric"
-            add("K", origin="calculation", kind=kind, module=module,
-                metric=METRIC_ALIASES.get(d["metric"], d["metric"]), key=f"calc_{d['metric']}",
+            metric = "projection_summary:" + d["metric"].split(":", 1)[1] if projection else d["metric"]
+            add("K", origin="calculation", kind="projection" if projection else kind, module=module,
+                metric=METRIC_ALIASES.get(metric, metric), key=f"calc_{metric}",
                 period=d.get("period"), value=_fmt(d["value"]) if not isinstance(d["value"], (dict, list)) else None,
-                unit=d.get("unit"), currency=d.get("currency"), text=_calc_text(d),
+                unit=d.get("unit"), currency=d.get("currency"),
+                text=_projection_text(d) if projection else _calc_text(d),
                 classification="analyst_calculation",
                 attributes={"calc_id": c.public_id, "formula_version": d.get("formula_version"),
                             "engine_version": d.get("engine_version"), "status": d["validation"]["status"],
-                            "model": f"{model.kind}/{model.name} v{model.version_no}" if model else "fact analysis"},
+                            "model": f"{model.kind}/{model.name} v{model.version_no}" if model else "fact analysis",
+                            "formula": d.get("formula"), "inputs": _inputs(d), "assumptions": d.get("assumptions") or [],
+                            **({"scenario": d["metric"].split(":", 1)[1]} if ":" in d["metric"] else {})},
                 sources=_calc_sources(d) or [{"title": "Apex financial engine", "location":
                                               f"{model.kind}/{model.name} v{model.version_no}" if model else "fact analysis"}])
 

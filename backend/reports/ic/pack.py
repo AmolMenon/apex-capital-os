@@ -68,6 +68,17 @@ def build(db, workspace_id: int, decision_id: int) -> dict:
                       "currency": v.currency, "classification": v.classification, "verification": v.verification,
                       "attributes": v.attributes or {}, "sources": sources})
 
+    # derived_from links between evidence-store items, as pack ids: a calculation's inputs (Appendix 22)
+    pid = {i["statement"]: i["id"] for i in items}
+    sid = {st.id: st.public_id for st in sts}
+    by_pid = {i["id"]: i for i in items}
+    for ln in store.links([s.id for s in sts]):
+        if ln.relation != "derived_from":
+            continue
+        a, b = pid.get(sid.get(ln.from_statement_id)), pid.get(sid.get(ln.to_statement_id))
+        if a and b:
+            by_pid[a].setdefault("derived_from", []).append(b)
+
     # ---- Step 2.1 financial facts (current versions only: latest per fact key)
     facts = (db.query(FinFact).filter(FinFact.decision_id == decision_id, FinFact.status == "normalised")
              .order_by(FinFact.fact_key, FinFact.version_no.desc()).all())

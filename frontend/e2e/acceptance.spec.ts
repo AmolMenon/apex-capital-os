@@ -46,6 +46,11 @@ test("acceptance case: analyst review of every deal tab", async ({ page }) => {
   await tab("Risks", "07_risks", [/Claimed market size is not supported/, /Single co-packer dependency/]);
   await tab("Evidence", "08_evidence", [/management claim|Management claim/i]);
   await tab(/Diligence/, "09_diligence_ic", [/FURTHER DILIGENCE|Further diligence/i, /Submit for review|State: submitted/]);
+  // F5: the diligence memo is rendered, not shown as raw Markdown
+  const memo = page.getByTestId("diligence-memo");
+  await expect.soft(memo, "memo rendered").toBeVisible();
+  await expect.soft(memo, "no raw Markdown emphasis").not.toContainText("**");
+  await expect.soft(memo.locator("strong").first(), "bold text rendered").toBeVisible();
   for (const [id, file] of [["ci-discovery", "09a_consumer_panel"], ["ic-report", "09b_ic_report_panel"]]) {
     const h = page.locator(`#${id}`);
     await expect.soft(h, id).toBeVisible();

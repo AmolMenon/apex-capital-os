@@ -152,8 +152,8 @@ def _drivers(inputs: dict) -> list[dict]:
     def visit(node, path):
         if isinstance(node, dict):
             if "value" in node and ("basis" in node or "source" in node):
-                out.append({"driver": path, "basis": node.get("basis") or "analyst_assumption",
-                            "source": node.get("source")})
+                out.append({"driver": path, "value": None if node.get("value") is None else str(node["value"]),
+                            "basis": node.get("basis") or "analyst_assumption", "source": node.get("source")})
                 return
             for k, v in node.items():
                 if k != "claims":

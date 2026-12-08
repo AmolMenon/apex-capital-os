@@ -16,7 +16,7 @@ from db.models import ICReport, ICReportSection
 from reports import export as EX
 from reports.ic import compose as C
 from reports.ic import pack as P
-from reports.ic.sections import ORDER
+from reports.ic.sections import BY_KEY, RULES_ONLY, ORDER, layout
 
 logger = logging.getLogger("apex.ic_report")
 
@@ -77,9 +77,12 @@ def _write(db, r: ICReport, key: str, result: Optional[dict], *, generator: str,
 
 def generate_section(db, r: ICReport, key: str, gateway=None, user_id=None) -> ICReportSection:
     rec = r.recommendation_basis
-    if key == "appendices":
-        return _write(db, r, key, C.appendices(r.pack), generator="evidence_only", user_id=user_id)
-    if r.generator == "evidence_only":
+    if key in C.BUILT_SECTIONS:
+        return _write(db, r, key, C.BUILT_SECTIONS[key](r.pack), generator="evidence_only", user_id=user_id)
+    if key not in BY_KEY:
+        raise ReportError("LEGACY_SECTION", f"section {key} belongs to the earlier 16-section layout and is not "
+                                            "regenerated; generate a new report version")
+    if r.generator == "evidence_only" or key in RULES_ONLY:
         return _write(db, r, key, C.evidence_only(key, r.pack, rec), generator="evidence_only", user_id=user_id)
     if gateway is None:
         return _write(db, r, key, None, generator="llm", user_id=user_id,
@@ -97,11 +100,23 @@ def run_all(db, r: ICReport, gateway=None, user_id=None) -> ICReport:
         generate_section(db, r, key, gateway, user_id)
     current = current_sections(db, r)
     failed = [k for k, s in current.items() if s.status == "failed"]
-    r.status = "complete" if not failed else ("failed" if len(failed) == len(current) - 1 else "incomplete")
+    drafted = [k for k in current if k not in C.BUILT_SECTIONS and k not in RULES_ONLY]
+    r.status = "complete" if not failed else ("failed" if len(failed) == len(drafted) else "incomplete")
     r.validation = summary(current)
     r.updated_at = utcnow()
     db.commit()
     return r
+
+
+def keys(db, r: ICReport) -> list[str]:
+    """The report's section keys in order: the layout it was generated with."""
+    present = [k for (k,) in db.query(ICReportSection.section_key).filter_by(report_id=r.id).distinct()]
+    return [k for k, _ in layout(present)]
+
+
+def titles(db, r: ICReport) -> dict[str, str]:
+    present = [k for (k,) in db.query(ICReportSection.section_key).filter_by(report_id=r.id).distinct()]
+    return dict(layout(present))
 
 
 def current_sections(db, r: ICReport) -> dict[str, ICReportSection]:
@@ -121,7 +136,7 @@ def summary(current: dict[str, ICReportSection]) -> dict:
 
 
 def edit_section(db, r: ICReport, key: str, markdown: str, user_id: int) -> ICReportSection:
-    if key not in ORDER:
+    if key not in keys(db, r):
         raise ReportError("UNKNOWN_SECTION", f"unknown section {key}")
     ids = {i["id"] for i in r.pack["items"]}
     import re

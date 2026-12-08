@@ -25,11 +25,10 @@ from docintel.service import DocumentNotFound, decision_workspace, member_worksp
 from deals.service import DealError
 from reports.ic import review as RV
 from reports.ic import service as S
-from reports.ic.sections import ORDER, SECTIONS
+from reports.ic.sections import LEGACY_ONLY
 
 router = APIRouter()
 NOT_FOUND = Problem(404, "NOT_FOUND", "Not found")
-TITLES = {s.key: f"{s.number}. {s.title}" for s in SECTIONS} | {"appendices": "16. Appendices"}
 logger = logging.getLogger("apex.ic_report")
 
 
@@ -74,18 +73,19 @@ def _dispatch(db, user, r: ICReport, section_key: Optional[str] = None) -> None:
 
 def _view(db, r: ICReport, full: bool = True) -> dict:
     cur = S.current_sections(db, r)
+    titles = S.titles(db, r)
     v = {"id": r.public_id, "decision_id": r.decision_id, "version": r.version_no, "generator": r.generator,
          "status": r.status, "recommendation": r.recommendation_basis, "validation": r.validation,
          "pack_sha256": r.pack_sha256, "pack_counts": r.pack.get("counts"),
          "consumer_data_status": (r.pack.get("consumer") or {}).get("data_status"),
          "created_at": r.created_at.isoformat() + "Z", "updated_at": r.updated_at.isoformat() + "Z",
-         "progress": {"done": len(cur), "total": len(ORDER)}}
-    v["sections"] = [{"key": k, "title": TITLES[k], "status": cur[k].status if k in cur else "pending",
+         "progress": {"done": len(cur), "total": len(titles)}}
+    v["sections"] = [{"key": k, "title": titles[k], "status": cur[k].status if k in cur else "pending",
                       "version": cur[k].version_no if k in cur else None,
                       "generator": cur[k].generator if k in cur else None,
                       "error": cur[k].error if k in cur else None,
                       "validation": cur[k].validation if k in cur else None,
-                      **({"markdown": cur[k].markdown} if full and k in cur else {})} for k in ORDER]
+                      **({"markdown": cur[k].markdown} if full and k in cur else {})} for k in titles]
     return v
 
 
@@ -148,8 +148,11 @@ def regenerate(report_id: str, key: str, db: Session = Depends(get_db), user=Dep
     r = _report(db, user, report_id, "write")
     if r.generator == "llm":
         _external_llm_guard()
-    if key not in ORDER:
+    if key not in S.keys(db, r):
         raise Problem(404, "UNKNOWN_SECTION", f"unknown section {key}")
+    if key in LEGACY_ONLY:
+        raise Problem(409, "LEGACY_SECTION", f"section {key} belongs to the earlier 16-section layout",
+                      "Generate a new report version to use the 22-section layout.")
     _dispatch(db, user, r, key)
     db.expire_all()
     return _view(db, db.get(ICReport, r.id))

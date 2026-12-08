@@ -92,7 +92,6 @@ def generate_ic_report(ctx, report_id: str, section_key=None) -> dict:
     """Write the sections of an IC report version of the job's own decision (all, or one regenerated section)."""
     from db.models import ICReport
     from reports.ic import service as S
-    from reports.ic.sections import ORDER
 
     scope = _scope(ctx)
     r = ctx.db.query(ICReport).filter_by(public_id=str(report_id), **scope).first()
@@ -102,9 +101,12 @@ def generate_ic_report(ctx, report_id: str, section_key=None) -> dict:
     if section_key is None:
         S.run_all(ctx.db, r, gw, ctx.user_id)
     else:
-        if section_key not in ORDER:
+        if section_key not in S.keys(ctx.db, r):
             raise ToolError("unknown IC report section")
-        S.generate_section(ctx.db, r, section_key, gw, ctx.user_id)
+        try:
+            S.generate_section(ctx.db, r, section_key, gw, ctx.user_id)
+        except S.ReportError as e:
+            raise ToolError(str(e)) from None
         r.validation = S.summary(S.current_sections(ctx.db, r))
         r.status = "complete" if not r.validation["failed"] else "incomplete"
         ctx.db.commit()

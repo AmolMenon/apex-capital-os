@@ -19,7 +19,7 @@ from decimal import Decimal, InvalidOperation
 from typing import Optional
 
 from reports.ic.pack import CLASS_LABEL
-from reports.ic.sections import BY_KEY, SECTIONS, Section
+from reports.ic.sections import BY_KEY, Section, layout
 
 # IC sections are written prose over supplied evidence: the gateway's "synthesis" route (APEX_SYNTHESIS_PROVIDER /
 # APEX_SYNTHESIS_MODEL, else the default provider). Must be one of llm_gateway.config.PURPOSES.
@@ -116,6 +116,18 @@ def evidence_only(key: str, pack: dict, rec: dict) -> dict:
         lines.append("")
         blocks.append({"type": "recommendation", "category": rec["category"], "reasons": rec["reasons"],
                        "conditions": rec["conditions"]})
+    if key == "conditions_next_steps":
+        lines += [f"Recommendation: **{rec['label']}** (fixed by rules: {rec['source']}).", "", "### Conditions precedent"]
+        if rec["category"] in ("invest", "invest_with_conditions"):
+            lines += [f"- {c}" for c in rec["conditions"]] or ["- No condition is recorded by the decision rules."]
+        else:
+            lines.append(f"- Not applicable: the recommendation is {rec['label']}, so no investment is proposed on "
+                         "conditions. The next steps below must be completed first.")
+            if rec["conditions"]:
+                lines += ["", "Conditions the diligence workflow recorded, which would apply to any later investment "
+                              "proposal:", *[f"- {c}" for c in rec["conditions"]]]
+        lines.append("")
+        blocks.append({"type": "conditions", "category": rec["category"], "conditions": rec["conditions"]})
     for title, its in section_items(sec, pack):
         lines.append(f"### {title}")
         if its:
@@ -382,39 +394,109 @@ def llm(key: str, pack: dict, rec: dict, gateway, *, model: Optional[str] = None
 
 
 # --------------------------------------------------------------------------- appendices and assembly
-def appendices(pack: dict) -> dict:
-    L = ["### A. Source register", "", "| Id | Classification | Statement | Source | Location | Quote |", "|---|---|---|---|---|---|"]
+_APPENDIX_VALIDATION = {"generator": "evidence_only", "citations": 0, "removed_blocks": 0, "issues": [],
+                        "missing_subsections": []}
+
+
+def _cell(text, n=140) -> str:
+    return " ".join(str(text or "").split())[:n].replace("|", "/")
+
+
+def evidence_appendix(pack: dict) -> dict:
+    """21. Every item the report may cite, with its classification, verification and source; then the documents,
+    consumer evidence, open requests and the method."""
+    L = ["### A. Evidence register", "",
+         "| Id | Classification | Verification | Statement | Source | Location | Quote |", "|---|---|---|---|---|---|---|"]
     for i in pack["items"]:
         s = (i.get("sources") or [{}])[0]
         L.append(f"| {i['id']} | {CLASS_LABEL.get(i['classification'], i['classification'])} | "
-                 f"{(i.get('text') or '')[:140].replace('|', '/')} | {(s.get('title') or '—')[:60]} | "
-                 f"{(s.get('location') or '—')[:40]} | {(s.get('quote') or '')[:100].replace('|', '/')} |")
-    L += ["", "### B. Calculation traceability", ""]
-    calc = [i for i in pack["items"] if i["kind"] == "metric"]
-    L += [f"- {i['id']}: {i.get('text')} (status {i.get('attributes', {}).get('status', 'n/a')}; inputs "
-          f"{i.get('attributes', {}).get('inputs') or 'see statement'})" for i in calc] or ["- No calculated metrics."]
-    L += ["", "### C. Financial statements ingested", ""]
+                 f"{i.get('verification') or 'unverified'} | {_cell(i.get('text'))} | {_cell(s.get('title'), 60) or '—'} | "
+                 f"{_cell(s.get('location'), 40) or '—'} | {_cell(s.get('quote'), 100)} |")
+    L += ["", "### B. Financial statements ingested", ""]
     L += [f"- {i['id']}: {i['text']} — {i['sources'][0]['title']} {i['sources'][0]['location']}"
           for i in pack["items"] if i["origin"] == "financial_fact"][:60] or ["- None ingested."]
-    L += ["", "### D. Consumer evidence", ""]
+    L += ["", "### C. Consumer evidence", ""]
     L += [f"- {i['id']}: {i['text'][:200]}" for i in pack["items"] if i["origin"] == "consumer_intelligence"] or \
         ["- None collected."]
-    L += ["", "### E. Outstanding information requests", ""]
+    L += ["", "### D. Outstanding information requests", ""]
     L += [f"- {i['id']}: {i['text']}" for i in pack["items"] if i["kind"] in ("information_request", "gap")] or ["- None."]
-    L += ["", "### F. Documents", ""] + [f"- {d['filename']} (v{d['version']}, {d['provenance'] or 'provenance not set'}, "
-                                         f"{d['status']})" for d in pack["documents"]]
-    L += ["", "### G. Methodology and assumptions", "",
-          "- Evidence classes follow the Phase 1 evidence store (verified fact, management claim, third-party claim, analyst "
-          "calculation, analyst interpretation, hypothesis, unavailable). Classifications are not upgraded by this report.",
-          "- Financial metrics are deterministic calculations from extracted figures; no metric is computed when an input is "
-          "missing. Financial statements are ingested with cell references (Phase 2 Step 2.1).",
+    L += ["", "### E. Documents", ""] + ([f"- {d['filename']} (v{d['version']}, {d['provenance'] or 'provenance not set'}, "
+                                          f"{d['status']})" for d in pack["documents"]] or ["- None."])
+    L += ["", "### F. Method", "",
+          "- Evidence classes: verified fact, management claim, third-party claim, analyst calculation, analyst "
+          "interpretation, analyst assumption, hypothesis, unavailable. This report never upgrades a classification.",
+          "- Figures that the finance engine holds back (for example revenue whose GST treatment is not stated) are not "
+          "used by diligence either; the gap says why.",
           "- Consumer findings are rule-based classifications of publicly collected records, not a representative survey.",
-          "- No valuation, MOIC or IRR is computed unless sourced inputs exist (the returns engine is a later Phase 2 step).",
-          "- The recommendation category is fixed by rules (diligence decision gates and IC report gates); it can only be "
-          "lowered by missing evidence, never raised."]
-    return {"blocks": [{"type": "appendix"}], "markdown": "\n".join(L) + "\n",
-            "validation": {"generator": "evidence_only", "citations": 0, "removed_blocks": 0, "issues": [],
-                           "missing_subsections": []}}
+          "- The recommendation is fixed by rules (diligence decision gates and IC report gates); missing evidence can only "
+          "lower it."]
+    return {"blocks": [{"type": "appendix"}], "markdown": "\n".join(L) + "\n", "validation": dict(_APPENDIX_VALIDATION)}
+
+
+# formulas of the analyst market model (finance/engine/market.py), for its TAM/SAM/SOM statements
+MARKET_FORMULA = {"TAM": "sum over segments of units x addressable share x purchases per year x average price",
+                  "SAM": "TAM x product of serviceable filters", "SOM": "SAM x obtainable share"}
+
+
+def _input_ref(i: dict) -> str:
+    v = f" = {i['value']}" if i.get("value") is not None else ""
+    a = i.get("attributes") or {}
+    name = a.get("driver") or i.get("metric") or i.get("kind")
+    basis = f" ({a['basis'].replace('_', ' ')})" if a.get("driver") and a.get("basis") else ""
+    return f"[{i['id']}] {name} {i.get('period') or ''}{v}{basis}".replace("  ", " ").strip()
+
+
+def calculations_appendix(pack: dict) -> dict:
+    """22. Every calculated number in the report, with its formula and its inputs. Inputs are cited by item id
+    (Appendix 21) where the input is evidence; engine inputs show the recorded value and where it came from."""
+    by_id = {i["id"]: i for i in pack["items"]}
+    L, n = [], 0
+    calcs = [i for i in pack["items"] if i.get("classification") in ("analyst_calculation", "unavailable")
+             and (i.get("kind") in ("metric", "projection") or (i.get("kind") == "market_size" and i.get("derived_from"))
+                  or i.get("origin") == "calculation")]
+    diligence = [i for i in calcs if i["origin"] == "evidence_store"]
+    engine = [i for i in calcs if i["origin"] == "calculation"]
+    L += ["### A. Diligence calculations (from the run's figures)", ""]
+    for i in diligence:
+        a = i.get("attributes") or {}
+        ins = [by_id[x] for x in i.get("derived_from") or [] if x in by_id]
+        formula = a.get("formula") or (MARKET_FORMULA.get(i.get("metric") or "") if i["kind"] == "market_size" else None)
+        if i["classification"] == "unavailable":
+            L.append(f"- [{i['id']}] {i.get('metric')} {i.get('period') or ''}: **not computed**; formula `{formula}`; "
+                     f"missing: {', '.join(a.get('missing') or []) or a.get('note') or 'inputs'}")
+            continue
+        n += 1
+        L.append(f"- [{i['id']}] {i.get('metric')} {i.get('period') or ''} = **{i.get('value')}**{' ' + i['unit'] if i.get('unit') else ''}; "
+                 f"formula `{formula}`; inputs: {'; '.join(_input_ref(x) for x in ins) or 'not linked'}"
+                 f"{'' if a.get('inputs_verified') or i['kind'] == 'market_size' else ' _(inputs not all verified facts)_'}")
+    if not diligence:
+        L.append("- No diligence calculations: no diligence run has completed.")
+    L += ["", "### B. Financial-engine calculations (from ingested statements and analyst models)", ""]
+    for i in engine:
+        a = i.get("attributes") or {}
+        n += 1
+        ins = "; ".join(f"{x['name']} = {x['value']}{' (' + x['source'] + ')' if x.get('source') else ''}"
+                        for x in (a.get("inputs") or [])[:12]) or "see the model"
+        L.append(f"- [{i['id']}] {i.get('metric')} {i.get('period') or ''} ({a.get('model')}, formula v{a.get('formula_version')}, "
+                 f"{a.get('status')}): {_cell((i.get('text') or '').split('; formula:')[0], 400)}; formula `{a.get('formula') or 'see text'}`; inputs: {ins}")
+    if not engine:
+        L.append("- No financial-engine calculations: no statements analysed and no analyst model run.")
+    L += ["", "### C. Valuation arithmetic in section 12", ""] + [x for x in _valuation_calcs(pack)[1:] if x]
+    L += ["", f"_{n} calculated value(s). Every input cited by id resolves in Appendix 21; engine inputs show the value "
+          "and the cell or assumption it came from._"]
+    return {"blocks": [{"type": "appendix", "calculations": n}], "markdown": "\n".join(L) + "\n",
+            "validation": dict(_APPENDIX_VALIDATION)}
+
+
+def appendices(pack: dict) -> dict:
+    """The single appendix section of the legacy 16-section layout (kept so earlier report versions regenerate)."""
+    a, c = evidence_appendix(pack), calculations_appendix(pack)
+    return {"blocks": a["blocks"] + c["blocks"], "markdown": a["markdown"] + "\n" + c["markdown"],
+            "validation": dict(_APPENDIX_VALIDATION)}
+
+
+BUILT_SECTIONS = {"evidence_appendix": evidence_appendix, "calculations_appendix": calculations_appendix,
+                          "appendices": appendices}
 
 
 def assemble(pack: dict, rec: dict, sections: dict[str, dict], meta: dict) -> str:
@@ -434,16 +516,15 @@ def assemble(pack: dict, rec: dict, sections: dict[str, dict], meta: dict) -> st
         warn.append("Evidence-only draft: sections list the classified evidence and gaps; no model-written analysis.")
     L += [f"> **{w}**" for w in warn] + ([""] if warn else [])
     L += ["Classification key: Verified fact · Management claim · Third-party claim · Analyst calculation · Analyst "
-          "interpretation · Hypothesis · Unavailable information. Citations [E#/F#/C#/Q#] resolve in Appendix A.", ""]
-    for s in SECTIONS:
-        v = sections.get(s.key)
-        L.append(f"## {s.number}. {s.title}")
+          "interpretation · Analyst assumption · Hypothesis · Unavailable information. Citations [E#/F#/C#/Q#/…] resolve "
+          "in the evidence appendix.", ""]
+    for key, title in layout(sections):
+        v = sections.get(key)
+        L.append(f"## {title}")
         if v is None:
             L += ["_Not generated._", ""]
         elif v["status"] == "failed":
             L += [f"> **SECTION GENERATION FAILED** ({v.get('generator')}): {v.get('error')}", ""]
         else:
             L += [v["markdown"], ""]
-    ap = sections.get("appendices")
-    L += ["## 16. Appendices", ap["markdown"] if ap else "_Not generated._"]
-    return "\n".join(L) + "\n"
+    return "\n".join(L).rstrip() + "\n"

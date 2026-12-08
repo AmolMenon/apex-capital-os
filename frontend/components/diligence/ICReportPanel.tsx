@@ -2,31 +2,14 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { errorMessage } from "@/lib/apiClient";
+import { MarkdownText } from "@/components/ui/MarkdownText";
 import { ICReportService, type EvidenceItem, type ICReportView, type SectionView } from "@/services/icReports";
 
 /** Fired after a new report version is created, so other panels (the review panel) can reload. */
 export const IC_REPORT_CHANGED = "apex:ic-report-changed";
 
-const CITE = /\[([EFCQDKRXUTP]\d+)\]/g;
-
 function Markdownish({ text, onCite }: { text: string; onCite: (id: string) => void }) {
-  return (
-    <div className="space-y-1 text-sm">
-      {text.split("\n").map((line, i) => {
-        const parts: React.ReactNode[] = [];
-        let last = 0;
-        for (const m of line.matchAll(CITE)) {
-          parts.push(line.slice(last, m.index));
-          parts.push(<button key={`${i}-${m.index}`} className="text-blue-700 underline" onClick={() => onCite(m[1])}>[{m[1]}]</button>);
-          last = (m.index ?? 0) + m[0].length;
-        }
-        parts.push(line.slice(last));
-        if (line.startsWith("### ")) return <h5 key={i} className="mt-2 font-semibold">{line.slice(4)}</h5>;
-        if (line.startsWith("> ")) return <p key={i} className="border border-red-700 p-1 font-semibold text-red-800">{parts}</p>;
-        return <p key={i} className={line.startsWith("- ") ? "pl-3" : ""}>{parts}</p>;
-      })}
-    </div>
-  );
+  return <MarkdownText text={text} onCite={onCite} />;
 }
 
 export function ICReportPanel({ dealId }: { dealId: string }) {

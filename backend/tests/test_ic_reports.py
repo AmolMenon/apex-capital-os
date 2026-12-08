@@ -1,4 +1,4 @@
-"""IC report generator: evidence pack, 16 sections, citations, recommendation rules, LLM validation, failures,
+"""IC report generator: evidence pack, 22 sections, citations, recommendation rules, LLM validation, failures,
 section regeneration, edits, versions, exports and API.
 
 Uses the synthetic Brightleaf data room and a completed rule-based diligence run (tests.test_diligence_workflow
@@ -19,7 +19,7 @@ from consumer_intel.discovery.mock_apify import FakeApifyTransport, synthetic_sc
 from reports.ic import compose as C
 from reports.ic import pack as P
 from reports.ic import service as S
-from reports.ic.sections import ORDER, SECTIONS
+from reports.ic.sections import RULES_ONLY, ORDER, TITLES
 from tests.conftest import TestingSessionLocal
 from tests.test_diligence_workflow import api, completed, deal, gateway, start, work  # noqa: F401 (fixtures)
 
@@ -113,9 +113,11 @@ def test_evidence_only_report_has_every_section_cited_and_honest_gaps(ready):
     pack = r.pack
     assert pack["counts"]["evidence_store"] > 0 and pack["counts"]["consumer"] > 0
     md = S.markdown(s, r)
-    for sec in SECTIONS:
-        assert f"## {sec.number}. {sec.title}" in md
-    assert "## 16. Appendices" in md and "### A. Source register" in md
+    for k in ORDER:
+        assert f"## {TITLES[k]}" in md
+    assert [ln for ln in md.splitlines() if ln.startswith("## ")] == [f"## {TITLES[k]}" for k in ORDER]
+    assert len(ORDER) == 22 and "## 21. Evidence Appendix" in md and "### A. Evidence register" in md
+    assert "## 22. Financial Calculations Appendix" in md
     ids = {i["id"] for i in pack["items"]}
     cited = set(re.findall(r"\[([EFCQ]\d+)\]", md))
     assert cited and cited <= ids                              # every citation resolves
@@ -147,11 +149,11 @@ def test_market_section_never_manufactures_market_size_when_none_is_sourced(read
 def test_llm_sections_are_validated_failures_recorded_and_regenerated(ready):
     s = _s()
     r = S.create(s, ready.ws, ready.decision, ready.user.id, "llm")
-    gw = FakeGateway(fail_sections={"growth"}, bad_cite=True, stray_number=True)
+    gw = FakeGateway(fail_sections={"distribution_gtm"}, bad_cite=True, stray_number=True)
     S.run_all(s, r, gw)
     cur = S.current_sections(s, r)
-    assert r.status == "incomplete" and cur["growth"].status == "failed" and "provider timeout" in cur["growth"].error
-    assert cur["growth"].markdown == ""                          # no placeholder content
+    assert r.status == "incomplete" and cur["distribution_gtm"].status == "failed" and "provider timeout" in cur["distribution_gtm"].error
+    assert cur["distribution_gtm"].markdown == ""                          # no placeholder content
     v = cur["executive_summary"].validation
     issues = {i["issue"] for i in v["issues"]}
     assert {"unknown_citation", "uncited_factual_block_removed", "unsupported_number_block_removed"} <= issues
@@ -159,11 +161,11 @@ def test_llm_sections_are_validated_failures_recorded_and_regenerated(ready):
     assert "SECTION GENERATION FAILED" in S.markdown(s, r)
     # regenerate only the failed section: a new version; earlier versions preserved; others untouched
     before = {k: x.version_no for k, x in cur.items()}
-    S.generate_section(s, r, "growth", FakeGateway())
+    S.generate_section(s, r, "distribution_gtm", FakeGateway())
     cur2 = S.current_sections(s, r)
-    assert cur2["growth"].status == "generated" and cur2["growth"].version_no == 2
-    assert {k: x.version_no for k, x in cur2.items() if k != "growth"} == {k: v for k, v in before.items() if k != "growth"}
-    assert s.query(m.ICReportSection).filter_by(report_id=r.id, section_key="growth").count() == 2
+    assert cur2["distribution_gtm"].status == "generated" and cur2["distribution_gtm"].version_no == 2
+    assert {k: x.version_no for k, x in cur2.items() if k != "distribution_gtm"} == {k: v for k, v in before.items() if k != "distribution_gtm"}
+    assert s.query(m.ICReportSection).filter_by(report_id=r.id, section_key="distribution_gtm").count() == 2
     rec = cur2["recommendation"].markdown
     assert f"Recommendation: {r.recommendation_basis['label']}" in rec
 
@@ -174,14 +176,16 @@ def test_llm_unavailable_marks_sections_failed_with_a_clear_error(ready):
     S.run_all(s, r, None)
     cur = S.current_sections(s, r)
     assert r.status == "failed"
-    assert all(x.status == "failed" and "LLM unavailable" in x.error for k, x in cur.items() if k != "appendices")
+    assert all(x.status == "failed" and "LLM unavailable" in x.error for k, x in cur.items()
+               if k not in RULES_ONLY)
+    assert all(cur[k].status == "generated" for k in RULES_ONLY)       # rules and registers need no model
 
 
 def test_edit_creates_a_version_and_flags_unknown_citations(ready):
     s = _s()
     r = S.create(s, ready.ws, ready.decision, ready.user.id, "evidence_only")
     S.run_all(s, r)
-    e = S.edit_section(s, r, "growth", "Expansion into quick commerce is plausible [E1] but unproven [E99999].", ready.user.id)
+    e = S.edit_section(s, r, "distribution_gtm", "Expansion into quick commerce is plausible [E1] but unproven [E99999].", ready.user.id)
     assert e.status == "edited" and e.version_no == 2 and e.validation["unknown_citations"] == ["E99999"]
     assert "quick commerce" in S.markdown(s, r)
     r2 = S.create(s, ready.ws, ready.decision, ready.user.id, "evidence_only")
@@ -213,11 +217,11 @@ def test_api_generate_preview_regenerate_edit_evidence_export(client, api, monke
     assert r.status_code == 202, r.text
     rid = r.json()["id"]
     v = client.get(f"/api/v2/ic-reports/{rid}", headers=h).json()
-    assert v["status"] == "complete" and len(v["sections"]) == 16 and v["progress"] == {"done": 16, "total": 16}
+    assert v["status"] == "complete" and len(v["sections"]) == 22 and v["progress"] == {"done": 22, "total": 22}
     assert v["recommendation"]["label"] == "FURTHER DILIGENCE REQUIRED"
     rg = client.post(f"/api/v2/ic-reports/{rid}/sections/risks/regenerate", headers=h)
     assert rg.status_code == 202 and next(x for x in rg.json()["sections"] if x["key"] == "risks")["version"] == 2
-    ed = client.put(f"/api/v2/ic-reports/{rid}/sections/growth", headers=h, json={"markdown": "Analyst view [Q1]."})
+    ed = client.put(f"/api/v2/ic-reports/{rid}/sections/distribution_gtm", headers=h, json={"markdown": "Analyst view [Q1]."})
     assert ed.status_code == 200 and ed.json()["status"] == "edited"
     hist = client.get(f"/api/v2/ic-reports/{rid}/sections/risks/versions", headers=h).json()["items"]
     assert [x["version"] for x in hist] == [1, 2]

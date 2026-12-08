@@ -272,7 +272,7 @@ def test_ic_report_generation_runs_as_a_durable_agent_job(clean_db):
         s.expire_all()
         assert s.get(m.AgentJob, job.id).status == "succeeded"
         r = s.get(m.ICReport, r.id)
-        assert r.status == "complete" and len(S.current_sections(s, r)) == 16
+        assert r.status == "complete" and len(S.current_sections(s, r)) == 22
         # a report of another decision cannot be generated through this decision's job
         t2 = make_tenant(s, "icjob2")
         s.commit()

@@ -123,8 +123,9 @@ def test_market_model_drivers_are_evidence_and_assumptions_are_their_own_class(c
     for x in model:
         by_class.setdefault(x["classification"], []).append(x)
     assert [x["text"] for x in by_class["assumption"]] == [
-        "Market model 'default' v1: obtainable_share (basis: analyst assumption; source as stated by the analyst: "
-        "Assumption)"]
+        "Market model 'default' v1: obtainable_share = 0.05 (basis: analyst assumption; source as stated by the "
+        "analyst: Assumption)"]
+    assert by_class["assumption"][0]["value"] in (0.05, "0.05")
     assert len(by_class["third_party_claim"]) == 4 and all(x["verification"] == "unverified"
                                                            for x in by_class["third_party_claim"])
     tam = [x for x in by_class["analyst_calculation"] if x["text"].startswith("Bottom-up TAM")]

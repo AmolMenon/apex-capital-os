@@ -54,7 +54,7 @@ def _label(f) -> str:
 
 def _source(f, doc_names: dict) -> dict:
     return {"type": "fin_fact", "id": f.public_id, "document": doc_names.get(f.document_id),
-            "location": f"{f.sheet}!{f.cell_ref}", "label": f.row_label, "column": f.column_label,
+            "location": f.cell_ref if "!" in (f.cell_ref or "") else f"{f.sheet}!{f.cell_ref}", "label": f.row_label, "column": f.column_label,
             "audit_status": f.audit_status, "scope": f.entity_scope}
 
 

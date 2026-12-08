@@ -56,6 +56,14 @@ def project_stage(db, run, stage: str, output: dict) -> dict:
     return counts
 
 
+def _dec(v):
+    """A driver value as a number, when it is one (a driver can also be text)."""
+    try:
+        return Decimal(str(v)) if v is not None else None
+    except Exception:  # noqa: BLE001 - InvalidOperation and friends: keep it as text only
+        return None
+
+
 class _Projector:
     def __init__(self, db, run, stage: str, out: StageOutput):
         self.db, self.run_, self.stage, self.out = db, run, stage, out
@@ -239,9 +247,11 @@ class _Projector:
                 st = self.put(None, f"{base}:driver:{slug(d['driver'])}", kind="assumption" if cls == "assumption"
                               else "model_input", subject="market", origin="analyst", classification=cls,
                               verification="unverified",
-                              text_=(f"Market model '{mm['name']}' v{mm['version_no']}: {d['driver']} "
+                              text_=(f"Market model '{mm['name']}' v{mm['version_no']}: {d['driver']}"
+                                     f"{' = ' + d['value'] if d.get('value') is not None else ''} "
                                      f"(basis: {d['basis'].replace('_', ' ')}; source as stated by the analyst: "
                                      f"{d.get('source') or 'none'})"),
+                              value=_dec(d.get("value")),
                               attributes={"model_id": mm["model_id"], "version_no": mm["version_no"],
                                           "driver": d["driver"], "basis": d["basis"], "source": d.get("source"),
                                           "sources_verified": False})
@@ -257,7 +267,11 @@ class _Projector:
                               text_=(f"Bottom-up {k.upper()} (market model '{mm['name']}' v{mm['version_no']}): "
                                      f"{Decimal(mm[k]):,.0f} {mm.get('currency') or ''}"),
                               attributes={"model_id": mm["model_id"], "version_no": mm["version_no"],
-                                          "independent": mm["independent"], "bases": mm["bases"]})
+                                          "independent": mm["independent"], "bases": mm["bases"],
+                                          "formula": {"tam": "sum over segments of units x addressable share x "
+                                                             "purchases per year x average price",
+                                                      "sam": "TAM x product of serviceable filters",
+                                                      "som": "SAM x obtainable share"}[k]})
                 for dr in drivers:
                     self.link(st.id, dr.id, "derived_from", origin="calculation")
 

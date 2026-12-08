@@ -368,6 +368,16 @@ def run(a: Acceptance, out: pathlib.Path, session_file: pathlib.Path) -> None:
         flatp, flatd = " ".join(ptxt.split()), " ".join(dtxt.split())
         miss_p = [h for h in heads if " ".join(h.split())[:30] not in flatp]
         miss_d = [h for h in heads if " ".join(h.split())[:30] not in flatd]
+        a.check("IC report has the 22 mandated sections in order (M4)",
+                [h.split(". ", 1)[0] for h in heads] == [str(n) for n in range(1, 23)]
+                and heads[10] == "11. Financial Projections" and heads[21] == "22. Financial Calculations Appendix",
+                len(heads), "22")
+        calc = md.split("## 22. Financial Calculations Appendix", 1)[-1]
+        a.check("calculations appendix gives formula and inputs for each computed metric (M4)",
+                "formula `" in calc and "inputs: [" in calc, "text search")
+        prof = a.j("GET", f"/api/v2/decisions/{did}/profile")
+        a.check("deal stage follows the workflow (F3)", prof["stage"] in ("diligence", "ic_review"), prof["stage"],
+                "diligence or ic_review")
         a.check("PDF carries every section heading", not miss_p, miss_p or len(heads))
         a.check("DOCX carries every section heading", not miss_d, miss_d or len(heads))
 

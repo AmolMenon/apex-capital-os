@@ -20,7 +20,7 @@ from agent_runtime.service import JobService
 from auth.dependencies import get_current_active_user
 from core.problems import Problem
 from db.database import get_db
-from db.models import AgentJob, DiligenceRun
+from db.models import AgentJob, Decision, DiligenceRun
 from diligence import policy, store
 from diligence.playbook import STAGE_ORDER, PlaybookError, available_playbooks, load_playbook
 from docintel.service import DocumentNotFound, decision_workspace, member_workspaces
@@ -146,6 +146,10 @@ def start_run(decision_id: int, body: RunCreate, db: Session = Depends(get_db), 
     if markets or rejected:   # the analyst's market models and rejections travel with the ledger snapshot
         ledger = {**(ledger or {"version": 1, "facts": [], "withheld": [], "excluded": {}}),
                   "market_models": markets, "rejected_figures": rejected}
+    from deals.service import follow_workflow
+
+    d = db.get(Decision, decision_id)
+    follow_workflow(db, d, "diligence", "diligence run started")     # committed with the run
     return _view(db, store.create_run(db, user, decision_id, workspace_id, body.playbook, consumer_snapshot=snap,
                                       ledger_snapshot=ledger))
 

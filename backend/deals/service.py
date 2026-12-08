@@ -72,6 +72,34 @@ def is_member(db, user_id: int, workspace_id: int) -> bool:
     return db.query(m.WorkspaceMembership.id).filter_by(user_id=user_id, workspace_id=workspace_id).first() is not None
 
 
+# --------------------------------------------------------------------------------------------------- workflow stage
+# The pipeline in order. The workflow moves a deal forward along it (acceptance F3); it never moves a deal back, and
+# never moves one that is passed or on hold. The IC's recorded decision is the exception: it sets the stage it implies.
+PIPELINE = ("sourced", "screening", "first_meeting", "diligence", "ic_review", "term_sheet", "closing", "invested")
+IC_DECISION_STAGE = {"invest": "term_sheet", "invest_with_conditions": "term_sheet", "further_diligence": "diligence",
+                     "pass": "passed"}
+
+
+def follow_workflow(db, decision: m.Decision, to: str, reason: str, *, decided: bool = False) -> Optional[str]:
+    """Move the deal's stage because of a workflow event; returns the new stage, or None when nothing changed.
+    Recorded in the activity timeline as an automatic change, with the event that caused it."""
+    p = ensure_profile(db, decision, None)
+    cur = p.stage
+    if cur == to:
+        return None
+    if not decided:
+        if cur not in PIPELINE or to not in PIPELINE or PIPELINE.index(cur) >= PIPELINE.index(to):
+            return None
+    p.stage = to
+    p.version_no += 1
+    p.updated_at = utcnow()
+    decision.status = STAGE_LABEL[to]
+    record(db, decision, None, "stage_changed",
+           f"Stage changed from {STAGE_LABEL.get(cur, cur)} to {STAGE_LABEL[to]} ({reason})",
+           {"from": cur, "to": to, "automatic": True, "reason": reason})
+    return to
+
+
 # --------------------------------------------------------------------------------------------------- profile
 def profile_of(db, decision: m.Decision) -> Optional[m.DealProfile]:
     return db.query(m.DealProfile).filter_by(decision_id=decision.id).first()
