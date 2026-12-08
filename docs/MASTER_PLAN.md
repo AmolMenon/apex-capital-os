@@ -329,3 +329,18 @@ governs. No investment policy or threshold changes with this.
     that mixed build; acceptance was re-run on the exact build for M7.
 - **Not done here:** no model-based entailment; real-text precision is unmeasured (M8, gated).
 
+### M8: done (2026-12-08), offline only; no live model call made
+
+- **Implemented:**
+  - `llm_gateway/readiness.py`: an offline readiness check (`python -m llm_gateway.readiness`). It covers every
+    purpose route (key present, model priced), the price table, the monthly cost budget, timeout, retries and output
+    cap. It prints READY or NOT READY with the blocking items, never prints a key, and makes no call;
+  - `docs/LIVE_MODEL_VALIDATION.md`: the controls already in place, the synthetic suite, a live evaluation design
+    with pass thresholds and a usefulness rubric declared before any run, measured call and token volumes per case,
+    a cost formula, and the approval request.
+- **Result today:** NOT READY (no price table, no provider key, no default monthly cost budget). That is the
+  expected state while live calls are unapproved.
+- **Tests:** `tests/test_llm_readiness.py` (default config not ready and says why; a priced, keyed, budgeted config
+  is ready and the dummy key never appears in output; unpriced routes and unsafe limits block; cost estimate).
+- **Waiting on approval:** provider and model, a USD 30 evaluation budget, a key via the secret store, the
+  deal-data flag for synthetic cases only, and about 2 hours of blind analyst scoring (§6 of the plan).
