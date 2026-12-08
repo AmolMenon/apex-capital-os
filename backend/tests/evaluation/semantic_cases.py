@@ -59,6 +59,12 @@ DEV = [
     # unrelated
     ("Customers are fiercely loyal to the brand", "Gross margin was 42% in FY2024", "unrelated", "unrelated"),
     ("The team has deep retail experience", "Orders grew to 120,000 in FY2025", "unrelated", "unrelated"),
+    # found in the Brightleaf acceptance re-run (2026-12-08): a claim about "a competitor" is about the named
+    # competitor its quote reports, not another entity
+    ("A competitor cut prices by 10%", "Oatful cut prices by 10% in Q3 2025 in its two largest grocery accounts",
+     "supports", "generic_competitor"),
+    ("Rivals are discounting to win grocery shelf space", "Graze is discounting to win grocery shelf space",
+     "supports", "generic_competitor"),
 ]
 
 HELDOUT = [

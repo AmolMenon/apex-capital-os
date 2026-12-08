@@ -94,6 +94,11 @@ def test_verdict_details():
     assert SUP.assess("Revenue grew 98% with no paid marketing", "Revenue grew 98% in FY2025").verdict == "supports"
     assert SUP.assess("Brightleaf launched in Tesco", "Brightleaf plans to launch in Tesco").keeps_citation
     assert SUP.assess("Revenue grew 40%", "Oatly grew revenue 40%", **NAMES).reasons == ["other_entity"]
+    # a claim about "a competitor" is supported by what a named competitor did; a claim about us still is not
+    assert SUP.assess("A competitor's 10% price cut threatens margin", "Oatful cut prices by 10% in Q3 2025",
+                      **NAMES).verdict == "supports"
+    assert SUP.assess("Prices were cut by 10%", "Oatful cut prices by 10% in Q3 2025", **NAMES).reasons == \
+        ["other_entity"]
     assert SUP.years("FY2025, FY24 and 2019") == {2025, 2024, 2019}
     assert SUP.conflicts(["Revenue rose in FY2025", "Revenue fell in FY2025", "Shelf life is long"]) == \
         [(0, 1, "opposite_direction")]

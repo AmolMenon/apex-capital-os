@@ -110,6 +110,9 @@ class Assessment:
 
 
 # ------------------------------------------------------------------ helpers
+_COMPETITOR_REF = re.compile(r"\b(competitors?|rivals?|competing|incumbents?)\b", re.I)
+
+
 def _words(text: str) -> list[str]:
     return _words_n(text)
 
@@ -342,7 +345,8 @@ def _assess_clause(cc, qc, shared, ct, quote, subjects, others) -> Assessment:
     if q_heads and not q_self and not same_name:
         reasons.append("subject_mismatch")
     named_other = {o for o in others if o in qc.lower() and o not in cc.lower()}
-    if named_other and not (subjects and any(s in qc.lower() for s in subjects)):
+    # A claim about "a competitor" or "rivals" is about the named competitor its quote reports, not another entity.
+    if named_other and not (subjects and any(s in qc.lower() for s in subjects)) and not _COMPETITOR_REF.search(cc):
         reasons.append("other_entity")
     # 4. misleading: another period
     yc, yq = years(cc), years(quote)
