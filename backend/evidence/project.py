@@ -255,7 +255,12 @@ class _Projector:
                               attributes={"model_id": mm["model_id"], "version_no": mm["version_no"],
                                           "driver": d["driver"], "basis": d["basis"], "source": d.get("source"),
                                           "sources_verified": False})
-                drivers.append(st)
+                drivers.append((d["driver"], st))
+            # each figure is derived from the inputs its formula uses (finance/engine/market.py):
+            # TAM <- segment drivers; SAM <- TAM and serviceable filters; SOM <- SAM and the obtainable share
+            uses = {"tam": lambda p: p.startswith("segments"), "sam": lambda p: p.startswith("serviceable_filters"),
+                    "som": lambda p: p.startswith("obtainable_share")}
+            prev = None
             for k in ("tam", "sam", "som"):
                 if not mm.get(k):
                     continue
@@ -272,8 +277,12 @@ class _Projector:
                                                              "purchases per year x average price",
                                                       "sam": "TAM x product of serviceable filters",
                                                       "som": "SAM x obtainable share"}[k]})
-                for dr in drivers:
-                    self.link(st.id, dr.id, "derived_from", origin="calculation")
+                for path, dr in drivers:
+                    if uses[k](path):
+                        self.link(st.id, dr.id, "derived_from", origin="calculation")
+                if prev is not None:
+                    self.link(st.id, prev.id, "derived_from", origin="calculation")
+                prev = st
 
     def _metric(self, m):
         key = f"metric:{m.name}:{m.period}"

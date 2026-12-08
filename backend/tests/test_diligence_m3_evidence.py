@@ -132,7 +132,14 @@ def test_market_model_drivers_are_evidence_and_assumptions_are_their_own_class(c
     assert tam and tam[0]["text"] == "Bottom-up TAM (market model 'default' v1): 100,800,000 USD"
     links = client.get(f"{B}/statements/{tam[0]['id']}", headers=h).json()
     derived = [ln for ln in links["links"] if ln["relation"] == "derived_from" and ln["direction"] == "outgoing"]
-    assert len(derived) == 6       # every driver, including the assumption
+    assert len(derived) == 4       # the four segment drivers TAM is computed from; not the filters or the share
+    sam = [x for x in by_class["analyst_calculation"] if x["text"].startswith("Bottom-up SAM")][0]
+    som = [x for x in by_class["analyst_calculation"] if x["text"].startswith("Bottom-up SOM")][0]
+    to = lambda sid: {ln["other"]["id"]  # noqa: E731
+                      for ln in client.get(f"{B}/statements/{sid}", headers=h).json()["links"]
+                      if ln["relation"] == "derived_from" and ln["direction"] == "outgoing"}
+    assert len(to(sam["id"])) == 2 and tam[0]["id"] in to(sam["id"])          # TAM and the channel filter
+    assert to(som["id"]) == {sam["id"], by_class["assumption"][0]["id"]}       # SAM and the obtainable share
 
 
 def test_a_figure_rejected_by_the_analyst_is_not_used_by_the_next_run(client, api, auth):  # noqa: F811
