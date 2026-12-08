@@ -141,7 +141,7 @@ export function MarketTab({ dealId }: { dealId: string }) {
           void act(`Competitor ${n}`, () => WorkspaceService.addCompetitor(dealId, { name: n, is_direct: direct }));
         }}>
           <label className="text-sm flex-1">Add competitor
-            <input value={name} onChange={(e) => setName(e.target.value)} className="mt-1 w-full rounded-md border border-border bg-background px-2 py-1 text-sm" />
+            <input required value={name} onChange={(e) => setName(e.target.value)} className="mt-1 w-full rounded-md border border-border bg-background px-2 py-1 text-sm" />
           </label>
           <label className="text-sm flex items-center gap-1"><input type="checkbox" checked={direct} onChange={(e) => setDirect(e.target.checked)} /> direct</label>
           <Button size="sm" type="submit" disabled={busy}>Add</Button>

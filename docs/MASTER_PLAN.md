@@ -432,3 +432,17 @@ governs. No investment policy or threshold changes with this.
 - **Process:** defect severities with stop rules, approvals A0–A6, and the end-of-phase decision.
 - `docs/DEPLOYMENT.md` now states the local-first decision (2026-12-06) at the top: the hosted blockers B1 and B2
   apply to a future hosted deployment, not to the local pilot.
+
+### UX review: done (2026-12-08), every visible action works or says it is unavailable
+
+- `docs/UX_REVIEW.md`: a browser sweep of 16 screens as an Analyst and as a Partner. It listed about 800 controls and
+  clicked about 127 buttons, with 0 errors and 0 server errors. Every control with no visible effect, and every
+  disabled control, was checked by hand.
+- **Fixes:**
+  - F1: the empty competitor **Add** now shows a validation message;
+  - F2: live consumer collection is marked unavailable when no token is configured, and the form defaults to Mock;
+  - F3: the LLM report button says why it is unavailable.
+- **Targeted checks:** the Partner records and revises the deal decision from Overview; the analyst is refused.
+- **Browser tests:** 7 of 8 e2e specs pass; the 8th (GST) was not run. Details in §5 of the review.
+- **v1 contract goldens:** re-recorded for the M9 security changes (`9b66fb0`). The walkthrough still covers the
+  successful decision path, now as a Partner, plus the analyst's 403.

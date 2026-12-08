@@ -62,6 +62,9 @@ export function ConsumerDiscoveryPanel({ dealId }: { dealId: string }) {
       setRuns(rs.items);
       if (rs.items[0]) setRun(await ConsumerDiscoveryService.run(rs.items[0].id));
       if (!st.mock_available) setForm((f) => ({ ...f, mode: "live" }));
+      // Live collection cannot run without a configured (approved) token: default to mock instead of offering
+      // an action that would only be refused.
+      else if (!st.apify_token_configured) setForm((f) => ({ ...f, mode: "mock" }));
     } catch (e) {
       setMsg(errorMessage(e, "Could not load consumer discovery."));
     }
@@ -79,6 +82,7 @@ export function ConsumerDiscoveryPanel({ dealId }: { dealId: string }) {
     return () => clearInterval(t);
   }, [run, load, loadReviews, filters]);
 
+  const liveUnavailable = status !== null && !status.apify_token_configured;
   const capUsd = String(status?.default_limits?.max_spend_per_collection_usd ?? "2.00");
   const start = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -131,10 +135,16 @@ export function ConsumerDiscoveryPanel({ dealId }: { dealId: string }) {
                value={form.date_to} onChange={(e) => setForm({ ...form, date_to: e.target.value })} />
         <select aria-label="Mode" className="border rounded px-2 py-1" value={form.mode}
                 onChange={(e) => setForm({ ...form, mode: e.target.value as "live" | "mock" })}>
-          <option value="live">Live Apify collection</option>
+          <option value="live" disabled={liveUnavailable}>
+            {liveUnavailable ? "Live Apify collection — unavailable (not configured; needs owner approval)" : "Live Apify collection"}
+          </option>
           {status?.mock_available && <option value="mock">Mock (synthetic demo data, labelled)</option>}
         </select>
-        {form.mode === "live" ? (
+        {form.mode === "live" && liveUnavailable ? (
+          <span className="text-xs text-amber-800" data-testid="live-unavailable">
+            Live collection is not available: no Apify token is configured. It needs the owner&apos;s approval.
+          </span>
+        ) : form.mode === "live" ? (
           <label className="flex items-center gap-2">
             <input type="checkbox" checked={form.confirm === capUsd}
                    onChange={(e) => setForm({ ...form, confirm: e.target.checked ? capUsd : "" })} />
@@ -142,7 +152,7 @@ export function ConsumerDiscoveryPanel({ dealId }: { dealId: string }) {
           </label>
         ) : <span className="text-xs text-amber-800">Mock mode: no Apify call; every record is synthetic.</span>}
         <button type="submit" className="col-span-2 rounded bg-black px-3 py-2 font-semibold text-white"
-                disabled={!form.brand || (form.mode === "live" && status?.apify_token_configured === true && form.confirm !== capUsd)}>
+                disabled={!form.brand || (form.mode === "live" && (liveUnavailable || form.confirm !== capUsd))}>
           DISCOVER CONSUMER REVIEWS
         </button>
       </form>

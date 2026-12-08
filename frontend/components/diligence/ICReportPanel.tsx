@@ -65,8 +65,14 @@ export function ICReportPanel({ dealId }: { dealId: string }) {
           Generate IC Report (evidence-only, no model)
         </button>
         <button className="border rounded px-3 py-1" disabled={!llm?.llm_available} onClick={() => generate("llm")}
-                title={llm?.note}>Generate IC Report (LLM analysis)</button>
-        {!llm?.llm_available && <span className="text-xs text-gray-600">LLM not configured: LLM sections would fail and say so.</span>}
+                title={llm?.llm_available ? llm?.note : "Unavailable: live model calls are not configured (they need the owner's approval)."}>
+          Generate IC Report (LLM analysis)
+        </button>
+        {!llm?.llm_available && (
+          <span className="text-xs text-gray-600" data-testid="llm-unavailable">
+            Unavailable: live model calls are not configured and need the owner&apos;s approval. The evidence-only report needs no model.
+          </span>
+        )}
       </div>
       {msg && <p className="text-sm text-red-700">{msg}</p>}
       {versions.length > 0 && (
