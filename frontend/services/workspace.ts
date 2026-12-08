@@ -37,6 +37,7 @@ export interface DocumentRow {
   provenance: string | null;
   latest: { id: string; version_no: number; status: string; error_code: string | null; format: string | null; segment_count: number | null } | null;
   classification: { doc_type: string; label: string; method: string; confidence?: string; [k: string]: unknown } | null;
+  exclusion?: { excluded: boolean; reason: string; at: string } | null;
 }
 
 export interface DocRef {
@@ -175,6 +176,9 @@ export const WorkspaceService = {
     }>(`${d(id)}/documents/duplicates`),
   classify: (documentId: string, doc_type: string, reason: string) =>
     apiRequest<unknown>(`${v2}/documents/${documentId}/classification`, { method: "POST", body: { doc_type, reason } }),
+
+  setExcluded: (documentId: string, excluded: boolean, reason: string) =>
+    apiRequest<unknown>(`${v2}/documents/${documentId}/exclusion`, { method: "POST", body: { excluded, reason } }),
 
   ingestFinancials: (id: string, document_id: string) =>
     apiRequest<Record<string, unknown>>(`${d(id)}/finance/ingest`, { method: "POST", body: { document_id } }),

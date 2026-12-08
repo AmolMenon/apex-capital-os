@@ -78,6 +78,9 @@ export function DocumentsTab({ dealId }: { dealId: string }) {
                 <td className="px-3 py-2">
                   <div className="font-medium">{d.filename}</div>
                   <div className="text-xs text-muted-foreground">v{d.latest?.version_no ?? "—"} · {d.latest?.format ?? "?"} · {d.provenance ?? "provenance not set"}</div>
+                  {d.exclusion?.excluded && (
+                    <div className="text-xs text-red-700" data-testid="doc-excluded">Excluded from analysis: {d.exclusion.reason}</div>
+                  )}
                 </td>
                 <td className="px-3 py-2">{d.latest?.status ?? "—"}{d.latest?.error_code ? ` (${d.latest.error_code})` : ""}</td>
                 <td className="px-3 py-2">
@@ -88,6 +91,14 @@ export function DocumentsTab({ dealId }: { dealId: string }) {
                 <td className="px-3 py-2 text-right space-x-2 whitespace-nowrap">
                   <Button size="sm" variant="ghost" disabled={busy}
                     onClick={() => setOverride({ id: d.document_id, type: d.classification?.doc_type ?? "other", reason: "" })}>Reclassify</Button>
+                  <Button size="sm" variant="ghost" disabled={busy} onClick={() => {
+                    const excluded = !d.exclusion?.excluded;
+                    const reason = window.prompt(excluded ? `Why exclude ${d.filename} from search, finance and later diligence runs?`
+                      : `Why restore ${d.filename}?`);
+                    if (!reason || reason.trim().length < 5) return;
+                    void run(excluded ? `Exclude ${d.filename}` : `Restore ${d.filename}`,
+                      () => WorkspaceService.setExcluded(d.document_id, excluded, reason.trim()));
+                  }}>{d.exclusion?.excluded ? "Restore" : "Exclude"}</Button>
                   {d.latest?.status === "ready" && d.latest.format === "xlsx" && (
                     <Button size="sm" variant="outline" disabled={busy}
                       onClick={() => void run(`Financial ingestion of ${d.filename}`, () => WorkspaceService.ingestFinancials(dealId, d.document_id))}>

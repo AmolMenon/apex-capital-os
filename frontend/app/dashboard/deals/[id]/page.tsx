@@ -8,6 +8,7 @@ import { ICReviewPanel } from "@/components/workspace/ICReviewPanel";
 import { MarketTab } from "@/components/workspace/MarketTab";
 import { ModelInputsTab } from "@/components/workspace/ModelInputsTab";
 import { ProfileTeamTab } from "@/components/workspace/ProfileTeamTab";
+import { ResearchTab } from "@/components/workspace/ResearchTab";
 import { RisksTab } from "@/components/workspace/RisksTab";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -145,6 +146,7 @@ export default function DealWorkspacePage() {
           <TabsTrigger value="financials">Financials</TabsTrigger>
           <TabsTrigger value="models">Model inputs</TabsTrigger>
           <TabsTrigger value="market">Market</TabsTrigger>
+          <TabsTrigger value="research">Research</TabsTrigger>
           <TabsTrigger value="risks">Risks</TabsTrigger>
           <TabsTrigger value="evidence">Evidence</TabsTrigger>
           <TabsTrigger value="diligence">Diligence &amp; IC report</TabsTrigger>
@@ -155,6 +157,7 @@ export default function DealWorkspacePage() {
         <TabsContent value="dataroom"><DocumentsTab dealId={dealId} /></TabsContent>
         <TabsContent value="financials"><FinancialsTab dealId={dealId} /></TabsContent>
         <TabsContent value="market"><MarketTab dealId={dealId} /></TabsContent>
+        <TabsContent value="research"><ResearchTab dealId={dealId} /></TabsContent>
         <TabsContent value="risks"><RisksTab dealId={dealId} /></TabsContent>
         <TabsContent value="diligence" className="space-y-8">
           <DiligenceWorkspace dealId={dealId} />

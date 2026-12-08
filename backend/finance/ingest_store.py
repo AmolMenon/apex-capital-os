@@ -247,9 +247,12 @@ class FinanceIngestStore:
         """The latest run of the latest ingested version of each document."""
         runs = (self.db.query(FinIngestRun).filter_by(decision_id=self.decision_id)
                 .order_by(FinIngestRun.document_id, FinIngestRun.document_version_id.desc(), FinIngestRun.id.desc()).all())
+        from docintel.exclusions import excluded_ids
+
+        gone = excluded_ids(self.db, self.ws, {r.document_id for r in runs})   # analyst-excluded documents
         out, seen = [], set()
         for r in runs:
-            if r.document_id not in seen:
+            if r.document_id not in seen and r.document_id not in gone:
                 seen.add(r.document_id)
                 out.append(r)
         return out

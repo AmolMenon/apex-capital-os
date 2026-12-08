@@ -2262,3 +2262,105 @@ class ICReportReview(Base):
     actor_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     actor_role = Column(String(30), nullable=True)
     created_at = Column(DateTime, nullable=False)
+
+
+# --------------------------------------------------------------------------- Governed research (M5)
+# External research enters the deal through governed connectors. A run records its scope, budget, cost and log; each
+# collected source records where it came from and when, its content hash, quality and review state, and the data-room
+# document it became. Reviews and document exclusions are insert-only: the latest row is the current state.
+RESEARCH_SOURCE_TYPES = ("company_website", "product_catalogue", "customer_review", "reddit", "youtube", "social",
+                         "news", "industry_report", "competitor_website", "regulatory", "founder_profile")
+RESEARCH_RUN_STATUS = ("running", "succeeded", "partial", "failed", "refused")
+RESEARCH_SOURCE_STATUS = ("stored", "duplicate", "failed")
+RESEARCH_REVIEW = ("accepted", "rejected", "reopened")
+
+
+class ResearchRun(Base):
+    __tablename__ = "research_runs"
+    __table_args__ = (
+        CheckConstraint("status IN ('running', 'succeeded', 'partial', 'failed', 'refused')",
+                        name="ck_research_runs_status"),
+        CheckConstraint("mode IN ('offline', 'live')", name="ck_research_runs_mode"),
+        Index("ix_research_runs_scope", "workspace_id", "decision_id"),
+    )
+    id = Column(Integer, primary_key=True)
+    public_id = Column(String(36), nullable=False, unique=True, index=True)
+    workspace_id = Column(Integer, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False)
+    decision_id = Column(Integer, ForeignKey("decisions.id", ondelete="CASCADE"), nullable=False)
+    connector = Column(String(40), nullable=False)
+    mode = Column(String(10), nullable=False)
+    query = Column(JSONB, nullable=False)
+    status = Column(String(20), nullable=False)
+    max_items = Column(Integer, nullable=False)
+    budget_usd = Column(Numeric(10, 4), nullable=False)
+    cost_usd = Column(Numeric(10, 4), nullable=False, default=0)
+    counts = Column(JSONB, nullable=False, default=dict)
+    log = Column(JSONB, nullable=False, default=list)
+    error = Column(Text, nullable=True)
+    created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime, nullable=False)
+    finished_at = Column(DateTime, nullable=True)
+
+
+class ResearchSource(Base):
+    __tablename__ = "research_sources"
+    __table_args__ = (
+        CheckConstraint("status IN ('stored', 'duplicate', 'failed')", name="ck_research_sources_status"),
+        CheckConstraint("quality IN ('high', 'medium', 'low')", name="ck_research_sources_quality"),
+        Index("ix_research_sources_scope", "workspace_id", "decision_id"),
+        Index("ix_research_sources_dedupe", "decision_id", "content_sha256"),
+    )
+    id = Column(Integer, primary_key=True)
+    public_id = Column(String(36), nullable=False, unique=True, index=True)
+    workspace_id = Column(Integer, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False)
+    decision_id = Column(Integer, ForeignKey("decisions.id", ondelete="CASCADE"), nullable=False)
+    run_id = Column(Integer, ForeignKey("research_runs.id", ondelete="CASCADE"), nullable=False, index=True)
+    document_id = Column(Integer, ForeignKey("doc_documents.id", ondelete="SET NULL"), nullable=True)
+    duplicate_of_id = Column(Integer, ForeignKey("research_sources.id", ondelete="SET NULL"), nullable=True)
+    connector = Column(String(40), nullable=False)
+    source_type = Column(String(30), nullable=False)
+    url = Column(Text, nullable=True)
+    canonical_url = Column(Text, nullable=True)
+    title = Column(Text, nullable=True)
+    publisher = Column(String(200), nullable=True)
+    author = Column(String(200), nullable=True)
+    published_at = Column(DateTime, nullable=True)
+    retrieved_at = Column(DateTime, nullable=False)
+    content_sha256 = Column(String(64), nullable=False)
+    provenance = Column(String(30), nullable=False)
+    quality = Column(String(10), nullable=False)
+    quality_basis = Column(Text, nullable=False)
+    stale_after_days = Column(Integer, nullable=False)
+    data_status = Column(String(20), nullable=False)          # synthetic | live
+    licence = Column(Text, nullable=True)
+    status = Column(String(20), nullable=False)
+    attributes = Column(JSONB, nullable=False, default=dict)  # claims, conflicts, page, connector notes
+    created_at = Column(DateTime, nullable=False)
+
+
+class ResearchSourceReview(Base):
+    """Analyst review of a research source (insert-only; the latest row is the current state)."""
+    __tablename__ = "research_source_reviews"
+    __table_args__ = (CheckConstraint("action IN ('accepted', 'rejected', 'reopened')",
+                                      name="ck_research_source_reviews_action"),)
+    id = Column(Integer, primary_key=True)
+    workspace_id = Column(Integer, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    source_id = Column(Integer, ForeignKey("research_sources.id", ondelete="CASCADE"), nullable=False, index=True)
+    action = Column(String(20), nullable=False)
+    reason = Column(Text, nullable=False)
+    actor_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime, nullable=False)
+
+
+class DocExclusion(Base):
+    """A data-room document excluded from (or restored to) retrieval by an analyst (insert-only; latest row wins).
+    An excluded document is not searched, scanned or cited by later diligence runs; its versions stay stored."""
+    __tablename__ = "doc_exclusions"
+    __table_args__ = (CheckConstraint("action IN ('exclude', 'include')", name="ck_doc_exclusions_action"),)
+    id = Column(Integer, primary_key=True)
+    workspace_id = Column(Integer, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    document_id = Column(Integer, ForeignKey("doc_documents.id", ondelete="CASCADE"), nullable=False, index=True)
+    action = Column(String(10), nullable=False)
+    reason = Column(Text, nullable=False)
+    actor_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime, nullable=False)

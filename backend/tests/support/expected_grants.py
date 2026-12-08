@@ -66,6 +66,10 @@ TABLE_PRIVILEGES = {
     "market_competitors": frozenset({"SELECT", "INSERT", "UPDATE"}),
     "deal_risks": frozenset({"SELECT", "INSERT", "UPDATE"}),
     "ic_report_reviews": frozenset({"SELECT", "INSERT"}),
+    "research_runs": frozenset({"SELECT", "INSERT", "UPDATE"}),
+    "research_sources": frozenset({"SELECT", "INSERT", "UPDATE"}),
+    "research_source_reviews": frozenset({"SELECT", "INSERT"}),
+    "doc_exclusions": frozenset({"SELECT", "INSERT"}),
 }
 
 # Privileges that must never be held on any table by the runtime role.

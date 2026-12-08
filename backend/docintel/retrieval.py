@@ -32,9 +32,17 @@ RRF_K = 60
 MODES = ("hybrid", "keyword", "semantic")
 MAX_QUERY_CHARS = 1000
 
+# The latest ready version of each document that an analyst has not excluded (doc_exclusions: latest row wins).
+# Excluded documents keep their versions and segments (earlier citations still resolve via get_segment), but are not
+# searched, scanned or listed for later analysis.
 _LATEST_READY = """
     SELECT DISTINCT ON (v.document_id) v.id FROM doc_versions v
     WHERE v.workspace_id = :ws AND v.status = 'ready'
+      AND v.document_id NOT IN (
+        SELECT x.document_id FROM (
+          SELECT DISTINCT ON (e.document_id) e.document_id, e.action FROM doc_exclusions e
+          WHERE e.workspace_id = :ws ORDER BY e.document_id, e.id DESC) x
+        WHERE x.action = 'exclude')
     ORDER BY v.document_id, v.version_no DESC
 """
 

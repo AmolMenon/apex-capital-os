@@ -217,7 +217,42 @@ with a clean full suite.
 - **Not done here:**
   - The acceptance case has no scenario or exit model, so its sections 11 and 15 are (correctly) unavailable; they
     are tested with a synthetic model in `test_ic_report_v2.py` only.
-  - Market-model TAM, SAM and SOM each cite all the model's drivers, not only the ones each formula uses.
+  - ~~Market-model TAM, SAM and SOM each cite all the model's drivers~~: fixed in the follow-up commit (TAM cites
+    the segment drivers, SAM cites TAM and the filters, SOM cites SAM and the obtainable share).
   - Model-written (LLM) drafting of the new sections has been tested with the fake gateway only, not a live model.
   - Section-level free editing exists (versioned); there is no rich-text editor.
 
+
+### M5: done (2026-12-08), offline and synthetic only
+
+- **Implemented** (details in `docs/RESEARCH.md`):
+  - research connectors with an honest catalogue: offline fixture (development and test only), web page (gated
+    `PoliteFetcher`, never run live), consumer intelligence (delegated) and four providers listed as not
+    implemented;
+  - a source register with provenance, quality and the reason for it, retrieval time, content hash, staleness,
+    data status and licence;
+  - deduplication by content and canonical URL, pagination, a run log, budget and deal-cap refusal before
+    collection;
+  - data-room ingestion with a provenance header;
+  - claims recorded in the evidence store with verified quotes (management claim, third-party claim or
+    hypothesis; never a verified fact). Claims wait for asynchronous ingestion and are recorded by the ingestion
+    job;
+  - conflict detection against current figures (contradicts or corroborates; the less reliable side is disputed);
+  - analyst review (accept, reject, reopen) and document exclusion. A rejection removes the document from search,
+    finance and later diligence runs and rejects its claims;
+  - API, a Research tab, and Exclude/Restore in the data room.
+- **Tests:**
+  - `test_research_governed.py`: 15 passed;
+  - `test_v8_governed_research_migration.py`: 2 passed (schema round trip; append-only; downgrade refused with
+    data);
+  - expected grants: updated and passing;
+  - regression runs (documents, finance ingestion, diligence workflow, M3, IC v2, agent runtime): 213 and 61
+    passed;
+  - `alembic check`: clean. CI boundary, runtime-DDL and migration-classification checks: OK;
+  - acceptance re-run on the local instance: 9/9 steps, 64/64 checks. `e2e/research.spec.ts` passed.
+- **Found and fixed on the way:** with stored originals (the deployed mode), all claims stayed pending until an
+  analyst acted. The ingestion job now records them.
+- **Not done here:**
+  - no live provider for news, reports, registries or founders;
+  - the web connector has been tested on loopback only;
+  - claim extraction from fetched pages needs a model (M6).

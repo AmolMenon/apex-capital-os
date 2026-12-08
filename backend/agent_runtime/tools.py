@@ -84,6 +84,9 @@ def ingest_document_version(ctx, version_id: str) -> dict:
                                                    attempt=ctx.attempt, max_attempts=ctx.max_attempts)
     except DocumentNotFound:
         raise ToolError("document version not found for this job") from None
+    if v.status == "ready":
+        from research.service import on_version_ready
+        on_version_ready(ctx.db, v)     # claims of a research source collected before its document was ready
     return {"version_id": v.public_id, "status": v.status, "error_code": v.error_code,
             "segment_count": v.segment_count}
 

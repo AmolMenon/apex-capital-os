@@ -88,6 +88,11 @@ class Settings(BaseSettings):
     APIFY_TOTAL_BUDGET_USD: float = 0.0
     APIFY_BUDGET_APPROVED_AT: Optional[str] = None
     INGEST_MAX_ATTEMPTS: int = 5
+    # Governed research (M5). Per-run and per-deal spending caps for paid research connectors. No paid connector is
+    # implemented today (the offline and web_page connectors cost nothing); the caps still bound every run.
+    RESEARCH_MAX_ITEMS_PER_RUN: int = 50
+    RESEARCH_MAX_RUN_USD: float = 2.0
+    RESEARCH_MAX_DEAL_USD: float = 5.0
     # Agent worker process (python -m agent_runtime.worker)
     WORKER_POLL_SECONDS: float = 2.0
     WORKER_LEASE_SECONDS: int = 300

@@ -19,7 +19,7 @@ from core.problems import Problem
 from db.database import get_db
 from blobstore import BlobStoreError
 from db.models import AgentJob, DocDocument, DocSegment, DocVersion
-from docintel import retrieval
+from docintel import exclusions, retrieval
 from docintel.errors import DocumentRejected, TOO_LARGE
 from docintel.service import (DocumentNotFound, DocumentService, OriginalNotStored, StorageDisabled,
                               classify_override, current_classification, decision_workspace, ingest_job_key,
@@ -168,8 +168,32 @@ def list_documents(decision_id: int, db: Session = Depends(get_db), user=Depends
         v = db.query(DocVersion).filter_by(document_id=d.id).order_by(DocVersion.version_no.desc()).first()
         out.append({"document_id": d.public_id, "filename": d.filename, "provenance": d.provenance,
                     "latest": _version_view(db, v, d).model_dump() if v else None,
-                    "classification": current_classification(db, d, v)})
+                    "classification": current_classification(db, d, v),
+                    "exclusion": exclusions.state(db, d)})
     return {"items": out}
+
+
+class ExclusionIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    excluded: bool
+    reason: str = Field(min_length=5, max_length=2000)
+
+
+@router.post("/documents/{document_id}/exclusion", status_code=201)
+def set_exclusion(document_id: str, body: ExclusionIn, db: Session = Depends(get_db),
+                  user=Depends(get_current_active_user)):
+    """Exclude a document from retrieval, finance and later diligence runs (or restore it). Append-only, with a
+    reason; the document and its versions stay stored and earlier citations still resolve."""
+    doc = db.query(DocDocument).filter_by(public_id=document_id).first()
+    if doc is None or doc.workspace_id not in _member_workspaces(db, user):
+        raise NOT_FOUND
+    _require(user, "start")
+    cur = exclusions.state(db, doc)
+    if bool(cur and cur["excluded"]) == body.excluded:
+        raise Problem(409, "NO_CHANGE", "The document is already " + ("excluded" if body.excluded else "included"))
+    exclusions.set_excluded(db, doc, body.excluded, body.reason, user.id)
+    db.commit()
+    return {"document_id": doc.public_id, "exclusion": exclusions.state(db, doc)}
 
 
 @router.get("/decisions/{decision_id}/documents/duplicates")
