@@ -2,9 +2,12 @@
 
 import { DiligenceWorkspace } from "@/components/diligence/DiligenceWorkspace";
 import { DocumentsTab } from "@/components/workspace/DocumentsTab";
+import { EvidenceExplorerTab } from "@/components/workspace/EvidenceExplorerTab";
 import { FinancialsTab } from "@/components/workspace/FinancialsTab";
 import { ICReviewPanel } from "@/components/workspace/ICReviewPanel";
 import { MarketTab } from "@/components/workspace/MarketTab";
+import { ModelInputsTab } from "@/components/workspace/ModelInputsTab";
+import { ProfileTeamTab } from "@/components/workspace/ProfileTeamTab";
 import { RisksTab } from "@/components/workspace/RisksTab";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -137,12 +140,18 @@ export default function DealWorkspacePage() {
       <Tabs defaultValue="overview" className="space-y-6">
         <TabsList className="flex-wrap h-auto">
           <TabsTrigger value="overview">Overview</TabsTrigger>
+          <TabsTrigger value="profile">Profile &amp; team</TabsTrigger>
           <TabsTrigger value="dataroom">Data room</TabsTrigger>
           <TabsTrigger value="financials">Financials</TabsTrigger>
+          <TabsTrigger value="models">Model inputs</TabsTrigger>
           <TabsTrigger value="market">Market</TabsTrigger>
           <TabsTrigger value="risks">Risks</TabsTrigger>
+          <TabsTrigger value="evidence">Evidence</TabsTrigger>
           <TabsTrigger value="diligence">Diligence &amp; IC report</TabsTrigger>
         </TabsList>
+        <TabsContent value="profile"><ProfileTeamTab dealId={dealId} /></TabsContent>
+        <TabsContent value="models"><ModelInputsTab dealId={dealId} /></TabsContent>
+        <TabsContent value="evidence"><EvidenceExplorerTab dealId={dealId} /></TabsContent>
         <TabsContent value="dataroom"><DocumentsTab dealId={dealId} /></TabsContent>
         <TabsContent value="financials"><FinancialsTab dealId={dealId} /></TabsContent>
         <TabsContent value="market"><MarketTab dealId={dealId} /></TabsContent>

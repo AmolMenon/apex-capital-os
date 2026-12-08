@@ -314,7 +314,7 @@ class EvidenceStore:
     def copy_version(self, st: EvStatement, *, origin: str, change_reason: str, user_id: int | None = None,
                      **changes) -> EvStatementVersion:
         """A new version that keeps the current content and evidence except for `changes`
-        (classification, verification, lifecycle, text_)."""
+        (classification, verification, lifecycle, text_, value, unit, period, attributes)."""
         cur = self.latest(st.id)
         if cur is None:
             raise LookupError("statement has no content")
@@ -328,9 +328,12 @@ class EvidenceStore:
             attrs["based_on_sha256"] = attrs.get("based_on_sha256") or cur.content_sha256
         cls = changes.get("classification", cur.classification)
         ver = changes.get("verification", cur.verification)
+        attrs.update(changes.get("attributes") or {})
         v, _ = self.write(st, text_=changes.get("text_", cur.text), classification=cls, verification=ver,
-                          origin=origin, evidence=ev, value=cur.value_num, unit=cur.unit, currency=cur.currency,
-                          period=cur.period, lifecycle=changes.get("lifecycle", cur.lifecycle), attributes=attrs,
+                          origin=origin, evidence=ev, value=changes.get("value", cur.value_num),
+                          unit=changes.get("unit", cur.unit), currency=cur.currency,
+                          period=changes.get("period", cur.period), lifecycle=changes.get("lifecycle", cur.lifecycle),
+                          attributes=attrs,
                           change_reason=change_reason, created_by=user_id, run_id=changes.get("run_id", cur.run_id),
                           stage=cur.stage, item_id=cur.item_id,
                           confidence=C.confidence(cls, ver, attrs.get("inputs_verified")), source_date=cur.source_date)
@@ -348,6 +351,37 @@ class EvidenceStore:
         self.event("classification_changed", f"user:{user_id}", statement=st, version=v, user_id=user_id,
                    comment=reason, detail={"from": cur.classification, "to": classification,
                                            "from_version": cur.version_no})
+        return v
+
+    def correct(self, st: EvStatement, user_id: int, reason: str, **fields) -> EvStatementVersion:
+        """Analyst correction of text, value, unit or period. Appends a new analyst version (the extracted
+        version and its evidence stay in the history); records which fields changed, from what, and why."""
+        cur = self.latest(st.id)
+        if cur is None:
+            raise LookupError("statement has no content")
+        if cur.lifecycle != "active":
+            raise ValueError("only an active statement can be corrected")
+        before = {"text": cur.text, "value": _num(cur.value_num), "unit": cur.unit, "period": cur.period}
+        changes, changed = {}, {}
+        for k, v in fields.items():
+            if v is None:
+                continue
+            if k == "value":
+                v = Decimal(str(v))
+                if _num(v) == before["value"]:
+                    continue
+            elif v == before[k]:
+                continue
+            changes["text_" if k == "text" else k] = v
+            changed[k] = {"from": before[k], "to": _num(v) if k == "value" else v}
+        if not changed:
+            return cur
+        prior = list((cur.attributes or {}).get("corrected_fields") or [])
+        changes["attributes"] = {"analyst_corrected": True, "corrected_fields": sorted(set(prior) | set(changed))}
+        v = self._analyst_version(st, user_id, change_reason=f"analyst corrected {', '.join(sorted(changed))}: {reason}",
+                                  **changes)
+        self.event("corrected", f"user:{user_id}", statement=st, version=v, user_id=user_id, comment=reason,
+                   detail={"changes": changed, "from_version": cur.version_no})
         return v
 
     def set_verification(self, st: EvStatement, user_id: int, status: str, reason: str) -> EvStatementVersion:

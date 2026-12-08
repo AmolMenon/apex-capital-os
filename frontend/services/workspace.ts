@@ -206,3 +206,156 @@ export interface TaskRow {
 export const TaskService = {
   inbox: (mine: boolean) => apiRequest<{ items: TaskRow[] }>(`${v2}/tasks?mine=${mine}`),
 };
+
+// ------------------------------------------------------------------------------------------ profile and team
+export interface DealOptions {
+  stages: { key: string; label: string }[];
+  business_models: string[];
+  team_roles: string[];
+  person_basis: string[];
+}
+
+export interface TeamMember { id: number; user_id: number; name: string; email: string; role: string; added_at: string }
+export interface WorkspaceMember { id: number; name: string; email: string; role: string }
+
+export interface Person {
+  id: string;
+  name: string;
+  title: string | null;
+  is_founder: boolean;
+  background: string | null;
+  profile_url: string | null;
+  equity_pct: string | null;
+  basis: string;
+  notes: string | null;
+  active: boolean;
+  updated_at: string;
+}
+
+export type PersonInput = Partial<Omit<Person, "id" | "active" | "updated_at">>;
+
+// --------------------------------------------------------------------------------------------- evidence
+export interface StatementSummary {
+  id: string;
+  key: string;
+  kind: string;
+  module: string | null;
+  subject: string | null;
+  metric: string | null;
+  period: string | null;
+  text: string | null;
+  classification: string | null;
+  verification: string | null;
+  confidence: string | null;
+  lifecycle: string | null;
+  version: number | null;
+  value: string | null;
+  unit: string | null;
+  version_period: string | null;
+  origin: string | null;
+  analyst_corrected: boolean;
+  analyst_review_required: boolean;
+}
+
+export interface EvidenceSource {
+  id: string;
+  kind: string;
+  title: string | null;
+  provenance: string | null;
+  reliability: string | null;
+  reliability_basis: string | null;
+  url: string | null;
+  source_date: string | null;
+  retrieved_at: string | null;
+}
+
+export interface StatementVersion {
+  version: number;
+  text: string;
+  value: string | null;
+  unit: string | null;
+  currency: string | null;
+  period: string | null;
+  classification: string;
+  verification: string;
+  confidence: string | null;
+  lifecycle: string;
+  origin: string;
+  stage: string | null;
+  change_reason: string | null;
+  recorded_at: string | null;
+  source_date: string | null;
+  created_by: number | null;
+  attributes: Record<string, unknown> | null;
+  evidence: {
+    source: EvidenceSource | null;
+    segment_id: string | null;
+    location: string | null;
+    quote: string | null;
+    quote_verified: boolean | null;
+    role: string | null;
+  }[];
+}
+
+export interface StatementTrace {
+  statement: StatementSummary;
+  versions: StatementVersion[];
+  links: { id: string; relation: string; direction: string; other: StatementSummary; origin: string; note: string | null; active: boolean }[];
+  events: { action: string; actor: string; comment: string | null; detail: Record<string, unknown> | null; at: string | null }[];
+}
+
+export const CLASSIFICATIONS = ["verified_fact", "management_claim", "third_party_claim", "analyst_calculation",
+  "analyst_interpretation", "hypothesis", "unavailable"] as const;
+export const VERIFICATION_ACTIONS = ["analyst_verified", "disputed", "rejected", "unverified"] as const;
+
+// ------------------------------------------------------------------------------------------ model inputs
+export interface FinModel {
+  id: string;
+  kind: string;
+  name: string;
+  version_no: number;
+  inputs: Record<string, unknown>;
+  notes: string | null;
+  created_at?: string;
+  [k: string]: unknown;
+}
+
+export const DealWorkspaceService = {
+  options: () => apiRequest<DealOptions>(`${v2}/deals/options`),
+  saveProfile: (id: string, body: Record<string, unknown>) =>
+    apiRequest<DealProfile>(`${d(id)}/profile`, { method: "PATCH", body }),
+  team: (id: string) => apiRequest<{ items: TeamMember[]; assignable: WorkspaceMember[] }>(`${d(id)}/team`),
+  addTeam: (id: string, user_id: number, role: string) =>
+    apiRequest<{ items: TeamMember[] }>(`${d(id)}/team`, { method: "POST", body: { user_id, role } }),
+  removeTeam: (id: string, memberId: number) =>
+    apiRequest<{ items: TeamMember[] }>(`${d(id)}/team/${memberId}/remove`, { method: "POST" }),
+  people: (id: string, includeInactive = false) =>
+    apiRequest<{ items: Person[] }>(`${d(id)}/people?include_inactive=${includeInactive}`),
+  addPerson: (id: string, body: PersonInput) => apiRequest<Person>(`${d(id)}/people`, { method: "POST", body }),
+  updatePerson: (personId: string, body: PersonInput) =>
+    apiRequest<Person>(`${v2}/people/${personId}`, { method: "PATCH", body }),
+  deactivatePerson: (personId: string) => apiRequest<Person>(`${v2}/people/${personId}/deactivate`, { method: "POST" }),
+
+  statements: (id: string, includeWithdrawn = false) =>
+    apiRequest<{ items: StatementSummary[]; total: number }>(
+      `${d(id)}/statements?include_withdrawn=${includeWithdrawn}&limit=2000`),
+  statement: (sid: string) => apiRequest<StatementTrace>(`${v2}/statements/${sid}`),
+  reclassify: (sid: string, classification: string, reason: string) =>
+    apiRequest<StatementSummary>(`${v2}/statements/${sid}/classification`, { method: "POST", body: { classification, reason } }),
+  verify: (sid: string, status: string, reason: string) =>
+    apiRequest<StatementSummary>(`${v2}/statements/${sid}/verification`, { method: "POST", body: { status, reason } }),
+  correct: (sid: string, body: { text?: string; value?: string; unit?: string; period?: string; reason: string }) =>
+    apiRequest<StatementSummary>(`${v2}/statements/${sid}/correction`, { method: "POST", body }),
+  comment: (sid: string, text: string) =>
+    apiRequest<unknown>(`${v2}/statements/${sid}/comments`, { method: "POST", body: { text } }),
+
+  engine: () => apiRequest<{ engine_version: string; model_kinds: string[]; returns_basis: string }>(`${v2}/financial-engine`),
+  models: (id: string, allVersions = false) =>
+    apiRequest<{ items: FinModel[] }>(`${d(id)}/fin-models?all_versions=${allVersions}`),
+  model: (modelId: string) => apiRequest<{ model: FinModel; run: RunView | null }>(`${v2}/fin-models/${modelId}`),
+  saveModel: (id: string, body: { kind: string; name: string; inputs: Record<string, unknown>; notes?: string }) =>
+    apiRequest<{ model: FinModel; run: RunView }>(`${d(id)}/fin-models`, { method: "POST", body }),
+  preview: (id: string, kind: string, inputs: Record<string, unknown>) =>
+    apiRequest<{ stored: false; engine_version: string; sections: Record<string, Calculation[]> }>(
+      `${d(id)}/fin-models/preview`, { method: "POST", body: { kind, inputs } }),
+};

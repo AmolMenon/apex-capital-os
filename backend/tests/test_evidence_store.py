@@ -629,3 +629,48 @@ def test_cross_workspace_links_and_evidence_are_refused(client, corvana, api):  
     for path in (f"/api/v2/statements/{mine.public_id}/classification",):
         assert client.post(path, headers=hb, json={"classification": "hypothesis", "reason": "probe"}).status_code == 404
     assert client.get(f"/api/v2/decisions/{did}/information-requests", headers=hb).status_code == 404
+
+
+def test_analyst_correction_keeps_the_original(client, corvana):   # noqa: F811
+    s, h, did, ws, user = corvana
+    run = _run(s, user, did, ws)
+    _save_and_project(s, run, _financial(s, did))
+    store = EvidenceStore(s, ws, did)
+    st, v = next(iter(_current(store, "figure:revenue:FY2023").values()))
+    orig_value, orig_n = v.value_num, v.version_no
+    url = f"/api/v2/statements/{st.public_id}/correction"
+    assert client.post(url, headers=h, json={"reason": "nothing given here"}).status_code == 422
+    assert client.post(url, headers=h, json={"value": "12a", "reason": "typo in the source"}).status_code == 422
+    assert client.post(url, headers=h, json={"value": "1", "reason": "short"}).status_code == 422
+    new_value = str(orig_value + 1000)
+    r = client.post(url, headers=h, json={"value": new_value, "unit": "INR",
+                                          "reason": "MIS total double-counts returns; corrected from ledger"})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["analyst_corrected"] is True and body["origin"] == "analyst" and body["unit"] == "INR"
+    assert body["value"] == format((orig_value + 1000).normalize(), "f")
+    tr = client.get(f"/api/v2/statements/{st.public_id}", headers=h).json()
+    orig = next(x for x in tr["versions"] if x["version"] == orig_n)                # original kept, unchanged
+    assert orig["value"] == format(orig_value.normalize(), "f") and orig["evidence"]
+    assert tr["versions"][-1]["origin"] == "analyst" and tr["versions"][-1]["created_by"] == user.id
+    ev = [e for e in tr["events"] if e["action"] == "corrected"]
+    assert len(ev) == 1 and ev[0]["comment"].startswith("MIS total double-counts")
+    # the same correction again is a no-op: no new version, no new event
+    n = len(tr["versions"])
+    client.post(url, headers=h, json={"value": new_value, "reason": "MIS total double-counts returns again"})
+    tr = client.get(f"/api/v2/statements/{st.public_id}", headers=h).json()
+    assert len(tr["versions"]) == n and sum(e["action"] == "corrected" for e in tr["events"]) == 1
+    # roles: a Viewer can read but not correct
+    user.role = "Viewer"
+    s.commit()
+    assert client.post(url, headers=h, json={"text": "Revenue restated", "reason": "viewer should be refused"}
+                       ).status_code == 403
+    user.role = "Analyst"
+    s.commit()
+    # a withdrawn statement cannot be corrected
+    s.expire_all()
+    store = EvidenceStore(s, ws, did)
+    store.copy_version(s.get(type(st), st.id), origin="rule", change_reason="test withdraw", lifecycle="withdrawn")
+    s.commit()
+    r = client.post(url, headers=h, json={"text": "Revenue restated", "reason": "withdrawn should be refused"})
+    assert r.status_code == 409 and r.json()["code"] == "NOT_CORRECTABLE"

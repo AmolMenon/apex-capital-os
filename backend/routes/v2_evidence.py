@@ -86,6 +86,10 @@ def _summary(st: EvStatement, v) -> dict:
             "classification": v.classification if v else None, "verification": v.verification if v else None,
             "confidence": v.confidence if v else None, "lifecycle": v.lifecycle if v else None,
             "version": v.version_no if v else None,
+            "value": None if v is None or v.value_num is None else format(v.value_num.normalize(), "f"),
+            "unit": v.unit if v else None, "version_period": v.period if v else None,
+            "origin": v.origin if v else None,
+            "analyst_corrected": bool(v and (v.attributes or {}).get("analyst_corrected")),
             "analyst_review_required": bool(v and (v.attributes or {}).get("analyst_review_required"))}
 
 
@@ -148,6 +152,15 @@ class Verify(BaseModel):
     reason: str = Field(min_length=3, max_length=1000)
 
 
+class Correction(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    text: Optional[str] = Field(default=None, min_length=3, max_length=4000)
+    value: Optional[str] = Field(default=None, max_length=40, pattern=r"^-?\d+(\.\d+)?$")
+    unit: Optional[str] = Field(default=None, max_length=40)
+    period: Optional[str] = Field(default=None, max_length=40)
+    reason: str = Field(min_length=10, max_length=1000)
+
+
 class Comment(BaseModel):
     model_config = ConfigDict(extra="forbid")
     text: str = Field(min_length=1, max_length=4000)
@@ -166,6 +179,21 @@ def reclassify(public_id: str, body: Reclassify, db: Session = Depends(get_db), 
 def verify(public_id: str, body: Verify, db: Session = Depends(get_db), user=Depends(get_current_active_user)):
     store, st = _statement(db, user, public_id, "write")
     v = store.set_verification(st, user.id, body.status, body.reason)
+    db.commit()
+    return _summary(st, v)
+
+
+@router.post("/statements/{public_id}/correction")
+def correct(public_id: str, body: Correction, db: Session = Depends(get_db), user=Depends(get_current_active_user)):
+    """Analyst correction (text, value, unit, period) as a new version; the original stays in the history."""
+    store, st = _statement(db, user, public_id, "write")
+    if not any(x is not None for x in (body.text, body.value, body.unit, body.period)):
+        raise Problem(422, "NOTHING_TO_CORRECT", "Nothing to correct", "Give at least one of text, value, unit, period")
+    try:
+        v = store.correct(st, user.id, body.reason, text=body.text, value=body.value, unit=body.unit,
+                          period=body.period)
+    except ValueError as e:
+        raise Problem(409, "NOT_CORRECTABLE", "Statement cannot be corrected", str(e))
     db.commit()
     return _summary(st, v)
 
