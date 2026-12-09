@@ -26,6 +26,7 @@ def test_local_settings_are_accepted():
     ({"APP_ENV": "production"}, "APP_ENV"),
     ({"DATABASE_URL": "postgresql://u@db.example.com/apex"}, "local database"),
     ({"STORAGE_BACKEND": "s3"}, "s3"),
+    ({"DATABASE_URL": "postgresql://me@127.0.0.1:5433/apex_eval_live"}, "evaluation database"),
 ])
 def test_unsafe_settings_are_refused(change, reason):
     assert reason in (refusal(SimpleNamespace(**{**LOCAL, **change})) or "")

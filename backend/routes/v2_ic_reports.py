@@ -104,7 +104,27 @@ def llm_status(user=Depends(get_current_active_user)):
     available = S.llm_available()
     return {"llm_available": available, "mode": settings.APEX_LLM_MODE,
             "external_deal_data_authorised": bool(settings.APEX_EXTERNAL_LLM_DEAL_DATA_AUTHORISED),
+            **_attestation(),
             "note": "LLM generation available" if available else "evidence_only reports need no model"}
+
+
+def _attestation() -> dict:
+    """What this API process would actually call: the Anthropic endpoint kind (never the URL or a key), the
+    provider:model per purpose and the global cap. The live-evaluation runner checks it before every case, so a
+    process left on a local mock or another model cannot be mistaken for the evaluated one."""
+    from llm_gateway import config as cfg
+    from llm_gateway.providers.anthropic import DEFAULT_BASE_URL
+
+    base = (getattr(settings, "ANTHROPIC_BASE_URL", None) or DEFAULT_BASE_URL).rstrip("/")
+    routes = {}
+    for p in ("extraction", "reasoning", "synthesis", "grader", "agent"):
+        try:
+            r = cfg.resolve_route(p, settings)
+            routes[p] = f"{r.provider}:{r.model}"
+        except Exception as e:                       # reported, never raised
+            routes[p] = f"unresolved:{type(e).__name__}"
+    return {"anthropic_endpoint": "official" if base == DEFAULT_BASE_URL.rstrip("/") else "local_mock",
+            "routes": routes, "global_cost_cap_usd": settings.LLM_GLOBAL_COST_CAP_USD}
 
 
 class GenerateRequest(BaseModel):

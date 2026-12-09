@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -166,6 +167,8 @@ def make_handler(responder: Responder, log_path: str | None, dump_dir: str | Non
 
 
 def serve(port: int, log_path: str | None, dump_dir: str | None = None) -> ThreadingHTTPServer:
+    if dump_dir:
+        os.makedirs(dump_dir, exist_ok=True)
     server = ThreadingHTTPServer(("127.0.0.1", port), make_handler(Responder(), log_path, dump_dir))
     return server
 

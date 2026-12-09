@@ -224,6 +224,23 @@ class WorkerProcess:
         return 0
 
 
+def endpoint_tag(settings) -> str:
+    """Which Anthropic endpoint this process's gateway calls ('anthropic-official' or 'anthropic-localmock') and
+    the global cost cap it enforces, e.g. 'anthropic-official-cap29.50'.
+    It ends the worker id, which every job event records as its actor, so the provenance of each job is auditable
+    (the live-model evaluation refuses a run served by any other worker)."""
+    from llm_gateway.providers.anthropic import DEFAULT_BASE_URL
+
+    base = (getattr(settings, "ANTHROPIC_BASE_URL", None) or DEFAULT_BASE_URL).rstrip("/")
+    cap = getattr(settings, "LLM_GLOBAL_COST_CAP_USD", None)
+    return ("anthropic-official" if base == DEFAULT_BASE_URL.rstrip("/") else "anthropic-localmock") + \
+        (f"-cap{float(cap):.2f}" if cap is not None else "-capnone")
+
+
+def tagged_worker_id(tag: str) -> str:
+    return f"{socket.gethostname()[:40]}-{uuid.uuid4().hex[:8]}-{tag}"
+
+
 def main() -> int:  # pragma: no cover - long-running process
     from core.config import settings
     from db.database import SessionLocal, engine
@@ -234,7 +251,8 @@ def main() -> int:  # pragma: no cover - long-running process
         from core.db_role_check import enforce_restricted_role
 
         enforce_restricted_role(engine)  # same restricted-role guarantee as the API
-    worker = Worker(SessionLocal, build_gateway(), lease_seconds=settings.WORKER_LEASE_SECONDS)
+    worker = Worker(SessionLocal, build_gateway(), worker_id=tagged_worker_id(endpoint_tag(settings)),
+                    lease_seconds=settings.WORKER_LEASE_SECONDS)
     process = WorkerProcess(worker, settings.WORKER_POLL_SECONDS)
     process.install_signal_handlers()
     logger.info("agent worker %s started", worker.worker_id)

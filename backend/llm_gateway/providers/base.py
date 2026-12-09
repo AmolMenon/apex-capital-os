@@ -83,7 +83,11 @@ class Provider(abc.ABC):
                 return LLMQuotaExceeded(msg, provider=self.name)
             return LLMRateLimited(msg, provider=self.name, retry_after=retry_after)
         if status in (408, 409) or status >= 500:
-            return LLMUnavailable(msg, provider=self.name, retry_after=retry_after)
+            # a server-side failure (5xx) or a request timeout (408) may come after the model processed the request,
+            # and the published pricing does not say such requests are free: keep the reservation as a possible
+            # charge. 409 is a conflict raised before processing.
+            return LLMUnavailable(msg, provider=self.name, retry_after=retry_after,
+                                  billing_unknown=status != 409)
         return LLMInvalidRequest(msg, provider=self.name)
 
     def _is_quota(self, body_text: str) -> bool:

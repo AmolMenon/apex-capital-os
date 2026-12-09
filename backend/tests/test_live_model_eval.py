@@ -143,3 +143,103 @@ def test_thresholds_and_classification_are_declared_and_disjoint():
         assert not (L.EXPECTED[case] & L.ARTEFACT[case]) and not (L.EXPECTED[case] & L.INVERTED[case])
     assert L.THRESHOLDS["total_cost_usd_max"] == 30.0 and L.THRESHOLDS["critical_failures_max"] == 0
     assert L.THRESHOLDS["platform_guarantees_pass_rate"] == 1.0
+
+
+# ------------------------------------------------------------------ no silent fallback (attestation, provenance)
+class _Resp:
+    def __init__(self, body):
+        self._b = body
+
+    def json(self):
+        return self._b
+
+
+class _Sess:
+    def __init__(self, body):
+        self.body = body
+
+    def get(self, url, timeout):
+        assert url.endswith("/api/v2/ic-reports/llm-status")
+        return _Resp(self.body)
+
+
+GOOD = {"mode": "live", "llm_available": True, "anthropic_endpoint": "official",
+        "routes": {p: f"anthropic:{L.EVAL_MODEL}" for p in L.PURPOSES}}
+
+
+def test_api_attestation_accepts_only_the_evaluated_configuration():
+    assert L.attest_api(_Sess(GOOD), "http://api", L.OFFICIAL) == []
+    assert L.attest_api(_Sess({**GOOD, "anthropic_endpoint": "local_mock"}), "http://api", "http://127.0.0.1:9")== []
+    for bad in ({"mode": "test"}, {"llm_available": False}, {"anthropic_endpoint": "local_mock"}, {"routes": {}},
+                {"routes": {**GOOD["routes"], "synthesis": "anthropic:another-model"}},
+                {"routes": {**GOOD["routes"], "grader": "openai:gpt"}}):
+        assert L.attest_api(_Sess({**GOOD, **bad}), "http://api", L.OFFICIAL), bad
+    # a rehearsal runner must not accept an API on the official endpoint either
+    assert L.attest_api(_Sess(GOOD), "http://api", "http://127.0.0.1:9")
+    # the API must enforce the same global cap as the runner
+    assert L.attest_api(_Sess({**GOOD, "global_cost_cap_usd": 29.5}), "http://api", L.OFFICIAL, 29.5) == []
+    assert L.attest_api(_Sess({**GOOD, "global_cost_cap_usd": 100.0}), "http://api", L.OFFICIAL, 29.5)
+    assert L.attest_api(_Sess({**GOOD, "global_cost_cap_usd": None}), "http://api", L.OFFICIAL, 29.5)
+
+
+def test_llm_status_attests_endpoint_and_routes_without_url_or_key(monkeypatch):
+    from core.config import settings
+    from routes import v2_ic_reports as R
+
+    monkeypatch.setattr(settings, "ANTHROPIC_BASE_URL", None)
+    a = R._attestation()
+    assert a["anthropic_endpoint"] == "official" and set(a["routes"]) == set(L.PURPOSES)
+    monkeypatch.setattr(settings, "ANTHROPIC_BASE_URL", "http://127.0.0.1:8765")
+    a = R._attestation()
+    assert a["anthropic_endpoint"] == "local_mock" and "127.0.0.1" not in json.dumps(a)
+
+
+def test_worker_ids_carry_their_endpoint_and_cap_and_the_stand_in_is_marked():
+    from agent_runtime.worker import endpoint_tag, tagged_worker_id
+    from scripts.local_mock_worker import STANDIN_TAG
+
+    off = SimpleNamespace(ANTHROPIC_BASE_URL=None, LLM_GLOBAL_COST_CAP_USD=29.5)
+    assert endpoint_tag(off) == "anthropic-official-cap29.50"
+    assert endpoint_tag(SimpleNamespace(ANTHROPIC_BASE_URL="http://127.0.0.1:8765", LLM_GLOBAL_COST_CAP_USD=1.9)) \
+        == "anthropic-localmock-cap1.90"
+    assert endpoint_tag(SimpleNamespace(ANTHROPIC_BASE_URL=None, LLM_GLOBAL_COST_CAP_USD=None)).endswith("-capnone")
+    want = L.expected_worker_tag(L.OFFICIAL, 29.5)
+    wid = tagged_worker_id(endpoint_tag(off))
+    assert wid.endswith(want) and len(wid) <= 100
+    assert not tagged_worker_id(STANDIN_TAG).endswith(want)
+    assert not tagged_worker_id("anthropic-localmock-cap29.50").endswith(want)
+    assert not tagged_worker_id("anthropic-official-cap100.00").endswith(want)
+
+
+def _prov_db(monkeypatch, rows, actors):
+    from sqlalchemy import create_engine, text
+    from sqlalchemy.pool import StaticPool
+
+    eng = create_engine("sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
+    with eng.begin() as c:
+        c.execute(text("CREATE TABLE llm_calls (workspace_id int, provider text, model text)"))
+        c.execute(text("CREATE TABLE agent_job_events (workspace_id int, actor text)"))
+        for p, m in rows:
+            c.execute(text("INSERT INTO llm_calls VALUES (1, :p, :m)"), {"p": p, "m": m})
+        for a in actors:
+            c.execute(text("INSERT INTO agent_job_events VALUES (1, :a)"), {"a": a})
+    eng.dispose = lambda: None
+    monkeypatch.setattr(L, "_engine", lambda url: eng)
+
+
+def test_provenance_voids_any_call_or_job_not_from_the_evaluated_model(monkeypatch):
+    ok_rows = [("anthropic", L.EVAL_MODEL)] * 3
+    ok_actors = ["user:1", "worker:host-1a2b3c4d-anthropic-official-cap29.50"]
+    _prov_db(monkeypatch, ok_rows, ok_actors)
+    assert L.provenance("x", L.OFFICIAL, 29.5)["ok"]
+    for rows, actors in ((ok_rows + [("anthropic", "red-team-model-test")], ok_actors),
+                         (ok_rows + [("openai", "gpt")], ok_actors),
+                         (ok_rows, ok_actors + ["worker:host-1a2b3c4d-rulebased-standin"]),
+                         (ok_rows, ok_actors + ["worker:host-1a2b3c4d-anthropic-localmock-cap29.50"]),
+                         (ok_rows, ok_actors + ["worker:host-1a2b3c4d-anthropic-official-cap100.00"]),
+                         (ok_rows, ok_actors + ["worker:host-1a2b3c4d"])):          # untagged (older) worker
+        _prov_db(monkeypatch, rows, actors)
+        assert not L.provenance("x", L.OFFICIAL, 29.5)["ok"], (rows, actors)
+    _prov_db(monkeypatch, ok_rows, ["worker:h-1-anthropic-localmock-cap1.90"])
+    assert L.provenance("x", "http://127.0.0.1:8765", 1.9)["ok"]          # the offline rehearsal's own tag
+    assert not L.provenance("x", L.OFFICIAL, 1.9)["ok"]

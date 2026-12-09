@@ -101,6 +101,16 @@ def test_anthropic_reports_stop_reason(stop):
     assert r.stop_reason == stop
 
 
+def test_anthropic_cache_tokens_are_counted_conservatively():
+    """No cache_control is sent; if the API still reports cache tokens they must not be missed by the ledger."""
+    body = SUCCESS["anthropic"] | {"usage": {"input_tokens": 100, "output_tokens": 50,
+                                             "cache_creation_input_tokens": 10, "cache_read_input_tokens": 7}}
+    r = AnthropicProvider(KEY, http=FakeHTTP(FakeHTTPResponse(200, body))).call(_call())
+    assert (r.input_tokens, r.output_tokens) == (100 + 2 * 10 + 7, 50)
+    plain = SUCCESS["anthropic"] | {"usage": {"input_tokens": 100, "output_tokens": 50}}
+    assert AnthropicProvider(KEY, http=FakeHTTP(FakeHTTPResponse(200, plain))).call(_call()).input_tokens == 100
+
+
 def test_openai_uses_json_schema_response_format():
     http = FakeHTTP(FakeHTTPResponse(200, SUCCESS["openai"]))
     OpenAIProvider(KEY, http=http).call(_call())

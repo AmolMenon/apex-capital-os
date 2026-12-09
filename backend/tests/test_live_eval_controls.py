@@ -171,6 +171,23 @@ def test_http_error_is_not_billed(ws):  # noqa: F811
     assert _ledger(ws.id) == [("LLM_AUTH_FAILED", 0, 0, 0.0, 1)]
 
 
+@pytest.mark.parametrize("status, charged", [(500, True), (502, True), (503, True), (504, True), (529, True),
+                                             (408, True), (409, False), (400, False), (413, False), (429, False)])
+def test_server_errors_are_possible_charges_and_rejections_are_not(ws, status, charged):  # noqa: F811
+    """The published pricing is silent on failed requests: a 5xx or 408 may follow processing, so the reservation is
+    kept as spent; a 4xx rejection is refused before processing and releases it."""
+    provider = AnthropicProvider(KEY, http=FakeHTTP(FakeHTTPResponse(status, {"error": {"message": "x"}})))
+    gw, _ = _gw(provider=provider, LLM_MAX_RETRIES=0)
+    est_tokens, est_cost = gw._estimate(*_route_and_call(gw))
+    with pytest.raises(LLMGatewayError):
+        _bound(gw, ws.id).generate(_req())
+    u = _usage(ws.id)
+    assert u.tokens_reserved == 0
+    assert u.cost_used_usd == (pytest.approx(est_cost) if charged else 0)
+    [(_status, _i, _o, cost, _)] = _ledger(ws.id)
+    assert cost == (pytest.approx(est_cost) if charged else 0)
+
+
 def test_timeout_is_charged_as_a_possible_charge(ws):  # noqa: F811
     gw, _ = _gw(LLMTimeout("t", billing_unknown=True), LLM_MAX_RETRIES=0)
     est_tokens, est_cost = gw._estimate(*_route_and_call(gw))
@@ -294,3 +311,39 @@ def test_every_application_schema_is_accepted_by_json_outputs():
         out = strict_schema(schema)                         # raises on recursion
         text = str(out)
         assert "maxLength" not in text and "minimum" not in text and "pattern" not in text, name
+
+
+# ----------------------------------------------------------------- the reservation is a true upper bound
+def test_reservation_bounds_input_by_utf8_bytes(ws):  # noqa: F811
+    """One token per UTF-8 byte plus framing: rupee signs and other multi-byte text cannot push the true input
+    above the reservation, whatever the tokenizer does."""
+    from llm_gateway.providers.base import ProviderCall
+
+    gw, _ = _gw(ok())
+    route, call = _route_and_call(gw)
+    text = "Revenue ₹152,000,000 vs deck ₹18.4 Cr. " * 50
+    rich = ProviderCall(system=call.system, prompt=text, model=call.model, max_tokens=call.max_tokens,
+                        temperature=0.0, timeout_s=call.timeout_s, json_schema=call.json_schema)
+    tokens, _cost = gw._estimate(route, rich)
+    sent = rich.system + rich.prompt + __import__("json").dumps(rich.json_schema)
+    assert tokens >= len(sent.encode("utf-8")) + rich.max_tokens > len(sent) + rich.max_tokens
+
+
+@pytest.mark.parametrize("exc", [KeyboardInterrupt(), RuntimeError("unwrapped library error")])
+def test_interrupted_call_is_charged_as_possible_cost(ws, exc):  # noqa: F811
+    """A provider call that ends in anything other than a typed outcome may have been billed: the full
+    reservation is kept as spent and a ledger row records it."""
+    class Raising(ScriptedProvider):
+        def call(self, c):
+            self.calls.append(c)
+            raise exc
+
+    gw, p = _gw(provider=Raising(name="anthropic"))
+    est_cost = gw._estimate(*_route_and_call(gw))[1]
+    with pytest.raises(type(exc)):
+        _bound(gw, ws.id).generate(_req())
+    u = _usage(ws.id)
+    assert u.cost_reserved_usd == 0 and u.cost_used_usd == pytest.approx(est_cost)
+    rows = _ledger(ws.id)
+    assert [r[0] for r in rows] == ["LLM_INTERRUPTED"] and rows[0][3] == pytest.approx(est_cost)
+    assert len(p.calls) == 1                     # not retried

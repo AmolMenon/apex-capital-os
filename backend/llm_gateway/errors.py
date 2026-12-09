@@ -19,8 +19,9 @@ class LLMGatewayError(LLMProviderException):
         self.provider = provider
         self.retry_after = retry_after
         # True when the provider may have processed (and billed) the request although no usable answer came back:
-        # a timeout, a dropped connection, or a 200 whose body could not be read. The budget then keeps the call's
-        # full reservation as a possible charge instead of releasing it. An HTTP error status is not billed.
+        # a timeout, a dropped connection, a 200 whose body could not be read, an HTTP 408 or any 5xx. The budget then
+        # keeps the call's full reservation as a possible charge instead of releasing it. A 4xx rejection (400, 401,
+        # 403, 404, 409, 413, 429) is refused before processing and is not billed.
         self.billing_unknown = billing_unknown
 
 

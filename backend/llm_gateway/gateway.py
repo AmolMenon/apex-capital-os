@@ -91,10 +91,15 @@ class LLMGateway:
         return result
 
     # ------------------------------------------------------------------ internals
+    # Fixed allowance for message framing and any system tokens the API adds (tool or format instructions).
+    INPUT_OVERHEAD_TOKENS = 2048
+
     def _estimate(self, route, call) -> tuple[int, Optional[float]]:
-        """Upper-bound reservation: ~1 token per 3 input characters plus the full output allowance."""
-        chars = len(call.system) + len(call.prompt) + (len(json.dumps(call.json_schema)) if call.json_schema else 0)
-        input_est, output_est = chars // 3 + 1, call.max_tokens
+        """Upper bound for one call: input at one token per UTF-8 byte of everything sent (a byte-level tokenizer
+        never emits more tokens than bytes) plus a fixed framing allowance, and the full output allowance (thinking
+        counts as output and is capped by max_tokens). A call whose billing is unknown is charged at this bound."""
+        sent = call.system + call.prompt + (json.dumps(call.json_schema) if call.json_schema else "")
+        input_est, output_est = len(sent.encode("utf-8")) + self.INPUT_OVERHEAD_TOKENS, call.max_tokens
         return input_est + output_est, cfg.cost_usd(self._prices, route.provider, route.model, input_est, output_est)
 
     def _call_with_retries(self, provider, route, call, req, usage, attempts, recorder, budget=None):
@@ -121,9 +126,21 @@ class LLMGateway:
                 delay = min(BACKOFF_CAP_S, BACKOFF_BASE_S * (2 ** retry)) * (0.5 + self._rand())
                 self._sleep(max(delay, exc.retry_after or 0.0))
                 continue
-            except BaseException:
+            except BaseException as exc:
+                # not a typed provider outcome (worker shutdown, an unwrapped library error): the request may have
+                # reached the provider, so it is charged as a possible cost at the reserved upper bound
                 if reservation is not None:
-                    budget.release(reservation)
+                    try:
+                        budget.settle(reservation, estimate[0], estimate[1])
+                    except Exception:                      # never mask the original exception
+                        logger.exception("could not settle an interrupted llm call; its reservation stays held")
+                try:
+                    self._record(recorder, route, req, attempts, "LLM_INTERRUPTED", Usage(), t0,
+                                 cost_override=estimate[1])
+                except Exception:
+                    logger.exception("could not record an interrupted llm call")
+                logger.warning("llm call interrupted provider=%s model=%s purpose=%s attempt=%d error=%s",
+                               route.provider, route.model, req.purpose, attempts, type(exc).__name__)
                 raise
             call_usage = Usage(resp.input_tokens, resp.output_tokens)
             usage.add(call_usage)

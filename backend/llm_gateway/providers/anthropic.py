@@ -114,7 +114,12 @@ class AnthropicProvider(Provider):
             if block.get("type") == "text":       # thinking blocks carry no answer and are skipped
                 text = (text or "") + block.get("text", "")
         usage = data.get("usage") or {}
-        return ProviderResponse(text=text, data=None, input_tokens=int(usage.get("input_tokens", 0)),
+        # No cache_control is sent, so cache tokens should be 0. If the API ever reports them they are billed too:
+        # count them as billing-equivalent input, conservatively (a cache write at up to 2x the input price, the
+        # 1-hour rate; a cache read at the full input price, 20x its real 0.1x), so the ledger never undercounts.
+        cache_tokens = 2 * int(usage.get("cache_creation_input_tokens") or 0) + \
+            int(usage.get("cache_read_input_tokens") or 0)
+        return ProviderResponse(text=text, data=None, input_tokens=int(usage.get("input_tokens", 0)) + cache_tokens,
                                 output_tokens=int(usage.get("output_tokens", 0)),
                                 stop_reason=data.get("stop_reason"))
 

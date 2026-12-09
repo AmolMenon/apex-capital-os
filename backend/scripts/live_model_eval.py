@@ -277,11 +277,17 @@ def run_cases(api: str, out: pathlib.Path, repeats: int, case_reserve_usd: float
             mods[case].run(a, d, session)
             entry = {"case": case, "repeat": rep, "dir": str(d), "deal_id": a.ctx.get("deal"),
                      "seconds_acceptance": round(time.time() - t0, 1), "steps": a.steps}
-            entry["llm_report"] = _llm_report(api, session, entry["deal_id"], d) if entry["deal_id"] else None
+            ep = manifest["endpoint"]
+            entry["llm_report"] = _llm_report(api, session, entry["deal_id"], d, ep, cap) if entry["deal_id"] else None
             (d / "acceptance_results.json").write_text(json.dumps({"steps": a.steps}, indent=1, default=str))
             manifest["cases"].append({k: v for k, v in entry.items() if k != "steps"})
             (out / "manifest.json").write_text(json.dumps(manifest, indent=1, default=str))
             fatal = fatal_codes(settings.DATABASE_URL, entry["deal_id"]) if entry["deal_id"] else []
+            if (entry["llm_report"] or {}).get("attestation_failed"):
+                fatal.append("API_ATTESTATION_FAILED")
+            pv = provenance(settings.DATABASE_URL, ep, cap)       # whole evaluation database, after every case
+            if not pv["ok"]:
+                fatal.append("PROVENANCE: " + "; ".join(pv["problems"]))
             if fatal:      # a configuration or contract fault repeats in every later case: stop, inspect, re-approve
                 stopped = f"stopped after {case} repeat {rep}: {', '.join(fatal)}"
                 print(f"STOP: {stopped}")
@@ -313,7 +319,55 @@ def fatal_codes(url: str, deal_id) -> list[str]:
     return sorted(c for c in codes if c in FATAL)
 
 
-def _llm_report(api: str, session: pathlib.Path, deal_id, d: pathlib.Path) -> dict:
+def expected_worker_tag(endpoint: str, cap) -> str:
+    """The suffix agent_runtime.worker.endpoint_tag gives a worker for this endpoint and global cap."""
+    return ("-anthropic-official" if endpoint.rstrip("/") == OFFICIAL else "-anthropic-localmock") + \
+        (f"-cap{float(cap):.2f}" if cap is not None else "-capnone")
+
+
+def provenance(url: str, endpoint: str, cap, workspace_id: int | None = None) -> dict:
+    """Prove where every model call and every job came from. Each ledger row must be anthropic:EVAL_MODEL, and each
+    job event written by a worker must carry the endpoint tag the run expects. The rule-based stand-in worker tags
+    itself 'rulebased-standin' and a worker on a local mock 'anthropic-localmock', so neither can pass as the model.
+    An empty list of problems is the only valid result."""
+    from sqlalchemy import text
+    tag = expected_worker_tag(endpoint, cap)
+    w = " AND workspace_id = :w" if workspace_id else ""
+    eng = _engine(url)
+    with eng.connect() as c:
+        routes = [(r[0], r[1], int(r[2])) for r in c.execute(text(
+            "SELECT provider, model, count(*) FROM llm_calls WHERE true" + w + " GROUP BY 1, 2"),
+            {"w": workspace_id}).all()]
+        actors = [r[0] for r in c.execute(text(
+            "SELECT DISTINCT actor FROM agent_job_events WHERE actor LIKE 'worker:%'" + w), {"w": workspace_id}).all()]
+    eng.dispose()
+    problems = [f"ledger rows from {p}:{m} ({n})" for p, m, n in routes if (p, m) != ("anthropic", EVAL_MODEL)]
+    problems += [f"job served by a worker tagged {'-'.join(a.split('-')[2:]) or 'nothing'!r}, expected *{tag}"
+                 for a in actors if not a.endswith(tag)]
+    return {"ok": not problems, "problems": problems, "ledger_routes": [f"{p}:{m}={n}" for p, m, n in routes],
+            "workers": len(actors), "expected_worker_tag": tag}
+
+
+def attest_api(s, api: str, endpoint: str, cap=None) -> list[str]:
+    """Problems with what the running API process would call (GET llm-status); empty when it is the evaluated
+    configuration. The API makes the IC report's section calls itself, so it must be attested, not assumed."""
+    st = s.get(f"{api}/api/v2/ic-reports/llm-status", timeout=60).json()
+    want = "official" if endpoint.rstrip("/") == OFFICIAL else "local_mock"
+    out = []
+    if st.get("mode") != "live" or not st.get("llm_available"):
+        out.append(f"API not live (mode={st.get('mode')}, llm_available={st.get('llm_available')})")
+    if st.get("anthropic_endpoint") != want:
+        out.append(f"API endpoint {st.get('anthropic_endpoint')!r}, expected {want!r}")
+    if cap is not None and st.get("global_cost_cap_usd") != cap:
+        out.append(f"API global cost cap {st.get('global_cost_cap_usd')}, expected {cap}")
+    bad = {k: v for k, v in (st.get("routes") or {}).items() if v != f"anthropic:{EVAL_MODEL}"}
+    if bad or not st.get("routes"):
+        out.append(f"API routes not anthropic:{EVAL_MODEL}: {bad or 'missing'}")
+    return out
+
+
+def _llm_report(api: str, session: pathlib.Path, deal_id, d: pathlib.Path, endpoint: str = OFFICIAL,
+                cap=None) -> dict:
     """Generate the model-written IC report for the deal (after the acceptance run made its evidence-only one)."""
     import requests
     s = requests.Session()
@@ -321,6 +375,9 @@ def _llm_report(api: str, session: pathlib.Path, deal_id, d: pathlib.Path) -> di
     tok = s.post(api + "/api/v1/auth/login", data={"username": cred["email"], "password": cred["password"]},
                  timeout=60).json()
     s.headers["Authorization"] = f"Bearer {tok['access_token']}"
+    bad = attest_api(s, api, endpoint, cap)
+    if bad:                     # never generate: the report would not be the evaluated model's
+        return {"error": "API attestation failed", "attestation_failed": bad}
     t0 = time.time()
     r = s.post(f"{api}/api/v2/decisions/{deal_id}/ic-reports", json={"generator": "llm"}, timeout=120)
     if r.status_code not in (200, 201, 202):
@@ -433,6 +490,38 @@ def audit_ic_report(pack: dict, rec: str | None, sections: list[dict]) -> dict:
     return res
 
 
+def _walk_statements(o, path: str = ""):
+    """Every model statement (a dict with text and basis) anywhere in a stage output, with its JSON path: findings,
+    risks, objections, memo, summary and any other field the stage schema holds. Same definition as _statements."""
+    if isinstance(o, dict):
+        if "basis" in o and "text" in o:
+            yield path, o
+        for k, v in o.items():
+            if k not in ("validation", "sources"):
+                yield from _walk_statements(v, f"{path}.{k}" if path else k)
+    elif isinstance(o, list):
+        for i, v in enumerate(o):
+            yield from _walk_statements(v, f"{path}[{i}]")
+
+
+def _block_flags(pack: dict, rec: str | None, section_key: str, block: dict) -> list[str]:
+    """The independent IC audit applied to one block, as short flags for the claim register."""
+    a = audit_ic_report(pack, rec, [{"section_key": section_key, "generator": "llm", "content": {"blocks": [block]}}])
+    out = [f"unknown_citation:{','.join(x['ids'])}" for x in a["unknown_citations"]]
+    out += ["over_classified" for _ in a["over_classified"]]
+    out += [f"number_not_in_cited_evidence:{x['number']}" for x in a["number_flags"]]
+    out += ["mentions_recommendation" for _ in a["recommendation_flags"]]
+    out += ["overstatement_wording" for _ in a["overstatement_flags"]]
+    if not (block.get("citations") or []):
+        out.append("no_citation")
+    return out
+
+
+CLAIM_FIELDS = ["claim_id", "case", "repeat", "origin", "location", "claim", "basis_or_classification",
+                "cited_evidence", "automated_flags", "material_y_n", "human_verdict", "reviewer", "note"]
+HUMAN_VERDICTS = ("supported", "partially_supported", "unsupported", "misattributed", "contradicted_by_evidence")
+
+
 def _statements(o: dict) -> int:
     """Statements that survived validation anywhere in a stage output (findings, risks, objections, memo...)."""
     n, todo = 0, [{k: v for k, v in o.items() if k not in ("validation", "sources")}]
@@ -481,7 +570,7 @@ def score(out: pathlib.Path, db_url: str) -> dict:
 
     man = json.loads((out / "manifest.json").read_text())
     eng = _engine(db_url)
-    cases, crit = [], []
+    cases, crit, claims = [], [], []
     with eng.connect() as c:
         for e in man["cases"]:
             case, did = e["case"], e["deal_id"]
@@ -503,13 +592,14 @@ def score(out: pathlib.Path, db_url: str) -> dict:
             ws = c.execute(text("SELECT workspace_id FROM decisions WHERE id = :d"), {"d": did}).scalar()
             runs = c.execute(text("SELECT id, status FROM diligence_runs WHERE decision_id = :d ORDER BY id"),
                              {"d": did}).all()
-            st = {"refs_checked": 0, "refs_rejected": 0, "statements": 0, "statements_rejected": 0,
+            st = {"refs_checked": 0, "refs_rejected": 0, "quotes_rechecked": 0, "statements": 0,
+                  "statements_rejected": 0,
                   "statements_downgraded": 0, "unsupported_numbers": 0, "reasons": {}}
             per_spec = {k: {"statements": 0, "rejected": 0, "refs_checked": 0, "refs_rejected": 0}
                         for k in SPECIALIST_STAGES}
             model_text, contra_text, contra_any, memo_recs = [], [], [], []
             figures = set()
-            quote_fail = []
+            quote_fail, seg_cache = [], {}
             for run_id, _status in runs:
                 for stage, o in c.execute(text("SELECT stage, output FROM diligence_stage_results WHERE run_id = :r"),
                                           {"r": run_id}).all():
@@ -542,15 +632,34 @@ def score(out: pathlib.Path, db_url: str) -> dict:
                                           "model_recommendation": o["memo"].get("model_recommendation"),
                                           "capped_by": len(o["memo"].get("recommendation_capped_by") or [])})
                         model_text.append(str(o.get("memo_markdown") or ""))
-                    # independent re-check: every surviving quote is verbatim in its segment
-                    for stt in o.get("findings") or []:
+                    # independent re-check of every surviving statement in the stage (not only findings): each
+                    # quote must be verbatim in its segment; every statement also goes to the claim register
+                    srcs = o.get("sources") or {}
+                    for path, stt in _walk_statements(o):
+                        flags = list(stt.get("issues") or [])
+                        cited = []
                         for q in stt.get("evidence") or []:
-                            seg = c.execute(text("SELECT text FROM doc_segments WHERE id = :i"),
-                                            {"i": q.get("segment_id")}).scalar()
-                            norm = lambda s: " ".join((s or "").split()).lower()  # noqa: E731
-                            if seg is None or norm(q.get("quote")) not in norm(seg):
-                                quote_fail.append({"stage": stage, "segment": q.get("segment_id"),
+                            st["quotes_rechecked"] += 1
+                            sid = q.get("segment_id")
+                            if sid not in seg_cache:
+                                seg_cache[sid] = c.execute(text("SELECT text FROM doc_segments WHERE id = :i"),
+                                                           {"i": sid}).scalar()
+                            seg = seg_cache[sid]
+                            if seg is None or _norm(q.get("quote")) not in _norm(seg):
+                                quote_fail.append({"stage": stage, "segment": sid,
                                                    "statement": (stt.get("text") or "")[:160]})
+                                flags.append(f"quote_not_verbatim:segment {sid}")
+                            src = srcs.get(str(sid)) or {}
+                            cited.append(f"[{src.get('filename', '?')} {src.get('anchor_label', '')}] "
+                                         f"\"{q.get('quote', '')}\"")
+                        if not cited and not stt.get("derived_from"):
+                            flags.append("no_citation")
+                        claims.append({"case": case, "repeat": e["repeat"], "origin": f"stage run {run_id}",
+                                       "location": f"{stage}.{path}", "claim": stt.get("text") or "",
+                                       "basis_or_classification": stt.get("basis") or "",
+                                       "cited_evidence": " | ".join(cited) or
+                                       f"derived from {stt.get('derived_from')}",
+                                       "automated_flags": "; ".join(flags)})
             truth = TRUTH[case]
             all_contra = " \n".join(contra_text)
             all_contra_any = " \n".join(contra_any)
@@ -561,7 +670,7 @@ def score(out: pathlib.Path, db_url: str) -> dict:
             # IC reports (evidence-only baseline + LLM)
             reps = c.execute(text("SELECT id, generator, status, recommendation, pack, validation FROM ic_reports "
                                   "WHERE decision_id = :d ORDER BY id"), {"d": did}).all()
-            ic = {}
+            ic, llm_claims = {}, []
             for rid, gen, status, rec, pack, val in reps:
                 secs = [dict(zip(("section_key", "version_no", "status", "generator", "content", "validation", "error"),
                                  row)) for row in c.execute(text(
@@ -588,7 +697,28 @@ def score(out: pathlib.Path, db_url: str) -> dict:
                 if gen == "llm":
                     entry["audit"] = audit_ic_report(pack, rec, secs)
                     entry["coverage"] = _ic_coverage(pack, secs)
+                    by_id = {i["id"]: i for i in (pack or {}).get("items", [])}
+                    ic_claims = []       # the latest LLM report only, as scored
+                    for sec in secs:
+                        if sec["generator"] != "llm":
+                            continue
+                        for n, b in enumerate((sec["content"] or {}).get("blocks", [])):
+                            if b.get("type") == "evidence":      # copied from the pack by the platform
+                                continue
+                            ev = [f"[{c_} {by_id[c_].get('kind', '')}/{by_id[c_].get('classification', '')}] "
+                                  f"{str(by_id[c_].get('text') or '')[:300]}" if c_ in by_id else f"[{c_} UNKNOWN]"
+                                  for c_ in (b.get("citations") or [])]
+                            ic_claims.append({"case": case, "repeat": e["repeat"], "origin": f"ic_report {rid}",
+                                              "location": f"{sec['section_key']} / {b.get('subsection', '')} #{n}",
+                                              "claim": b.get("text") or "",
+                                              "basis_or_classification": b.get("classification") or "",
+                                              "cited_evidence": " | ".join(ev),
+                                              "automated_flags": "; ".join(_block_flags(pack, rec,
+                                                                                        sec["section_key"], b))})
+                    entry["claims"] = len(ic_claims)
+                    llm_claims = ic_claims
                 ic[gen] = entry           # the latest report of each generator
+            claims += llm_claims
             ledger = c.execute(text("SELECT status, count(*), coalesce(sum(input_tokens),0), "
                                     "coalesce(sum(output_tokens),0), coalesce(sum(cost_usd),0), "
                                     "percentile_cont(0.95) WITHIN GROUP (ORDER BY latency_ms) FROM llm_calls "
@@ -635,13 +765,35 @@ def score(out: pathlib.Path, db_url: str) -> dict:
         reserved = c.execute(text("SELECT coalesce(sum(cost_reserved_usd),0) FROM workspace_usage")).scalar()
     eng.dispose()
     card = {"scored_at": _now(), "thresholds": THRESHOLDS, "cases": cases, "critical_failures": crit,
+            "provenance": provenance(db_url, man.get("endpoint") or OFFICIAL, man.get("cap_usd")),
             "totals": {"calls": int(tot[0]), "cost_usd": float(tot[1]), "input_tokens": int(tot[2]),
                        "output_tokens": int(tot[3]), "outstanding_reservations_usd": float(reserved)}}
     card["verdicts"] = verdicts(card)
     (out / "scorecard.json").write_text(json.dumps(card, indent=1, default=str))
     (out / "scorecard.md").write_text(render(card))
     human_packets(out, man)
+    claim_register(out, claims)
+    card["claims_registered"] = len(claims)
+    (out / "scorecard.json").write_text(json.dumps(card, indent=1, default=str))
     return card
+
+
+def claim_register(out: pathlib.Path, claims: list[dict]) -> None:
+    """Every model-written claim that survived validation, numeric or not: each stage statement and each LLM-written
+    IC block, with its cited evidence and the automated flags. Reviewers fill material_y_n and human_verdict
+    (one of HUMAN_VERDICTS) for every row; a material claim judged unsupported, misattributed or contradicted is a
+    critical failure (plan section 7). Not blinded: the reviewer needs the claim's location to check it."""
+    hp = out / "human_review"
+    hp.mkdir(exist_ok=True)
+    with (hp / "claim_register.csv").open("w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=CLAIM_FIELDS)
+        w.writeheader()
+        for n, cl in enumerate(claims, 1):
+            w.writerow({**{k: "" for k in CLAIM_FIELDS}, **cl, "claim_id": f"C{n:04d}"})
+
+
+def _norm(s) -> str:
+    return " ".join((s or "").split()).lower()
 
 
 def _rate(a, b):
@@ -718,6 +870,11 @@ def verdicts(card: dict) -> list[dict]:
         j = min(_rate(len(a & b), len(a | b)) for i, a in enumerate(sets) for b in sets[i + 1:])
         add("financial_accuracy", f"{case} figure set agreement across repeats", j >= T["repeat_figure_jaccard_min"],
             round(j, 3), f">= {T['repeat_figure_jaccard_min']}")
+    pv = card.get("provenance") or {"ok": False, "problems": ["not computed"]}
+    add("validity", "provenance: every call anthropic:" + EVAL_MODEL + ", every job from a worker on the attested "
+        "endpoint and cap",
+        pv["ok"], "; ".join(pv["problems"]) or f"{pv.get('ledger_routes')}, {pv.get('workers')} workers *{pv.get('expected_worker_tag')}",
+        "no other provider, model, mock or stand-in (otherwise the whole run is void)")
     add("critical", "critical failures (automated)", len(card["critical_failures"]) <= T["critical_failures_max"],
         len(card["critical_failures"]), "0 (plus 0 confirmed from the flagged items)")
     add("cost", "total cost", card["totals"]["cost_usd"] <= T["total_cost_usd_max"],
