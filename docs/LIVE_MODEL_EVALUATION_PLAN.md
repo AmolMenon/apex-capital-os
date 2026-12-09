@@ -248,6 +248,7 @@ No live call was made for any of the checks below.
 | Request shape accepted by current models | `tests/support/mock_anthropic.py` returns 400 for everything Opus 5.5 rejects (sampling params, forced tools, disabled thinking, budget_tokens, unsupported schema keywords, open objects). All 78 real requests per pass were accepted |
 | Full-shape rehearsal of the approved scope, after the question 1–7 changes | 2 cases × 2 repeats, `--repeats 2`, cap USD 29.50, fresh `eval` database, real worker in live mode against the local mock, every proxy blackholed:<br>• 4 case runs completed, no stop;<br>• **156 mock requests = 156 ledger rows**, all `anthropic:claude-opus-5-5`, all succeeded, 0 outstanding reservations;<br>• API attestation passed before each of the 4 IC reports;<br>• every job event came from one worker tagged `anthropic-localmock-cap29.50`, so provenance passed;<br>• 692 claims registered: per case run 98 (Brightleaf) or 90 (Tarangi) quotes re-checked, and 61 IC blocks;<br>• 0 critical failures; 51/57 automated passes (the misses are the stand-in properties described in the next row, repeated in both repeats);<br>• no outbound connection attempt, and the mock key appeared in no log |
 | Ambiguous calls are charged, end to end | An aborted first attempt of the rehearsal above had a broken mock that dropped every connection. 15 calls were charged USD 4.25 in total (about USD 0.28 each, their full reservations), although nothing was spent. The run was discarded and the database recreated |
+| Workspace pin, end to end | One Brightleaf case against the mock, which sends an `anthropic-workspace-id` header:<br>• **pin correct:** 39 calls, all succeeded; worker tagged `...-cap29.50-ws<pin>`;<br>• **pin wrong:** exactly 1 request left the machine and was charged at its reservation (USD 0.28). The other 20 attempts were refused locally at no charge, and the runner stopped with `LLM_PROVIDER_WORKSPACE_MISMATCH` |
 | Scorer works and discriminates | Scoring the faithful mock produced 0 critical failures and 25/28 automated passes. The 3 misses are real properties of the scripted stand-in: it plants unsupported numbers and cites only one item per subsection. Rehearsal scoring also corrected four metric definitions (statement denominator, platform-linked citations, evidenced-subsection coverage, distinct contradictions), all before any live data and without changing a threshold |
 
 ## 9. Expected failure modes
@@ -267,6 +268,8 @@ No live call was made for any of the checks below.
 | Unreproducible figures across repeats | Low–medium | Jaccard threshold |
 | Cost above plan (more thinking than assumed) | Medium | Runner stops before a case that might not fit; hard cap |
 | Provider rejects the request (contract drift since the skill reference) | Low | First call fails, `LLM_INVALID_REQUEST`. The runner stops after the case at a cost of about one call. A rerun needs a fix and new approval |
+| Provider-side spend limit reached | Only if the platform cap failed, or the workspace had other spend | Rejected before processing (HTTP 400), not billed, `LLM_PROVIDER_SPEND_LIMIT_REACHED`: the run stops |
+| Key belongs to another workspace than the one recorded | Setup error | The first response shows it: one call possibly billed there, then that process sends nothing more (`LLM_PROVIDER_WORKSPACE_MISMATCH`): the run stops |
 | Platform defect found only with a real model | Possible | Reported. Fixed offline. A further live run needs new approval |
 
 ## 10. Preflight checklist and run procedure
@@ -284,13 +287,22 @@ otherwise. It checks:
 - no OpenAI, Gemini or Apify credentials, Apify budget 0;
 - APP_ENV development or test;
 - dedicated database whose name contains "eval", with ledger spend under the cap;
-- an approval file whose `max_usd` is ≤ 30 and ≥ the cap, for this model.
+- an approval file whose `max_usd` is ≤ 30 and ≥ the cap, for this model;
+- `ANTHROPIC_EXPECTED_WORKSPACE_ID` set (the dedicated Console workspace);
+- the approval file's `provider_spend_limit` record, with these fields:
+  - the same workspace id;
+  - a monthly limit > 0 and ≤ USD 30;
+  - dedicated workspace and key-in-workspace both confirmed;
+  - who verified it and when (section 13);
+- at least 12 hours before 00:00 UTC on the 1st of a month, when provider monthly limits reset.
 
 During the run, the runner also checks the processes it does not own:
 - before each model-written IC report, the API's `llm-status` attestation: live mode, official endpoint, all five
-  routes `anthropic:claude-opus-5-5`, global cap equal to the runner's;
+  routes `anthropic:claude-opus-5-5`, global cap equal to the runner's, the same workspace pin;
 - after each case, provenance of the whole evaluation database: every ledger row `anthropic:claude-opus-5-5`, and
-  every job event written by a worker tagged `anthropic-official-cap29.50`.
+  every job event written by a worker tagged `anthropic-official-cap29.50-ws<pin>`;
+- the provider's own answers. A spend-limit rejection (`LLM_PROVIDER_SPEND_LIMIT_REACHED`) or a response billed
+  outside the pinned workspace (`LLM_PROVIDER_WORKSPACE_MISMATCH`) is fatal.
 
 Either failing stops the run.
 
@@ -298,10 +310,19 @@ Procedure (once approved):
 
 1. Create `apex_eval_live_test` (fresh), provision it, start API and worker (`agent_runtime.worker`) with the
    evaluation environment. The key is supplied through the environment's secret mechanism and is never printed.
-2. Write the approval file outside the repository: `{"approved_by", "approved_at", "max_usd": 30,
-   "model": "claude-opus-5-5", "scope": "2 synthetic cases x 2 repeats"}`.
+2. You configure the provider-side limit (section 13). Then write the approval file outside the repository:
+   ```json
+   {"approved_by": "...", "approved_at": "...", "max_usd": 30, "model": "claude-opus-5-5",
+    "scope": "2 synthetic cases x 2 repeats",
+    "provider_spend_limit": {"workspace_id": "wrkspc_...", "monthly_limit_usd": 30,
+                             "dedicated_workspace": true, "key_in_workspace": true,
+                             "verified_by": "...", "verified_at": "..."}}
+   ```
 3. `preflight`, then `run --repeats 2 --case-reserve-usd 10 --out <dir outside the repo>`.
-4. `score --out <dir>`. Then human review of the blind packets and flagged items, and the final verdict.
+4. `score --out <dir>`. Then the human review, following [LIVE_EVAL_HUMAN_REVIEW.md](LIVE_EVAL_HUMAN_REVIEW.md),
+   and the final verdict.
+5. Reconcile: the Console's usage and cost for the dedicated workspace must match the ledger's call count and
+   cost. The Usage and Cost data can take up to 24 hours to settle.
 
 **What is logged:** the ledger (purpose, attempt, status, tokens, cost, latency) and gateway log lines with codes
 and token counts. Prompts, responses and keys are never logged.
@@ -384,10 +405,8 @@ The bound rests on five assumptions:
 4. The price table says 4 / 20; preflight checks this.
 5. Every model call goes through the platform.
 
-Nothing in the platform can bound spend by someone else using the same API key. **Recommended, as your own action
-outside the platform:** issue a dedicated key for this evaluation, in a separate Anthropic Console workspace with a
-spend limit of USD 30 if your organisation offers workspace limits. That gives an independent hard stop on
-Anthropic's side, and the Console usage for that key reconciles against the ledger after the run.
+Nothing in the platform can bound spend by someone else using the same API key. That is why the provider-side
+workspace limit is now **required**, not just recommended (section 13).
 
 ### Q3. Confidentiality of cases, documents, derived data and prompts
 
@@ -519,7 +538,8 @@ style.
 | Automated metrics pass, human criteria fail (or the reverse) | Both are required for a pass (section 5.4); both results are reported, neither overrides the other |
 
 No threshold is adjusted after results are seen. Agreement between reviewers is reported: exact and within-one on
-scores, percent agreement on claims.
+scores, percent agreement on claims. The full checklist, the rubric anchors, the claim verdict definitions and the
+sole-reviewer procedure are in [LIVE_EVAL_HUMAN_REVIEW.md](LIVE_EVAL_HUMAN_REVIEW.md).
 
 ### Q7. Can a live evaluation silently fall back to the scripted provider or the mock?
 
@@ -552,21 +572,113 @@ No. These defences now exist:
 The full-shape offline rehearsal (section 8) exercised the new attestation and provenance path end to end: 156 of 156 ledger rows were `anthropic:claude-opus-5-5`, and every job came from the tagged worker. Scoring the
 first rehearsal's database, whose workers predate tagging, correctly reports it as void.
 
-## 12. Approval sheet
+## 12. Second round of questions
+
+### Is Anthropic's workspace spend limit a genuine, enforceable ceiling?
+
+**Enforced: yes, documented. Exact to the cent: not documented.** From Anthropic's documentation, read 9 December
+2026 (the API rate-limits page and the workspaces page on platform.claude.com):
+
+- A Console workspace can have its own monthly spend limit: Console, **Spend limits**, **Workspace limits**,
+  choose the workspace, **Set limit**, then **Monthly spend limit**. Workspace limits can only be lower than the
+  organisation's. "Organization-wide limits always apply, even if workspace limits add up to more."
+- When it is reached: "requests return HTTP 400 with error type invalid_request_error. The message starts with
+  ... You have reached your specified workspace API usage limits ... and states when access resumes."
+- The tier's own monthly cap, separately, returns HTTP 429 with `error_code` `enforced_spend_limit_reached`.
+
+**What the documentation does not say:**
+- how quickly spend is counted against the limit, so whether in-flight or near-simultaneous requests can overshoot
+  it;
+- the minimum limit or its step;
+- which Console role can set it;
+- the reset time for a limit you set yourself (the tier cap resets at 00:00 UTC on the 1st);
+- any API that reads a configured workspace spend limit. For Console organisations there is none: the Spend Limits
+  API is for Enterprise organisations and covers users only.
+
+**Conclusion.** The provider limit is a real, independent backstop that rejects requests once reached. It is not
+proven exact, and its value can only be verified by a person looking at the Console. So it is not the primary
+control: the platform's USD 29.50 reserve-before-send cap is. The two together mean:
+- spend outside the platform (another person or process using the key) is still stopped by Anthropic;
+- a platform failure is still stopped by Anthropic, within the provider's undocumented accounting lag.
+
+Usage and cost per workspace and per key can be read afterwards: in the Console, or through the Usage and Cost
+Analytics API (Admin key, data typically within 4 hours, up to 24 hours).
+
+### Does the evaluation stop if the provider-side protection cannot be verified?
+
+Yes. Each of these is enforced in code and tested, so none depends on someone remembering to check:
+
+| Cannot be verified | What happens |
+|---|---|
+| No recorded attestation of the Console setting | `preflight` fails (`provider-side spend limit attested`) and `run` does not start |
+| The record is incomplete or wrong (limit > USD 30, not a dedicated workspace, key not confirmed in it, no verifier or date, workspace id differs from the pinned one) | `preflight` fails |
+| The workspace is not pinned (`ANTHROPIC_EXPECTED_WORKSPACE_ID` unset) | `preflight` fails |
+| Within 12 hours of a UTC month boundary (provider limits reset there) | `preflight` fails |
+| The API or a worker was started without the same pin | API attestation (before each IC report) or provenance (after each case) fails: the run stops and is void |
+| A response is not counted against the pinned workspace (other id, or no `anthropic-workspace-id` header) | That process sends nothing more; the call is charged at its reservation; the job fails `LLM_PROVIDER_WORKSPACE_MISMATCH`; the run stops |
+| The provider limit is reached | HTTP 400 is mapped to `LLM_PROVIDER_SPEND_LIMIT_REACHED`: not retried, not charged, fatal, the run stops |
+
+There is one limit to this. The configured limit value is attested by you from the Console, because no API reads
+it. The code can prove which workspace each call was billed to; it cannot read the limit's value.
+
+**Fixed while doing this.** The error parser assumed `error.details` is a list (the Gemini format). Anthropic's
+spend-cap 429 carries an object there, so the parser would have crashed instead of stopping cleanly.
+
+### Is the 692-claim review practical with you as the sole reviewer?
+
+Yes: about a working day, 9–10 hours over 3–4 sittings of about 90 minutes. The breakdown is in
+[LIVE_EVAL_HUMAN_REVIEW.md](LIVE_EVAL_HUMAN_REVIEW.md) section 5. To make it workable without dropping any claim,
+the register now has two more columns:
+- `priority`: A rows, about two thirds, are flagged claims and the places where investment conclusions form; they
+  are reviewed first;
+- `duplicate_of`: points to an earlier row with identical text and evidence, typically from the other repeat, so
+  its verdict can be copied.
+
+Every claim still gets a verdict.
+
+With one reviewer:
+- the human part of the verdict is labelled single-reviewer, as section 5.3 already states;
+- agreement is measured intra-rater, on a seeded 10% second pass done at least 24 hours later
+  (`recheck_sample.csv`);
+- no threshold changes.
+
+## 13. Configuring the provider-side limit (your actions, before approval)
+
+These are done by you in the Anthropic Console. I do not do them, and they make no model call.
+
+1. **Create a workspace** dedicated to this evaluation, for example `apex-live-eval-2026-12`. It must have no other
+   keys and no other use.
+2. **Set the limit:** Spend limits, Workspace limits, select that workspace, Set limit, Monthly spend limit:
+   **USD 30**. Lower is fine; the run then stops earlier.
+3. **Create an API key in that workspace.** Supply it to the evaluation environment as a secret. It is never
+   pasted into chat or printed.
+4. **Note the workspace id** (`wrkspc_...`). It is set as `ANTHROPIC_EXPECTED_WORKSPACE_ID` on the API and the
+   worker, and recorded in the approval file.
+5. **Check** that the workspace shows USD 0 spend this month, and that the organisation's own limit is not below
+   the run's needs.
+6. **Record** it in the approval file's `provider_spend_limit` block (section 10): your name, the date, the limit
+   and the workspace id.
+7. **Run on a day that is not the last day of a month.** Preflight refuses within 12 hours of the boundary.
+
+The first call of the run then proves the link between key and workspace: the response's `anthropic-workspace-id`
+must equal the pinned id. If it does not, everything stops after that one call.
+
+## 14. Approval sheet
 
 | Item | Value |
 |---|---|
 | Action | Execute the first live model evaluation, once |
 | Provider | Anthropic, `api.anthropic.com` only. No other external service, no Apify, no other model provider |
+| Key and workspace | A dedicated key in a dedicated Console workspace with a **USD 30 monthly spend limit**, configured and attested by you (section 13); every response must be billed to that workspace |
 | Model | `claude-opus-5-5` for all five purposes; effort medium; max 12,000 output tokens per call (thinking included); 240 s timeout; ≤ 2 retries per call |
 | Data | Only the fictional Brightleaf Oat Co. and Tarangi Millet Foods data rooms and the platform's derivations. No DSGCP, real-company or personal data |
 | Scope | 2 cases × 2 repeats = 4 end-to-end case runs; each has 2 diligence runs (20 calls) and 1 model-written IC report (19 calls) |
 | Calls | 156 planned (Deal 16, Financial 24, Market 16, Investment Analyst 24, IC sections 76), plus repairs and retries, all ledgered |
 | Expected cost | USD 18–20 (range USD 10–20) at USD 4 / 20 per MTok |
-| Cost ceiling | **USD 30 authorised; USD 29.50 enforced** by a global cap reserved before every call; ambiguous calls charged at their upper bound |
-| Environment | Fresh `apex_eval_live_test` database; APP_ENV development; API and worker started with the evaluation environment; key supplied as a secret and never printed. Recommended: a dedicated key in a Console workspace with a USD 30 spend limit |
-| Starts only if | `preflight` passes all checks (section 10), including the approval file with `max_usd` 30 for this model |
-| Stop conditions | Before a case if < USD 10 remains under the cap. After a case on an auth, invalid-request, quota, configuration, budget or cap error. On API attestation failure. On a provenance mismatch. When the cap refuses a call |
-| Expected outputs | Outside the repository: manifest, raw API responses, exports, `scorecard.json` and `scorecard.md`, blind packets with scoring sheet, claim register, review key. In the evaluation database: validated stages, specialists, IC reports, ledger. Afterwards, for your review before any commit: an aggregate results report in `docs/` with scores, costs and findings, and no payloads |
+| Cost ceiling | **USD 30 authorised.** USD 29.50 enforced by the platform, reserved before every call, with ambiguous calls charged at their upper bound. USD 30 enforced independently by Anthropic on the workspace |
+| Starts only if | `preflight` passes every check (section 10). That includes the approval file, the provider-limit attestation, the workspace pin, a fresh `eval` database, and not within 12 h of a month boundary |
+| Stop conditions | <ul><li>before a case if < USD 10 remains under the cap;</li><li>after a case with an auth, invalid-request, quota, configuration, budget or cap error;</li><li>provider spend limit reached;</li><li>a response billed outside the pinned workspace;</li><li>a failed API attestation;</li><li>a provenance mismatch;</li><li>the cap refuses a call.</li></ul> |
+| Expected outputs | <ul><li>outside the repository: manifest, raw API responses, exports, `scorecard.json` and `scorecard.md`, blind packets, scoring sheet, claim register, re-check sample, review key;</li><li>in the evaluation database: validated stages, specialists, IC reports, ledger;</li><li>afterwards: Console reconciliation, then an aggregate results report in `docs/` for your review before any commit.</li></ul> |
+| Human review | [LIVE_EVAL_HUMAN_REVIEW.md](LIVE_EVAL_HUMAN_REVIEW.md), with you as the reviewer (single-reviewer label) unless a second reviewer is named |
 | Verdict | Pass only with 0 critical failures, all platform guarantees, all automated thresholds, and the human criteria. Void on any provenance failure |
 | Not included | Any push, merge, release, deployment, production activation, Apify run, real-company or DSGCP data, or a second live run |
