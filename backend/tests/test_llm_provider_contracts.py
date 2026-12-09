@@ -111,6 +111,39 @@ def test_anthropic_cache_tokens_are_counted_conservatively():
     assert AnthropicProvider(KEY, http=FakeHTTP(FakeHTTPResponse(200, plain))).call(_call()).input_tokens == 100
 
 
+@pytest.mark.parametrize("status, message, extra", [
+    (400, "You have reached your specified workspace API usage limits. You will regain access on 2027-01-01.", {}),
+    (400, "You have reached your specified API usage limits. You will regain access on 2027-01-01.", {}),
+    (429, "Monthly spend cap reached", {"details": {"error_code": "enforced_spend_limit_reached"}}),
+])
+def test_anthropic_provider_spend_limits_are_their_own_fatal_error(status, message, extra):
+    from llm_gateway.errors import LLMProviderSpendLimit
+
+    body = {"type": "error", "error": {"type": "x", "message": message, **extra}}
+    with pytest.raises(LLMProviderSpendLimit) as e:
+        AnthropicProvider(KEY, http=FakeHTTP(FakeHTTPResponse(status, body))).call(_call())
+    assert e.value.code == "LLM_PROVIDER_SPEND_LIMIT_REACHED" and not e.value.retryable
+    assert not e.value.billing_unknown                                     # refused before processing
+
+
+def test_anthropic_workspace_pin():
+    from llm_gateway.errors import LLMProviderWorkspaceMismatch
+
+    ok = FakeHTTPResponse(200, SUCCESS["anthropic"], headers={"Anthropic-Workspace-Id": "wrkspc_eval"})
+    assert AnthropicProvider(KEY, http=FakeHTTP(ok), expected_workspace="wrkspc_eval").call(_call()).text
+    assert AnthropicProvider(KEY, http=FakeHTTP(ok)).call(_call()).text            # unpinned: header not needed
+    for headers in ({"anthropic-workspace-id": "wrkspc_other"}, {}):
+        http = FakeHTTP(FakeHTTPResponse(200, SUCCESS["anthropic"], headers=headers),
+                        FakeHTTPResponse(200, SUCCESS["anthropic"], headers={"anthropic-workspace-id": "wrkspc_eval"}))
+        p = AnthropicProvider(KEY, http=http, expected_workspace="wrkspc_eval")
+        with pytest.raises(LLMProviderWorkspaceMismatch) as e:
+            p.call(_call())
+        assert e.value.billing_unknown and not e.value.retryable           # it may have been billed elsewhere
+        with pytest.raises(LLMProviderWorkspaceMismatch):
+            p.call(_call())                                                # latched: nothing more is sent
+        assert len(http.requests) == 1
+
+
 def test_openai_uses_json_schema_response_format():
     http = FakeHTTP(FakeHTTPResponse(200, SUCCESS["openai"]))
     OpenAIProvider(KEY, http=http).call(_call())

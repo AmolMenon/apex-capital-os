@@ -209,7 +209,8 @@ def build_gateway(settings=None, *, http=None, recorder: Optional[Recorder] = No
         if name == "anthropic":
             providers[name] = cls(cfg.api_key(name, settings), http=http,
                                   base_url=getattr(settings, "ANTHROPIC_BASE_URL", None),
-                                  effort=getattr(settings, "LLM_EFFORT", None))
+                                  effort=getattr(settings, "LLM_EFFORT", None),
+                                  expected_workspace=getattr(settings, "ANTHROPIC_EXPECTED_WORKSPACE_ID", None))
         else:
             providers[name] = cls(cfg.api_key(name, settings), http=http)
     return LLMGateway(providers, settings, recorder=recorder, **kw)

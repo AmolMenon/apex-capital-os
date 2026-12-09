@@ -13,7 +13,8 @@ from typing import Any, Optional
 import requests
 
 from llm_gateway.errors import (
-    LLMAuthError, LLMGatewayError, LLMInvalidRequest, LLMQuotaExceeded, LLMRateLimited, LLMTimeout, LLMUnavailable,
+    LLMAuthError, LLMGatewayError, LLMInvalidRequest, LLMProviderSpendLimit, LLMQuotaExceeded, LLMRateLimited,
+    LLMTimeout, LLMUnavailable,
 )
 
 
@@ -51,7 +52,8 @@ class Provider(abc.ABC):
     def call(self, c: ProviderCall) -> ProviderResponse: ...
 
     # ------------------------------------------------------------------ shared
-    def _post(self, url: str, headers: dict, body: dict, timeout_s: float) -> dict:
+    def _post(self, url: str, headers: dict, body: dict, timeout_s: float, *, with_headers: bool = False):
+        """The parsed JSON body; with_headers=True returns (body, response headers with lower-case names)."""
         try:
             resp = self._http.post(url, headers=headers, json=body, timeout=timeout_s)
         except requests.Timeout:
@@ -62,10 +64,13 @@ class Provider(abc.ABC):
         if resp.status_code >= 400:
             raise self._map_error(resp)
         try:
-            return resp.json()
+            data = resp.json()
         except ValueError:
             raise LLMUnavailable(f"{self.name} returned a non-JSON response", provider=self.name,
                                  billing_unknown=True) from None
+        if with_headers:
+            return data, {str(k).lower(): v for k, v in (getattr(resp, "headers", None) or {}).items()}
+        return data
 
     def _map_error(self, resp) -> LLMGatewayError:
         status = resp.status_code
@@ -76,6 +81,8 @@ class Provider(abc.ABC):
         text = str(body).lower()
         retry_after = _retry_after(resp, body)
         msg = f"{self.name} HTTP {status}"
+        if self._is_spend_limit(status, text):
+            return LLMProviderSpendLimit(msg, provider=self.name)
         if status in (401, 403):
             return LLMAuthError(msg, provider=self.name)
         if status == 429:
@@ -93,6 +100,9 @@ class Provider(abc.ABC):
     def _is_quota(self, body_text: str) -> bool:
         return False
 
+    def _is_spend_limit(self, status: int, body_text: str) -> bool:
+        return False
+
 
 def _retry_after(resp, body) -> Optional[float]:
     header = (getattr(resp, "headers", None) or {}).get("retry-after") or \
@@ -103,7 +113,10 @@ def _retry_after(resp, body) -> Optional[float]:
         except ValueError:
             pass
     # Google RPC RetryInfo (ported from services/llm_provider.py)
-    for detail in ((body or {}).get("error") or {}).get("details", []) if isinstance(body, dict) else []:
+    details = ((body.get("error") or {}).get("details") if isinstance(body, dict) else None) or []
+    for detail in details if isinstance(details, list) else []:      # Gemini: a list; Anthropic: an object
+        if not isinstance(detail, dict):
+            continue
         if detail.get("@type", "").endswith("google.rpc.RetryInfo"):
             m = re.match(r"^([\d.]+)s$", str(detail.get("retryDelay", "")))
             if m:

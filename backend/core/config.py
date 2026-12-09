@@ -164,6 +164,9 @@ class Settings(BaseSettings):
     # None or https://api.anthropic.com = the real API. Anything else is accepted only outside staging/production and
     # only for a local mock of the Messages API (offline rehearsal); see validate_llm_routing.
     ANTHROPIC_BASE_URL: Optional[str] = None
+    # Live evaluation: the Anthropic Console workspace the key belongs to, the one carrying the provider-side spend
+    # limit. When set, every response must carry this id in its anthropic-workspace-id header, or the adapter stops.
+    ANTHROPIC_EXPECTED_WORKSPACE_ID: Optional[str] = None
 
     LOG_LEVEL: str = "INFO"
 

@@ -113,7 +113,7 @@ def _attestation() -> dict:
     provider:model per purpose and the global cap. The live-evaluation runner checks it before every case, so a
     process left on a local mock or another model cannot be mistaken for the evaluated one."""
     from llm_gateway import config as cfg
-    from llm_gateway.providers.anthropic import DEFAULT_BASE_URL
+    from llm_gateway.providers.anthropic import DEFAULT_BASE_URL, workspace_fingerprint
 
     base = (getattr(settings, "ANTHROPIC_BASE_URL", None) or DEFAULT_BASE_URL).rstrip("/")
     routes = {}
@@ -124,7 +124,8 @@ def _attestation() -> dict:
         except Exception as e:                       # reported, never raised
             routes[p] = f"unresolved:{type(e).__name__}"
     return {"anthropic_endpoint": "official" if base == DEFAULT_BASE_URL.rstrip("/") else "local_mock",
-            "routes": routes, "global_cost_cap_usd": settings.LLM_GLOBAL_COST_CAP_USD}
+            "routes": routes, "global_cost_cap_usd": settings.LLM_GLOBAL_COST_CAP_USD,
+            "anthropic_workspace_pin": workspace_fingerprint(getattr(settings, "ANTHROPIC_EXPECTED_WORKSPACE_ID", None))}
 
 
 class GenerateRequest(BaseModel):

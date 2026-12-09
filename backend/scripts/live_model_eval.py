@@ -203,12 +203,59 @@ def preflight(settings, *, allow_local_mock: bool, approval: pathlib.Path | None
     spent = ledger_total(url)
     add("ledger spend within cap", cap is not None and spent["cost_used_usd"] + spent["cost_reserved_usd"] < cap,
         f"used {spent['cost_used_usd']:.4f}, reserved {spent['cost_reserved_usd']:.4f}, ledger rows {spent['rows']}")
+    ws = getattr(settings, "ANTHROPIC_EXPECTED_WORKSPACE_ID", None)
+    add("provider workspace pinned", bool(ws) or local,
+        "ANTHROPIC_EXPECTED_WORKSPACE_ID set: every response must be billed to that workspace" if ws else
+        ("not pinned (local mock)" if local else "ANTHROPIC_EXPECTED_WORKSPACE_ID missing: the provider-side spend "
+                                                 "limit cannot be tied to this run"))
+    hrs = _hours_to_month_end()
+    add("not near a UTC month boundary", hrs >= MONTH_EDGE_HOURS,
+        f"{hrs:.1f} h to 00:00 UTC on the 1st (provider monthly limits reset there; need >= {MONTH_EDGE_HOURS} h)")
     if local:
         add("approval record", True, "not needed for a local-mock rehearsal")
     else:
         ok, detail = _approval_ok(approval, cap)
         add("approval record", ok, detail)
+        ok, detail = _provider_limit_ok(approval, ws, cap)
+        add("provider-side spend limit attested", ok, detail)
     return {"ready": all(x["status"] == "PASS" for x in rows), "checks": rows, "endpoint_local": local}
+
+
+MONTH_EDGE_HOURS = 12
+
+
+def _hours_to_month_end(now: float | None = None) -> float:
+    import datetime as dt
+    t = dt.datetime.fromtimestamp(now if now is not None else time.time(), dt.timezone.utc)
+    nxt = dt.datetime(t.year + (t.month == 12), t.month % 12 + 1, 1, tzinfo=dt.timezone.utc)
+    return (nxt - t).total_seconds() / 3600
+
+
+def _provider_limit_ok(path: pathlib.Path | None, ws: str | None, cap) -> tuple[bool, str]:
+    """The approver's record of the provider-side limit, read from the Console (no API reads it for Console
+    organisations): {"provider_spend_limit": {"workspace_id", "monthly_limit_usd", "dedicated_workspace": true,
+    "key_in_workspace": true, "verified_by", "verified_at"}}. Without it the run does not start."""
+    try:
+        a = json.loads(path.read_text()) if path and path.exists() else {}
+    except ValueError:
+        a = {}
+    p = a.get("provider_spend_limit") or {}
+    if not p:
+        return False, "approval file has no provider_spend_limit record: provider-side protection is unverified"
+    if not ws or p.get("workspace_id") != ws:
+        return False, "provider_spend_limit.workspace_id does not equal ANTHROPIC_EXPECTED_WORKSPACE_ID"
+    try:
+        lim = float(p.get("monthly_limit_usd"))
+    except (TypeError, ValueError):
+        return False, "provider_spend_limit.monthly_limit_usd missing"
+    if not 0 < lim <= MAX_APPROVED_USD:
+        return False, f"provider monthly limit USD {lim} must be > 0 and <= USD {MAX_APPROVED_USD}"
+    if p.get("dedicated_workspace") is not True or p.get("key_in_workspace") is not True:
+        return False, "provider_spend_limit must confirm a dedicated workspace and that the key belongs to it"
+    if not p.get("verified_by") or not p.get("verified_at"):
+        return False, "provider_spend_limit lacks verified_by / verified_at"
+    return True, f"workspace limit USD {lim}/month, verified {p['verified_at']} (enforced by the provider; " \
+                 f"the USD {cap} cap stays the primary control)"
 
 
 def _approval_ok(path: pathlib.Path | None, cap) -> tuple[bool, str]:
@@ -257,7 +304,8 @@ def run_cases(api: str, out: pathlib.Path, repeats: int, case_reserve_usd: float
 
     cap = settings.LLM_GLOBAL_COST_CAP_USD
     manifest = {"started_at": _now(), "api": api, "model": EVAL_MODEL, "cap_usd": cap,
-                "endpoint": (settings.ANTHROPIC_BASE_URL or OFFICIAL), "repeats": repeats, "cases": []}
+                "endpoint": (settings.ANTHROPIC_BASE_URL or OFFICIAL), "repeats": repeats, "cases": [],
+                "workspace_pin": _ws_pin(settings)}
     mods = {"brightleaf": E, "tarangi": I}
     stopped = None
     for rep in range(1, repeats + 1):
@@ -278,14 +326,14 @@ def run_cases(api: str, out: pathlib.Path, repeats: int, case_reserve_usd: float
             entry = {"case": case, "repeat": rep, "dir": str(d), "deal_id": a.ctx.get("deal"),
                      "seconds_acceptance": round(time.time() - t0, 1), "steps": a.steps}
             ep = manifest["endpoint"]
-            entry["llm_report"] = _llm_report(api, session, entry["deal_id"], d, ep, cap) if entry["deal_id"] else None
+            entry["llm_report"] = _llm_report(api, session, entry["deal_id"], d, ep, cap, manifest["workspace_pin"]) if entry["deal_id"] else None
             (d / "acceptance_results.json").write_text(json.dumps({"steps": a.steps}, indent=1, default=str))
             manifest["cases"].append({k: v for k, v in entry.items() if k != "steps"})
             (out / "manifest.json").write_text(json.dumps(manifest, indent=1, default=str))
             fatal = fatal_codes(settings.DATABASE_URL, entry["deal_id"]) if entry["deal_id"] else []
             if (entry["llm_report"] or {}).get("attestation_failed"):
                 fatal.append("API_ATTESTATION_FAILED")
-            pv = provenance(settings.DATABASE_URL, ep, cap)       # whole evaluation database, after every case
+            pv = provenance(settings.DATABASE_URL, ep, cap, ws_pin=manifest["workspace_pin"])       # whole evaluation database, after every case
             if not pv["ok"]:
                 fatal.append("PROVENANCE: " + "; ".join(pv["problems"]))
             if fatal:      # a configuration or contract fault repeats in every later case: stop, inspect, re-approve
@@ -301,8 +349,13 @@ def run_cases(api: str, out: pathlib.Path, repeats: int, case_reserve_usd: float
     return manifest
 
 
-FATAL = ("LLM_AUTH_FAILED", "LLM_INVALID_REQUEST", "LLM_NOT_CONFIGURED", "LLM_QUOTA_EXCEEDED",
-         "LLM_BUDGET_EXCEEDED", "LLM_BUDGET_PRICING_UNKNOWN", "LLM_GLOBAL_COST_CAP_EXCEEDED")
+def _ws_pin(settings) -> str:
+    from llm_gateway.providers.anthropic import workspace_fingerprint
+    return workspace_fingerprint(getattr(settings, "ANTHROPIC_EXPECTED_WORKSPACE_ID", None))
+
+
+FATAL = ("LLM_PROVIDER_SPEND_LIMIT_REACHED", "LLM_PROVIDER_WORKSPACE_MISMATCH", "LLM_AUTH_FAILED",
+         "LLM_INVALID_REQUEST", "LLM_NOT_CONFIGURED", "LLM_QUOTA_EXCEEDED", "LLM_BUDGET_EXCEEDED", "LLM_BUDGET_PRICING_UNKNOWN", "LLM_GLOBAL_COST_CAP_EXCEEDED")
 
 
 def fatal_codes(url: str, deal_id) -> list[str]:
@@ -319,19 +372,19 @@ def fatal_codes(url: str, deal_id) -> list[str]:
     return sorted(c for c in codes if c in FATAL)
 
 
-def expected_worker_tag(endpoint: str, cap) -> str:
-    """The suffix agent_runtime.worker.endpoint_tag gives a worker for this endpoint and global cap."""
+def expected_worker_tag(endpoint: str, cap, ws_pin: str = "none") -> str:
+    """The suffix agent_runtime.worker.endpoint_tag gives a worker for this endpoint, global cap and workspace pin."""
     return ("-anthropic-official" if endpoint.rstrip("/") == OFFICIAL else "-anthropic-localmock") + \
-        (f"-cap{float(cap):.2f}" if cap is not None else "-capnone")
+        (f"-cap{float(cap):.2f}" if cap is not None else "-capnone") + f"-ws{ws_pin}"
 
 
-def provenance(url: str, endpoint: str, cap, workspace_id: int | None = None) -> dict:
+def provenance(url: str, endpoint: str, cap, workspace_id: int | None = None, ws_pin: str = "none") -> dict:
     """Prove where every model call and every job came from. Each ledger row must be anthropic:EVAL_MODEL, and each
     job event written by a worker must carry the endpoint tag the run expects. The rule-based stand-in worker tags
     itself 'rulebased-standin' and a worker on a local mock 'anthropic-localmock', so neither can pass as the model.
     An empty list of problems is the only valid result."""
     from sqlalchemy import text
-    tag = expected_worker_tag(endpoint, cap)
+    tag = expected_worker_tag(endpoint, cap, ws_pin)
     w = " AND workspace_id = :w" if workspace_id else ""
     eng = _engine(url)
     with eng.connect() as c:
@@ -348,7 +401,7 @@ def provenance(url: str, endpoint: str, cap, workspace_id: int | None = None) ->
             "workers": len(actors), "expected_worker_tag": tag}
 
 
-def attest_api(s, api: str, endpoint: str, cap=None) -> list[str]:
+def attest_api(s, api: str, endpoint: str, cap=None, ws_pin: str | None = None) -> list[str]:
     """Problems with what the running API process would call (GET llm-status); empty when it is the evaluated
     configuration. The API makes the IC report's section calls itself, so it must be attested, not assumed."""
     st = s.get(f"{api}/api/v2/ic-reports/llm-status", timeout=60).json()
@@ -358,6 +411,8 @@ def attest_api(s, api: str, endpoint: str, cap=None) -> list[str]:
         out.append(f"API not live (mode={st.get('mode')}, llm_available={st.get('llm_available')})")
     if st.get("anthropic_endpoint") != want:
         out.append(f"API endpoint {st.get('anthropic_endpoint')!r}, expected {want!r}")
+    if ws_pin is not None and st.get("anthropic_workspace_pin") != ws_pin:
+        out.append(f"API workspace pin {st.get('anthropic_workspace_pin')!r}, expected {ws_pin!r}")
     if cap is not None and st.get("global_cost_cap_usd") != cap:
         out.append(f"API global cost cap {st.get('global_cost_cap_usd')}, expected {cap}")
     bad = {k: v for k, v in (st.get("routes") or {}).items() if v != f"anthropic:{EVAL_MODEL}"}
@@ -367,7 +422,7 @@ def attest_api(s, api: str, endpoint: str, cap=None) -> list[str]:
 
 
 def _llm_report(api: str, session: pathlib.Path, deal_id, d: pathlib.Path, endpoint: str = OFFICIAL,
-                cap=None) -> dict:
+                cap=None, ws_pin: str | None = None) -> dict:
     """Generate the model-written IC report for the deal (after the acceptance run made its evidence-only one)."""
     import requests
     s = requests.Session()
@@ -375,7 +430,7 @@ def _llm_report(api: str, session: pathlib.Path, deal_id, d: pathlib.Path, endpo
     tok = s.post(api + "/api/v1/auth/login", data={"username": cred["email"], "password": cred["password"]},
                  timeout=60).json()
     s.headers["Authorization"] = f"Bearer {tok['access_token']}"
-    bad = attest_api(s, api, endpoint, cap)
+    bad = attest_api(s, api, endpoint, cap, ws_pin)
     if bad:                     # never generate: the report would not be the evaluated model's
         return {"error": "API attestation failed", "attestation_failed": bad}
     t0 = time.time()
@@ -517,8 +572,13 @@ def _block_flags(pack: dict, rec: str | None, section_key: str, block: dict) -> 
     return out
 
 
-CLAIM_FIELDS = ["claim_id", "case", "repeat", "origin", "location", "claim", "basis_or_classification",
-                "cited_evidence", "automated_flags", "material_y_n", "human_verdict", "reviewer", "note"]
+CLAIM_FIELDS = ["claim_id", "priority", "duplicate_of", "case", "repeat", "origin", "location", "claim",
+                "basis_or_classification", "cited_evidence", "automated_flags", "material_y_n", "human_verdict",
+                "reviewer", "note"]
+# Review first: anything flagged, and the places where an investment conclusion is formed.
+PRIORITY_STAGES = {"financial", "commercial", "market", "risks", "red_team", "memo"}
+PRIORITY_SECTIONS = {"executive_summary", "financial_performance", "unit_economics", "projections", "valuation",
+                     "thesis", "counter_thesis", "risks", "recommendation"}
 HUMAN_VERDICTS = ("supported", "partially_supported", "unsupported", "misattributed", "contradicted_by_evidence")
 
 
@@ -765,7 +825,8 @@ def score(out: pathlib.Path, db_url: str) -> dict:
         reserved = c.execute(text("SELECT coalesce(sum(cost_reserved_usd),0) FROM workspace_usage")).scalar()
     eng.dispose()
     card = {"scored_at": _now(), "thresholds": THRESHOLDS, "cases": cases, "critical_failures": crit,
-            "provenance": provenance(db_url, man.get("endpoint") or OFFICIAL, man.get("cap_usd")),
+            "provenance": provenance(db_url, man.get("endpoint") or OFFICIAL, man.get("cap_usd"),
+                                     ws_pin=man.get("workspace_pin") or "none"),
             "totals": {"calls": int(tot[0]), "cost_usd": float(tot[1]), "input_tokens": int(tot[2]),
                        "output_tokens": int(tot[3]), "outstanding_reservations_usd": float(reserved)}}
     card["verdicts"] = verdicts(card)
@@ -788,8 +849,38 @@ def claim_register(out: pathlib.Path, claims: list[dict]) -> None:
     with (hp / "claim_register.csv").open("w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=CLAIM_FIELDS)
         w.writeheader()
-        for n, cl in enumerate(claims, 1):
-            w.writerow({**{k: "" for k in CLAIM_FIELDS}, **cl, "claim_id": f"C{n:04d}"})
+        rows = register_rows(claims)
+        for row in rows:
+            w.writerow(row)
+    # second-pass sample: 10% of the rows to judge, seeded, re-judged at least 24 h later without looking at the first
+    # verdict (a second reviewer if there is one, otherwise the same reviewer: intra-rater agreement)
+    pool = [r["claim_id"] for r in rows if not r["duplicate_of"]]
+    sample = sorted(random.Random(20261209).sample(pool, max(1, len(pool) // 10))) if pool else []
+    with (hp / "recheck_sample.csv").open("w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=["claim_id", "material_y_n", "human_verdict", "reviewer", "rejudged_at"])
+        w.writeheader()
+        w.writerows({"claim_id": c, "material_y_n": "", "human_verdict": "", "reviewer": "", "rejudged_at": ""}
+                    for c in sample)
+
+
+def register_rows(claims: list[dict]) -> list[dict]:
+    """Ids, review priority (A first) and exact duplicates: a claim with the same text and the same cited evidence as
+    an earlier row (typically the other repeat of the same case) points to it, and takes that row's verdict unless
+    the reviewer overrides it. Every row still appears; nothing is dropped."""
+    rows, first = [], {}
+    for n, cl in enumerate(claims, 1):
+        cid = f"C{n:04d}"
+        key = (cl.get("case"), _norm(cl.get("claim")), _norm(cl.get("cited_evidence")))
+        dup = first.setdefault(key, cid)
+        loc = cl.get("location") or ""
+        stage = loc.split(".", 1)[0]
+        section = loc.split(" / ", 1)[0]
+        hot = bool(cl.get("automated_flags")) or (
+            section in PRIORITY_SECTIONS if str(cl.get("origin", "")).startswith("ic_report")
+            else stage in PRIORITY_STAGES)
+        rows.append({**{k: "" for k in CLAIM_FIELDS}, **cl, "claim_id": cid, "priority": "A" if hot else "B",
+                     "duplicate_of": "" if dup == cid else dup})
+    return rows
 
 
 def _norm(s) -> str:

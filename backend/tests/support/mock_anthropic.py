@@ -105,6 +105,9 @@ class Responder:
         raise LookupError("the mock has no scripted answer for this request")
 
 
+MOCK_WORKSPACE_ID = "wrkspc_localmock"     # what a real response's anthropic-workspace-id header would carry
+
+
 def make_handler(responder: Responder, log_path: str | None, dump_dir: str | None = None):
     log_lock = threading.Lock()
     seq = [0]
@@ -117,6 +120,7 @@ def make_handler(responder: Responder, log_path: str | None, dump_dir: str | Non
             data = json.dumps(obj).encode()
             self.send_response(status)
             self.send_header("content-type", "application/json")
+            self.send_header("anthropic-workspace-id", MOCK_WORKSPACE_ID)
             self.send_header("content-length", str(len(data)))
             self.end_headers()
             self.wfile.write(data)

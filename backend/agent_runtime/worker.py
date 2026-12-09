@@ -226,15 +226,19 @@ class WorkerProcess:
 
 def endpoint_tag(settings) -> str:
     """Which Anthropic endpoint this process's gateway calls ('anthropic-official' or 'anthropic-localmock') and
-    the global cost cap it enforces, e.g. 'anthropic-official-cap29.50'.
+    the global cost cap it enforces and the pinned provider workspace (fingerprint), e.g.
+    'anthropic-official-cap29.50-ws1a2b3c4d'.
     It ends the worker id, which every job event records as its actor, so the provenance of each job is auditable
     (the live-model evaluation refuses a run served by any other worker)."""
     from llm_gateway.providers.anthropic import DEFAULT_BASE_URL
 
     base = (getattr(settings, "ANTHROPIC_BASE_URL", None) or DEFAULT_BASE_URL).rstrip("/")
+    from llm_gateway.providers.anthropic import workspace_fingerprint
+
     cap = getattr(settings, "LLM_GLOBAL_COST_CAP_USD", None)
     return ("anthropic-official" if base == DEFAULT_BASE_URL.rstrip("/") else "anthropic-localmock") + \
-        (f"-cap{float(cap):.2f}" if cap is not None else "-capnone")
+        (f"-cap{float(cap):.2f}" if cap is not None else "-capnone") + \
+        f"-ws{workspace_fingerprint(getattr(settings, 'ANTHROPIC_EXPECTED_WORKSPACE_ID', None))}"
 
 
 def tagged_worker_id(tag: str) -> str:

@@ -71,5 +71,17 @@ class LLMOutputTruncated(LLMGatewayError):
     code = "LLM_OUTPUT_TRUNCATED"
 
 
+class LLMProviderSpendLimit(LLMGatewayError):
+    """The provider refused the request because a spend limit set on its side (organisation or workspace) is
+    reached. Refused before processing: not billed. Fatal for an evaluation run: nothing more can be sent."""
+    code = "LLM_PROVIDER_SPEND_LIMIT_REACHED"
+
+
+class LLMProviderWorkspaceMismatch(LLMGatewayError):
+    """The provider billed a call to a workspace other than the one this process is pinned to (or did not say which).
+    The process sends nothing more; the call itself may have been billed."""
+    code = "LLM_PROVIDER_WORKSPACE_MISMATCH"
+
+
 class LLMBudgetExceeded(LLMGatewayError):
     code = "LLM_BUDGET_EXCEEDED"

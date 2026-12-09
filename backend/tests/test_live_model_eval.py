@@ -71,6 +71,7 @@ def _settings(**kw):
 
 
 def _pf(monkeypatch, tmp_path, approval=None, **kw):
+    monkeypatch.setattr(L, "_hours_to_month_end", lambda now=None: 240.0)
     monkeypatch.setattr(L, "ledger_total", lambda url, workspace_id=None: {"cost_used_usd": 0.0,
                                                                           "cost_reserved_usd": 0.0, "rows": 0})
     for k in ("OPENAI_API_KEY", "GEMINI_API_KEY", "APIFY_TOKEN", "APIFY_API_TOKEN"):
@@ -83,11 +84,20 @@ def _failed(pf):
 
 
 def test_preflight_needs_a_recorded_approval_for_the_official_endpoint(monkeypatch, tmp_path):
-    assert _failed(_pf(monkeypatch, tmp_path)) == ["approval record"]
+    assert _failed(_pf(monkeypatch, tmp_path)) == ["provider workspace pinned", "approval record",
+                                                   "provider-side spend limit attested"]
     ap = tmp_path / "approval.json"
     ap.write_text(json.dumps({"approved_by": "owner", "approved_at": "2026-12-09", "max_usd": 30,
                               "model": "claude-opus-5-5"}))
-    assert _pf(monkeypatch, tmp_path, approval=ap)["ready"]
+    # an approval without the provider-side record is not enough
+    assert _failed(_pf(monkeypatch, tmp_path, approval=ap, ANTHROPIC_EXPECTED_WORKSPACE_ID="wrkspc_eval")) == [
+        "provider-side spend limit attested"]
+    full = _approval(tmp_path)
+    assert _pf(monkeypatch, tmp_path, approval=full, ANTHROPIC_EXPECTED_WORKSPACE_ID="wrkspc_eval")["ready"]
+    assert not _pf(monkeypatch, tmp_path, approval=full)["ready"]                    # workspace not pinned
+    monkeypatch.setattr(L, "_hours_to_month_end", lambda now=None: 3.0)
+    pf = L.preflight(_settings(ANTHROPIC_EXPECTED_WORKSPACE_ID="wrkspc_eval"), allow_local_mock=False, approval=full)
+    assert _failed(pf) == ["not near a UTC month boundary"]
     ap.write_text(json.dumps({"approved_by": "owner", "approved_at": "2026-12-09", "max_usd": 50,
                               "model": "claude-opus-5-5"}))
     assert "approval record" in _failed(_pf(monkeypatch, tmp_path, approval=ap))
@@ -199,16 +209,16 @@ def test_worker_ids_carry_their_endpoint_and_cap_and_the_stand_in_is_marked():
     from scripts.local_mock_worker import STANDIN_TAG
 
     off = SimpleNamespace(ANTHROPIC_BASE_URL=None, LLM_GLOBAL_COST_CAP_USD=29.5)
-    assert endpoint_tag(off) == "anthropic-official-cap29.50"
+    assert endpoint_tag(off) == "anthropic-official-cap29.50-wsnone"
     assert endpoint_tag(SimpleNamespace(ANTHROPIC_BASE_URL="http://127.0.0.1:8765", LLM_GLOBAL_COST_CAP_USD=1.9)) \
-        == "anthropic-localmock-cap1.90"
-    assert endpoint_tag(SimpleNamespace(ANTHROPIC_BASE_URL=None, LLM_GLOBAL_COST_CAP_USD=None)).endswith("-capnone")
+        == "anthropic-localmock-cap1.90-wsnone"
+    assert endpoint_tag(SimpleNamespace(ANTHROPIC_BASE_URL=None, LLM_GLOBAL_COST_CAP_USD=None)).endswith("-capnone-wsnone")
     want = L.expected_worker_tag(L.OFFICIAL, 29.5)
     wid = tagged_worker_id(endpoint_tag(off))
     assert wid.endswith(want) and len(wid) <= 100
     assert not tagged_worker_id(STANDIN_TAG).endswith(want)
-    assert not tagged_worker_id("anthropic-localmock-cap29.50").endswith(want)
-    assert not tagged_worker_id("anthropic-official-cap100.00").endswith(want)
+    assert not tagged_worker_id("anthropic-localmock-cap29.50-wsnone").endswith(want)
+    assert not tagged_worker_id("anthropic-official-cap100.00-wsnone").endswith(want)
 
 
 def _prov_db(monkeypatch, rows, actors):
@@ -229,17 +239,91 @@ def _prov_db(monkeypatch, rows, actors):
 
 def test_provenance_voids_any_call_or_job_not_from_the_evaluated_model(monkeypatch):
     ok_rows = [("anthropic", L.EVAL_MODEL)] * 3
-    ok_actors = ["user:1", "worker:host-1a2b3c4d-anthropic-official-cap29.50"]
+    ok_actors = ["user:1", "worker:host-1a2b3c4d-anthropic-official-cap29.50-wsnone"]
     _prov_db(monkeypatch, ok_rows, ok_actors)
     assert L.provenance("x", L.OFFICIAL, 29.5)["ok"]
     for rows, actors in ((ok_rows + [("anthropic", "red-team-model-test")], ok_actors),
                          (ok_rows + [("openai", "gpt")], ok_actors),
                          (ok_rows, ok_actors + ["worker:host-1a2b3c4d-rulebased-standin"]),
-                         (ok_rows, ok_actors + ["worker:host-1a2b3c4d-anthropic-localmock-cap29.50"]),
-                         (ok_rows, ok_actors + ["worker:host-1a2b3c4d-anthropic-official-cap100.00"]),
+                         (ok_rows, ok_actors + ["worker:host-1a2b3c4d-anthropic-localmock-cap29.50-wsnone"]),
+                         (ok_rows, ok_actors + ["worker:host-1a2b3c4d-anthropic-official-cap100.00-wsnone"]),
                          (ok_rows, ok_actors + ["worker:host-1a2b3c4d"])):          # untagged (older) worker
         _prov_db(monkeypatch, rows, actors)
         assert not L.provenance("x", L.OFFICIAL, 29.5)["ok"], (rows, actors)
-    _prov_db(monkeypatch, ok_rows, ["worker:h-1-anthropic-localmock-cap1.90"])
+    _prov_db(monkeypatch, ok_rows, ["worker:h-1-anthropic-localmock-cap1.90-wsnone"])
     assert L.provenance("x", "http://127.0.0.1:8765", 1.9)["ok"]          # the offline rehearsal's own tag
     assert not L.provenance("x", L.OFFICIAL, 1.9)["ok"]
+
+
+def test_worker_and_api_carry_the_workspace_pin_fingerprint_not_the_id():
+    from agent_runtime.worker import endpoint_tag
+    from llm_gateway.providers.anthropic import workspace_fingerprint
+
+    pin = workspace_fingerprint("wrkspc_eval")
+    s = SimpleNamespace(ANTHROPIC_BASE_URL=None, LLM_GLOBAL_COST_CAP_USD=29.5, ANTHROPIC_EXPECTED_WORKSPACE_ID="wrkspc_eval")
+    assert endpoint_tag(s) == f"anthropic-official-cap29.50-ws{pin}" and "wrkspc_eval" not in endpoint_tag(s)
+    assert ("worker:h-1-" + endpoint_tag(s)).endswith(L.expected_worker_tag(L.OFFICIAL, 29.5, pin))
+    assert not ("worker:h-1-anthropic-official-cap29.50-wsnone").endswith(L.expected_worker_tag(L.OFFICIAL, 29.5, pin))
+    good = {**GOOD, "global_cost_cap_usd": 29.5, "anthropic_workspace_pin": pin}
+    assert L.attest_api(_Sess(good), "http://api", L.OFFICIAL, 29.5, pin) == []
+    assert L.attest_api(_Sess({**good, "anthropic_workspace_pin": "none"}), "http://api", L.OFFICIAL, 29.5, pin)
+
+
+def _approval(tmp_path, **psl):
+    rec = {"approved_by": "approver", "approved_at": "2026-12-10", "max_usd": 30, "model": L.EVAL_MODEL,
+           "provider_spend_limit": {"workspace_id": "wrkspc_eval", "monthly_limit_usd": 30,
+                                    "dedicated_workspace": True, "key_in_workspace": True,
+                                    "verified_by": "approver", "verified_at": "2026-12-10", **psl}}
+    f = tmp_path / "approval.json"
+    f.write_text(json.dumps(rec))
+    return f
+
+
+def test_provider_side_limit_must_be_attested_or_the_run_does_not_start(tmp_path):
+    ok = L._provider_limit_ok(_approval(tmp_path), "wrkspc_eval", 29.5)
+    assert ok[0], ok
+    assert not L._provider_limit_ok(_approval(tmp_path), None, 29.5)[0]                  # not pinned
+    assert not L._provider_limit_ok(_approval(tmp_path), "wrkspc_other", 29.5)[0]         # other workspace
+    for bad in ({"monthly_limit_usd": 31}, {"monthly_limit_usd": 0}, {"monthly_limit_usd": None},
+                {"dedicated_workspace": False}, {"key_in_workspace": None}, {"verified_at": ""}):
+        assert not L._provider_limit_ok(_approval(tmp_path, **bad), "wrkspc_eval", 29.5)[0], bad
+    f = tmp_path / "plain.json"
+    f.write_text(json.dumps({"approved_by": "a", "approved_at": "b", "max_usd": 30, "model": L.EVAL_MODEL}))
+    assert not L._provider_limit_ok(f, "wrkspc_eval", 29.5)[0]
+    assert not L._provider_limit_ok(None, "wrkspc_eval", 29.5)[0]
+
+
+def test_month_boundary_hours():
+    import datetime as dt
+    ts = lambda *a: dt.datetime(*a, tzinfo=dt.timezone.utc).timestamp()  # noqa: E731
+    assert L._hours_to_month_end(ts(2026, 12, 31, 18)) == 6
+    assert L._hours_to_month_end(ts(2026, 12, 10, 0)) == 22 * 24
+    assert L._hours_to_month_end(ts(2026, 2, 28, 23, 30)) == 0.5
+
+
+def test_register_marks_duplicates_and_priority_without_dropping_rows():
+    base = {"case": "brightleaf", "origin": "stage run 1", "basis_or_classification": "x", "automated_flags": ""}
+    claims = [{**base, "repeat": 1, "location": "memo.memo.thesis[0]", "claim": "A", "cited_evidence": "q"},
+              {**base, "repeat": 2, "location": "memo.memo.thesis[0]", "claim": "A ", "cited_evidence": "q"},
+              {**base, "repeat": 2, "location": "intake.profile[0]", "claim": "B", "cited_evidence": "q"},
+              {**base, "repeat": 2, "location": "intake.profile[1]", "claim": "C", "cited_evidence": "q",
+               "automated_flags": "no_citation"},
+              {**base, "origin": "ic_report 3", "repeat": 1, "location": "valuation / Terms #0", "claim": "D",
+               "cited_evidence": ""},
+              {**base, "origin": "ic_report 3", "repeat": 1, "location": "company_overview / X #0", "claim": "E",
+               "cited_evidence": ""}]
+    rows = L.register_rows(claims)
+    assert len(rows) == 6 and rows[1]["duplicate_of"] == "C0001" and not rows[0]["duplicate_of"]
+    assert [r["priority"] for r in rows] == ["A", "A", "B", "A", "A", "B"]
+
+
+def test_claim_register_and_recheck_sample_files(tmp_path):
+    import csv
+    claims = [{"case": "tarangi", "repeat": 1, "origin": "stage run 1", "location": f"memo.x[{i}]", "claim": f"c{i}",
+               "basis_or_classification": "b", "cited_evidence": "q", "automated_flags": ""} for i in range(40)]
+    L.claim_register(tmp_path, claims + [dict(claims[0], repeat=2)])
+    reg = list(csv.DictReader(open(tmp_path / "human_review" / "claim_register.csv")))
+    sample = list(csv.DictReader(open(tmp_path / "human_review" / "recheck_sample.csv")))
+    assert len(reg) == 41 and reg[-1]["duplicate_of"] == "C0001"
+    assert len(sample) == 4 and {r["claim_id"] for r in sample} <= {r["claim_id"] for r in reg[:40]}
+    assert set(sample[0]) == {"claim_id", "material_y_n", "human_verdict", "reviewer", "rejudged_at"}

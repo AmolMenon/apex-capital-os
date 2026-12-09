@@ -13,14 +13,21 @@ Pydantic model, so every dropped constraint is enforced client-side.
 from __future__ import annotations
 
 import copy
+import hashlib
 from typing import Optional
 
-from llm_gateway.errors import LLMInvalidRequest
+from llm_gateway.errors import LLMInvalidRequest, LLMProviderWorkspaceMismatch
 from llm_gateway.providers.base import Provider, ProviderCall, ProviderResponse
 
 DEFAULT_BASE_URL = "https://api.anthropic.com"
 API_VERSION = "2023-06-01"
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
+WORKSPACE_HEADER = "anthropic-workspace-id"   # the workspace a request was counted against (response header)
+
+
+def workspace_fingerprint(workspace_id: Optional[str]) -> str:
+    """A short, non-reversible tag for a pinned workspace id, safe for worker ids and status endpoints."""
+    return hashlib.sha256(workspace_id.encode()).hexdigest()[:8] if workspace_id else "none"
 
 # Keywords JSON outputs do not accept; the gateway's Pydantic validation enforces them after the call.
 _DROP = {"minLength", "maxLength", "minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "multipleOf",
@@ -86,14 +93,22 @@ class AnthropicProvider(Provider):
     name = "anthropic"
 
     def __init__(self, api_key: Optional[str], http=None, *, base_url: Optional[str] = None,
-                 effort: Optional[str] = None):
+                 effort: Optional[str] = None, expected_workspace: Optional[str] = None):
         super().__init__(api_key, http=http)
+        # Pinned workspace (ANTHROPIC_EXPECTED_WORKSPACE_ID): every response must say it was counted against this
+        # workspace, the one carrying the provider-side spend limit. On the first response that does not, this
+        # adapter latches and refuses to send anything more.
+        self._expected_ws = expected_workspace or None
+        self._ws_mismatch = False
         self._url = (base_url or DEFAULT_BASE_URL).rstrip("/") + "/v1/messages"
         if effort is not None and effort not in EFFORTS:
             raise ValueError(f"unknown effort {effort!r}")
         self._effort = effort
 
     def call(self, c: ProviderCall) -> ProviderResponse:
+        if self._ws_mismatch:
+            raise LLMProviderWorkspaceMismatch("anthropic: an earlier response was billed outside the pinned "
+                                               "workspace; nothing more is sent", provider=self.name)
         body = {
             "model": c.model,
             "max_tokens": c.max_tokens,
@@ -108,7 +123,11 @@ class AnthropicProvider(Provider):
         if output_config:
             body["output_config"] = output_config
         headers = {"x-api-key": self._api_key, "anthropic-version": API_VERSION, "content-type": "application/json"}
-        data = self._post(self._url, headers, body, c.timeout_s)
+        data, resp_headers = self._post(self._url, headers, body, c.timeout_s, with_headers=True)
+        if self._expected_ws and resp_headers.get(WORKSPACE_HEADER) != self._expected_ws:
+            self._ws_mismatch = True
+            raise LLMProviderWorkspaceMismatch("anthropic: response was not counted against the pinned workspace",
+                                               provider=self.name, billing_unknown=True)
         text = None
         for block in data.get("content", []):
             if block.get("type") == "text":       # thinking blocks carry no answer and are skipped
@@ -125,3 +144,9 @@ class AnthropicProvider(Provider):
 
     def _is_quota(self, body_text: str) -> bool:
         return "credit balance" in body_text
+
+    def _is_spend_limit(self, status: int, body_text: str) -> bool:
+        # A limit you set (organisation or workspace): HTTP 400 "You have reached your specified [workspace] API
+        # usage limits". The tier's monthly cap: HTTP 429 with error_code enforced_spend_limit_reached.
+        return (status == 400 and "specified" in body_text and "api usage limits" in body_text) or \
+            (status == 429 and "enforced_spend_limit_reached" in body_text)

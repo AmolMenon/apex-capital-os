@@ -188,6 +188,19 @@ def test_server_errors_are_possible_charges_and_rejections_are_not(ws, status, c
     assert cost == (pytest.approx(est_cost) if charged else 0)
 
 
+def test_provider_spend_limit_stops_without_charge_or_retry(ws):  # noqa: F811
+    msg = "You have reached your specified workspace API usage limits. You will regain access on 2027-01-01."
+    http = FakeHTTP(*[FakeHTTPResponse(400, {"type": "error", "error": {"type": "invalid_request_error",
+                                                                        "message": msg}})] * 3)
+    gw, _ = _gw(provider=AnthropicProvider(KEY, http=http))
+    with pytest.raises(LLMGatewayError) as e:
+        _bound(gw, ws.id).generate(_req())
+    assert e.value.code == "LLM_PROVIDER_SPEND_LIMIT_REACHED" and len(http.requests) == 1
+    u = _usage(ws.id)
+    assert (u.tokens_reserved, u.cost_used_usd) == (0, 0)
+    assert [r[0] for r in _ledger(ws.id)] == ["LLM_PROVIDER_SPEND_LIMIT_REACHED"]
+
+
 def test_timeout_is_charged_as_a_possible_charge(ws):  # noqa: F811
     gw, _ = _gw(LLMTimeout("t", billing_unknown=True), LLM_MAX_RETRIES=0)
     est_tokens, est_cost = gw._estimate(*_route_and_call(gw))
