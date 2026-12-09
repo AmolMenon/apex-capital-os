@@ -345,6 +345,13 @@ governs. No investment policy or threshold changes with this.
 - **Waiting on approval:** provider and model, a USD 30 evaluation budget, a key via the secret store, the
   deal-data flag for synthetic cases only, and about 2 hours of blind analyst scoring (§6 of the plan).
 
+### Live evaluation preparation: done (2026-12-09), offline only; no live model call made
+
+- Plan, rubric with predetermined thresholds, cost estimate, preflight, failure modes and approval request: `docs/LIVE_MODEL_EVALUATION_PLAN.md`.
+- Runner and scorer: `backend/scripts/live_model_eval.py` (preflight / run / score); local API-contract mock: `backend/tests/support/mock_anthropic.py`.
+- Fixed offline: IC sections now budgeted and ledgered (fail closed), possible-charge accounting for timeouts, refusal/truncation handling, Opus 5.5 JSON-outputs request shape, global cost cap, broader recommendation guard, smoke output cap, timeout ceiling.
+- Live execution (USD 30 cap) awaits explicit approval.
+
 ### M9: done (2026-12-08), security and privacy review; no deployment
 
 - **Review:** an independent read-only review of the backend, frontend, blueprints and dependencies. Every finding

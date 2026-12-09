@@ -3,6 +3,11 @@
 **Status: ready to request approval. No live model call has been made.** Everything below uses scripted providers
 and synthetic, fictional data. A live run needs your separate, explicit approval (§6).
 
+> **Superseded for execution by [LIVE_MODEL_EVALUATION_PLAN.md](LIVE_MODEL_EVALUATION_PLAN.md)** (2026-12-09): the
+> first live evaluation's model, data, rubric, thresholds, cost, controls and approval request. Gaps found while
+> preparing it (IC sections outside the budget and ledger, Opus 5.5 request contract, global cap, timeout
+> accounting, recommendation guard) are fixed there; this document remains the M8 background.
+
 ## 1. What a live model would do in Apex
 
 | Purpose | Route setting | Used by | Calls per synthetic case (measured) |
