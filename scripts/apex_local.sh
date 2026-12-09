@@ -11,6 +11,17 @@
 #   scripts/apex_local.sh restore NAME  replace the current data with a backup (Apex must be down)
 #   scripts/apex_local.sh backups     list the backups
 #
+# Live AI (Anthropic Claude through the existing LLM gateway; macOS Keychain holds the key; off by default):
+#   scripts/apex_local.sh ai-key-set     store the Anthropic workspace id and API key in the macOS Keychain
+#                                        (the key is typed at a hidden prompt; it is never shown or written to a file)
+#   scripts/apex_local.sh ai-key-check   say whether both are stored (never shows the key)
+#   scripts/apex_local.sh ai-key-delete  remove both from the Keychain
+#   APEX_AI=live scripts/apex_local.sh ai-preflight   offline checks for live AI (no model call)
+#   APEX_AI=live scripts/apex_local.sh ai-smoke       ONE paid connectivity call with a fixed synthetic prompt
+#   APEX_AI=live scripts/apex_local.sh up             run Apex with Claude, in its own database (apex_ai),
+#                                        document store (~/apex-blobstore-ai) and backups (~/apex-backups-ai)
+#   APEX_AI=live scripts/apex_local.sh ai-usage       model calls, tokens and cost recorded so far, against the cap
+#
 # Individual steps (used by `up`; also usable on their own):
 #   scripts/apex_local.sh setup       create backend/venv, install dependencies, write backend/.env if missing
 #   scripts/apex_local.sh db-up       start PostgreSQL if needed, wait until it is ready, create the databases
@@ -34,6 +45,10 @@
 #   APEX_BACKUP_KEEP=14         how many backups `backup` keeps (older ones are deleted, newest first kept)
 #   APEX_NO_BROWSER=1           `up` does not open the browser
 #   APEX_YES=1                  `restore` does not ask for confirmation
+#   APEX_AI=live                live AI mode (see above); every other command then works on the AI instance
+#   APEX_AI_MODEL=claude-sonnet-5-5   APEX_AI_EFFORT=medium   APEX_AI_MAX_OUTPUT_TOKENS=12000 (per call, thinking
+#                               included)   APEX_AI_CAP_USD=25 (hard lifetime cap on recorded model spend in the AI
+#                               database; must stay below APEX_AI_PROVIDER_LIMIT_USD=30, the Anthropic workspace limit)
 #
 # Works with macOS's bash 3.2. Never migrates on start. Never prints secrets. Application data is only replaced by
 # `restore`, which first saves a backup of the current state; `backup` deletes only its own oldest backups.
@@ -53,7 +68,26 @@ VENV_PY="$BACKEND/venv/bin/python"
 BREW_PG="${APEX_BREW_PG:-postgresql@16}"
 DB_HOST=127.0.0.1
 DB_PORT=5432
-BACKUP_ROOT="${APEX_BACKUP_DIR:-$HOME/apex-backups}"
+AI_MODE="${APEX_AI:-off}"                       # off | live
+case "$AI_MODE" in off|live) ;; *) printf 'apex_local: APEX_AI must be live or unset\n' >&2; exit 1 ;; esac
+AI_DB=apex_ai
+AI_MODEL="${APEX_AI_MODEL:-claude-sonnet-5-5}"
+AI_EFFORT="${APEX_AI_EFFORT:-medium}"
+AI_MAX_OUT="${APEX_AI_MAX_OUTPUT_TOKENS:-12000}"
+AI_TIMEOUT="${APEX_AI_TIMEOUT_SECONDS:-240}"
+AI_CAP_USD="${APEX_AI_CAP_USD:-25}"
+AI_MONTHLY_USD="${APEX_AI_MONTHLY_USD:-$AI_CAP_USD}"
+AI_PROVIDER_LIMIT_USD="${APEX_AI_PROVIDER_LIMIT_USD:-30}"
+KC_KEY_SVC="apex-capital-os.anthropic-api-key"
+KC_WS_SVC="apex-capital-os.anthropic-workspace-id"
+KC_ACCT="${USER:-$(id -un)}"
+if [ "$AI_MODE" = live ]; then
+  BACKUP_ROOT="${APEX_BACKUP_DIR:-$HOME/apex-backups-ai}"
+  [ "${APEX_WORKER:-live}" = live ] || { printf 'apex_local: APEX_AI=live runs the real worker; unset APEX_WORKER\n' >&2; exit 1; }
+  WORKER_KIND=live
+else
+  BACKUP_ROOT="${APEX_BACKUP_DIR:-$HOME/apex-backups}"
+fi
 BACKUP_KEEP="${APEX_BACKUP_KEEP:-14}"
 BACKUP_MARK="apex-local-backup v1"
 STARTED=""          # processes launched by this invocation (stopped again if the start fails)
@@ -78,13 +112,29 @@ brew_path() {   # command formula
 brew_path pg_isready "$BREW_PG"
 brew_path node node@22
 
-# read one key from backend/.env without sourcing it (values may contain shell metacharacters)
+# read one key from backend/.env without sourcing it (values may contain shell metacharacters).
+# In live AI mode the database and document store are the AI instance's own (apex_ai, ~/apex-blobstore-ai).
 env_get() {
+  if [ "$AI_MODE" = live ]; then
+    case "$1" in
+      DATABASE_URL) env_file_get DATABASE_URL | sed -E "s#/[A-Za-z0-9_]+(\\?|\$)#/$AI_DB\\1#"; return 0 ;;
+      STORAGE_LOCAL_DIR) echo "${APEX_AI_STORE_DIR:-$HOME/apex-blobstore-ai}"; return 0 ;;
+    esac
+  fi
+  env_file_get "$1"
+}
+env_file_get() {
   [ -f "$ENV_FILE" ] || return 0
   grep -E "^[[:space:]]*$1=" "$ENV_FILE" | tail -n1 | sed -E "s/^[[:space:]]*$1=//; s/^['\"]//; s/['\"][[:space:]]*$//"
 }
 
-venv_run() { (cd "$BACKEND" && "$VENV_PY" "$@"); }
+venv_run() {   # in live AI mode: the AI instance's database and store (no credentials)
+  (cd "$BACKEND" || exit 1
+   if [ "$AI_MODE" = live ]; then
+     DATABASE_URL="$(env_get DATABASE_URL)"; STORAGE_LOCAL_DIR="$(env_get STORAGE_LOCAL_DIR)"; export DATABASE_URL STORAGE_LOCAL_DIR
+   fi
+   "$VENV_PY" "$@")
+}
 
 # DATABASE_URL as libpq understands it (drops a SQLAlchemy "+driver" suffix)
 db_url() { env_get DATABASE_URL | sed -E 's#^postgres(ql)?\+[A-Za-z0-9_]+://#postgresql://#'; }
@@ -94,6 +144,130 @@ compose() { (cd "$ROOT" && docker compose "$@"); }
 sha256() { if command -v shasum >/dev/null 2>&1; then shasum -a 256 "$@"; else sha256sum "$@"; fi; }
 
 pg_ready() { pg_isready -h "$DB_HOST" -p "$DB_PORT" -q >/dev/null 2>&1; }
+
+# ------------------------------------------------------------------ live AI (Anthropic, macOS Keychain)
+# The API key lives only in the login Keychain. It is read at launch inside the subshell that starts the API or the
+# worker and passed to that process in its environment: never on a command line, in a file, in a log or to the web
+# app. Non-secret live settings are set the same way, so backend/.env stays the mock configuration.
+kc_has()  { command -v security >/dev/null 2>&1 && security find-generic-password -s "$1" -a "$KC_ACCT" >/dev/null 2>&1; }
+kc_read() { security find-generic-password -s "$1" -a "$KC_ACCT" -w 2>/dev/null; }
+
+ai_rehearsal() { [ -n "${APEX_AI_REHEARSAL_URL:-}" ]; }   # offline rehearsal against a local stand-in API
+
+ai_prices() {
+  if [ -n "${APEX_AI_PRICES_JSON:-}" ]; then echo "$APEX_AI_PRICES_JSON"; return 0; fi
+  # Anthropic list prices, USD per million tokens (input, output)
+  case "$AI_MODEL" in
+    claude-sonnet-5-5) echo '{"anthropic:claude-sonnet-5-5": {"input_per_mtok": 2.0, "output_per_mtok": 10.0}}' ;;
+    claude-opus-5-5)   echo '{"anthropic:claude-opus-5-5": {"input_per_mtok": 4.0, "output_per_mtok": 20.0}}' ;;
+    *) echo "" ;;
+  esac
+}
+
+ai_export() {   # non-secret live settings, for the current (sub)shell only
+  local v
+  export APEX_LLM_MODE=live APEX_EXTERNAL_LLM_DEAL_DATA_AUTHORISED=true LLM_DEFAULT_PROVIDER=anthropic
+  export ANTHROPIC_MODEL="$AI_MODEL" LLM_EFFORT="$AI_EFFORT" LLM_MAX_OUTPUT_TOKENS="$AI_MAX_OUT"
+  LLM_PRICES_JSON="$(ai_prices)"
+  export LLM_TIMEOUT_SECONDS="$AI_TIMEOUT" LLM_MAX_RETRIES=2 LLM_PRICES_JSON
+  export LLM_GLOBAL_COST_CAP_USD="$AI_CAP_USD" BUDGET_DEFAULT_MONTHLY_COST_USD="$AI_MONTHLY_USD"
+  export CI_LIVE_COLLECTION=disabled APIFY_TOTAL_BUDGET_USD=0 ENABLE_DEMO_CONNECTORS=False
+  DATABASE_URL="$(env_get DATABASE_URL)"; STORAGE_LOCAL_DIR="$(env_get STORAGE_LOCAL_DIR)"
+  export DATABASE_URL STORAGE_LOCAL_DIR
+  for v in EXTRACTION REASONING SYNTHESIS GRADER AGENT; do
+    export "APEX_${v}_PROVIDER=anthropic" "APEX_${v}_MODEL=$AI_MODEL"
+  done
+  # empty values override anything in backend/.env: no other provider, no Apify credential, no other endpoint
+  export OPENAI_API_KEY='' GEMINI_API_KEY='' APIFY_TOKEN='' APIFY_API_TOKEN='' APIFY_AUTH_MODE='' ANTHROPIC_AUTH_TOKEN=''
+  if ai_rehearsal; then export ANTHROPIC_BASE_URL="$APEX_AI_REHEARSAL_URL"; else export ANTHROPIC_BASE_URL=; fi
+}
+
+ai_inject() {   # subshell only: the non-secret settings plus the key and workspace pin; 1 if unavailable
+  { set +x; } 2>/dev/null
+  ai_export
+  if ai_rehearsal; then   # a stand-in API never receives the real key
+    export ANTHROPIC_API_KEY=sk-ant-rehearsal-not-a-real-key ANTHROPIC_EXPECTED_WORKSPACE_ID=wrkspc_localmock
+    return 0
+  fi
+  ANTHROPIC_EXPECTED_WORKSPACE_ID="$(kc_read "$KC_WS_SVC")" || return 1
+  ANTHROPIC_API_KEY="$(kc_read "$KC_KEY_SVC")" || return 1
+  [ -n "$ANTHROPIC_API_KEY" ] && [ -n "$ANTHROPIC_EXPECTED_WORKSPACE_ID" ] || return 1
+  export ANTHROPIC_API_KEY ANTHROPIC_EXPECTED_WORKSPACE_ID
+}
+
+ai_creds_ok() { ai_rehearsal || { kc_has "$KC_KEY_SVC" && kc_has "$KC_WS_SVC"; }; }
+
+num_le() { awk -v a="$1" -v b="$2" 'BEGIN { exit !(a + 0 <= b + 0) }'; }   # a <= b
+num_lt() { awk -v a="$1" -v b="$2" 'BEGIN { exit !(a + 0 < b + 0) }'; }    # a < b
+is_num() { case "$1" in ''|*[!0-9.]*|*.*.*) return 1 ;; *) return 0 ;; esac; }
+
+ai_sql() { psql "$(db_url)" -tAF '|' -c "$1" 2>/dev/null; }   # AI database (no credentials involved)
+
+ai_checks() {   # part of preflight in live AI mode; reads the key only to check its form, never prints it
+  local k w n
+  say "Live AI (Anthropic)"
+  [ "$(db_mode)" = native ] || bad "live AI runs only with native PostgreSQL (unset APEX_DB_MODE)"
+  if ai_rehearsal; then
+    case "$APEX_AI_REHEARSAL_URL" in
+      http://127.0.0.1:[0-9]*) warn "REHEARSAL: calls go to the local stand-in at $APEX_AI_REHEARSAL_URL with a dummy key; nothing leaves this machine" ;;
+      *) bad "APEX_AI_REHEARSAL_URL must be http://127.0.0.1:<port>" ;;
+    esac
+  else
+    command -v security >/dev/null 2>&1 && ok "macOS Keychain available" || bad "macOS Keychain (security) not found: live AI needs macOS"
+    if kc_has "$KC_KEY_SVC"; then
+      k="$(kc_read "$KC_KEY_SVC")"
+      case "$k" in
+        sk-ant-admin*) bad "the stored key is an Admin key: store a normal API key of the dedicated workspace" ;;
+        sk-ant-?*) ok "API key stored in the Keychain (not shown)" ;;
+        *) bad "the stored API key does not look like an Anthropic API key (run ai-key-set again)" ;;
+      esac
+      k=""
+    else
+      bad "no API key in the Keychain (run: scripts/apex_local.sh ai-key-set)"
+    fi
+    w="$(kc_read "$KC_WS_SVC")"
+    case "$w" in
+      wrkspc_?*) ok "Anthropic workspace pinned: $(printf '%s' "$w" | cut -c1-12)... (every response must be counted against it)" ;;
+      *) bad "no Anthropic workspace id in the Keychain (run: scripts/apex_local.sh ai-key-set)" ;;
+    esac
+  fi
+  [ -n "$(ai_prices)" ] && ok "model anthropic:$AI_MODEL, priced" || bad "no price known for $AI_MODEL: set APEX_AI_PRICES_JSON"
+  case "$AI_EFFORT" in low|medium|high) ok "effort $AI_EFFORT" ;; *) bad "APEX_AI_EFFORT must be low, medium or high" ;; esac
+  if is_num "$AI_MAX_OUT" && num_le 1024 "$AI_MAX_OUT" && num_le "$AI_MAX_OUT" 16384; then
+    ok "at most $AI_MAX_OUT output tokens per call, thinking included; timeout ${AI_TIMEOUT}s; at most 2 retries"
+  else bad "APEX_AI_MAX_OUTPUT_TOKENS must be between 1024 and 16384"; fi
+  if is_num "$AI_CAP_USD" && num_lt 0 "$AI_CAP_USD" && num_lt "$AI_CAP_USD" "$AI_PROVIDER_LIMIT_USD"; then
+    ok "hard cap USD $AI_CAP_USD on all model spend recorded in $AI_DB (below the Anthropic workspace limit USD $AI_PROVIDER_LIMIT_USD)"
+  else bad "APEX_AI_CAP_USD must be above 0 and below APEX_AI_PROVIDER_LIMIT_USD ($AI_PROVIDER_LIMIT_USD)"; fi
+  if is_num "$AI_MONTHLY_USD" && num_lt 0 "$AI_MONTHLY_USD" && num_le "$AI_MONTHLY_USD" "$AI_CAP_USD"; then
+    ok "monthly budget per Apex workspace USD $AI_MONTHLY_USD"
+  else bad "APEX_AI_MONTHLY_USD must be above 0 and at most APEX_AI_CAP_USD"; fi
+  for n in ANTHROPIC_API_KEY OPENAI_API_KEY GEMINI_API_KEY APIFY_TOKEN APIFY_API_TOKEN ANTHROPIC_BASE_URL; do
+    [ -z "$(env_file_get "$n")" ] || bad "backend/.env sets $n: remove it (the Anthropic key belongs in the Keychain only)"
+  done
+  [ "$(env_file_get CI_LIVE_COLLECTION)" != enabled ] && ok "external data collection (Apify) disabled" \
+    || bad "CI_LIVE_COLLECTION=enabled in backend/.env: set it to disabled"
+  if ! ai_creds_ok; then warn "gateway readiness not checked until the key and workspace id are stored"
+  elif [ -x "$VENV_PY" ]; then
+    mkdir -p "$RUN"
+    if (ai_inject && cd "$BACKEND" && "$VENV_PY" -m llm_gateway.readiness) > "$RUN/ai-readiness.log" 2>&1; then
+      ok "gateway readiness: READY (extraction, reasoning, synthesis, grader and agent all route to anthropic:$AI_MODEL)"
+    else
+      sed 's/^/         /' "$RUN/ai-readiness.log"; bad "gateway readiness: NOT READY (details above)"
+    fi
+  fi
+  if pg_ready && psql "$(db_url)" -tAc "SELECT 1" >/dev/null 2>&1; then
+    n="$(ai_sql "SELECT count(*) FROM decisions")"
+    if [ -n "$n" ] && [ "$n" -gt 0 ] 2>/dev/null; then
+      warn "deals in $AI_DB, whose documents may be sent to Anthropic (each must be synthetic or public):"
+      ai_sql "SELECT '           - ' || coalesce(title, '(untitled)') FROM decisions ORDER BY id LIMIT 25"
+    else
+      ok "no deals in $AI_DB yet"
+    fi
+    n="$(ai_sql "SELECT coalesce(round(sum(cost_usd)::numeric, 4), 0) FROM llm_calls")"
+    [ -n "$n" ] && ok "model spend recorded so far: USD $n of the USD $AI_CAP_USD cap"
+  fi
+}
 
 # ------------------------------------------------------------------ preflight
 cmd_preflight() {
@@ -156,11 +330,15 @@ cmd_preflight() {
       [ "$(env_get APEX_LLM_MODE)" = test ] && ok "APEX_LLM_MODE=test (no model calls)" || warn "APEX_LLM_MODE is not test"
     fi
   fi
+  [ "$AI_MODE" = live ] && ai_checks
   if [ -x "$VENV_PY" ] && [ -f "$ENV_FILE" ]; then
     say "Migrations"
-    CUR="$(venv_run -m alembic current 2>&1 | tail -n1)"
-    case "$CUR" in
+    ALL="$(venv_run -m alembic current 2>&1)"; CUR="$(printf '%s\n' "$ALL" | tail -n1)"
+    case "$CUR" in *Background*) CUR="$(printf '%s\n' "$ALL" | grep -m1 -E 'Error' | cut -c1-200)" ;; esac
+    case "$ALL" in
       *"(head)"*) ok "database at head: $CUR" ;;
+      *"$AI_DB"*"does not exist"*)
+        warn "the AI database $AI_DB does not exist yet: APEX_AI=live scripts/apex_local.sh up creates and migrates it" ;;
       *rror*|*refused*|*"could not"*) bad "cannot reach the database: $CUR" ;;
       *) warn "database not at head (${CUR:-empty}); run: scripts/apex_local.sh migrate" ;;
     esac
@@ -231,7 +409,7 @@ ensure_db_server() {
 ensure_databases() {
   [ "$(db_mode)" = docker ] && return 0       # the compose service creates its databases
   local db
-  for db in apex_dev apex_test; do
+  for db in apex_dev apex_test $( [ "$AI_MODE" = live ] && echo "$AI_DB" ); do
     if ! psql -h "$DB_HOST" -p "$DB_PORT" -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname='$db'" 2>/dev/null | grep -q 1; then
       createdb -h "$DB_HOST" -p "$DB_PORT" "$db" || die "could not create database $db"
       say "  created database $db"
@@ -240,7 +418,8 @@ ensure_databases() {
   if [ -f "$ENV_FILE" ]; then
     psql "$(db_url)" -tAc "SELECT 1" >/dev/null 2>&1 || die "the app's DATABASE_URL in backend/.env does not connect"
   fi
-  say "  databases ready (apex_dev, apex_test)"
+  if [ "$AI_MODE" = live ]; then (umask 077; mkdir -p "$(env_get STORAGE_LOCAL_DIR)"); fi
+  say "  databases ready (apex_dev, apex_test$( [ "$AI_MODE" = live ] && echo ", $AI_DB" ))"
 }
 
 cmd_db_up() { ensure_db_server; ensure_databases; }
@@ -403,6 +582,8 @@ cmd_restore() {
 }
 
 # ------------------------------------------------------------------ processes
+run_mode() { if [ "$AI_MODE" = live ]; then echo "live-ai"; else echo mock; fi; }
+
 pid_alive() { [ -f "$RUN/$1.pid" ] && kill -0 "$(cat "$RUN/$1.pid")" 2>/dev/null; }
 
 kill_tree() {   # pid: children first (portable: pgrep -P exists on macOS and Linux)
@@ -452,7 +633,14 @@ launch() {      # name dir command...
   if pid_alive "$name"; then say "  $name already running (pid $(cat "$RUN/$name.pid"))"; return 0; fi
   # cd first, then background the command itself: $! is the server process, and no wrapper keeps the
   # caller's stdout open (so `start | tail` returns)
-  (cd "$dir" || exit 1; nohup "$@" > "$RUN/$name.log" 2>&1 < /dev/null & echo $! > "$RUN/$name.pid")
+  rm -f "$RUN/$name.pid"
+  # live AI: only the API and the worker get the key (read from the Keychain here, inside this subshell)
+  (cd "$dir" || exit 1
+   if [ "$AI_MODE" = live ] && [ "$name" != web ]; then
+     ai_inject || { echo "live AI credentials unavailable" > "$RUN/$name.log"; exit 1; }
+   fi
+   nohup "$@" > "$RUN/$name.log" 2>&1 < /dev/null & echo $! > "$RUN/$name.pid")
+  [ -f "$RUN/$name.pid" ] || { say "  $name could not start: live AI credentials unavailable"; return 1; }
   STARTED="$STARTED $name"
   say "  $name started (pid $(cat "$RUN/$name.pid"), log .apex-local/$name.log)"
 }
@@ -482,6 +670,13 @@ cmd_start() {
   mkdir -p "$RUN"
   [ -x "$VENV_PY" ] || die "run setup first"
   [ -f "$ENV_FILE" ] || die "backend/.env missing; run setup"
+  if app_running && [ "$(cat "$RUN/mode" 2>/dev/null || echo mock)" != "$(run_mode)" ]; then
+    die "Apex is running in $(cat "$RUN/mode" 2>/dev/null || echo mock) mode; run scripts/apex_local.sh down first"
+  fi
+  if [ "$AI_MODE" = live ]; then
+    [ "$(db_mode)" = native ] || die "live AI runs only with native PostgreSQL (unset APEX_DB_MODE)"
+    ai_creds_ok || die "no Anthropic key or workspace id in the Keychain (run: scripts/apex_local.sh ai-key-set)"
+  fi
   CUR="$(venv_run -m alembic current 2>&1 | tail -n1)"
   case "$CUR" in *"(head)"*) ;; *) die "database not at the latest migration (${CUR:-unreachable}); run: scripts/apex_local.sh up" ;; esac
   # refuse to start next to something that is not ours: a port taken by another program, or a second worker
@@ -489,10 +684,12 @@ cmd_start() {
   pid_alive web || ! port_in_use "$WEB_PORT" || die "port $WEB_PORT is in use by another program; stop it first"
   [ -z "$(other_workers)" ] || die "another Apex worker is already running (pid $(other_workers)); only one may run: stop it first"
   trap 'start_failed "interrupted"; exit 130' INT TERM
-  say "Starting Apex (worker: $WORKER_KIND, web: $WEB_KIND)"
-  launch api "$BACKEND" "$VENV_PY" -m uvicorn main:app --host 127.0.0.1 --port "$API_PORT"
+  say "Starting Apex (worker: $WORKER_KIND, web: $WEB_KIND$( [ "$AI_MODE" = live ] && echo ", AI: anthropic:$AI_MODEL, cap USD $AI_CAP_USD" ))"
+  echo "$(run_mode)" > "$RUN/mode"
+  launch api "$BACKEND" "$VENV_PY" -m uvicorn main:app --host 127.0.0.1 --port "$API_PORT" \
+    || { start_failed "the API could not start"; return 1; }
   if [ "$WORKER_KIND" = live ]; then
-    launch worker "$BACKEND" "$VENV_PY" -m agent_runtime.worker
+    launch worker "$BACKEND" "$VENV_PY" -m agent_runtime.worker || { start_failed "the worker could not start"; return 1; }
   else
     launch worker "$BACKEND" "$VENV_PY" -m scripts.local_mock_worker
   fi
@@ -558,6 +755,88 @@ cmd_status() {
   R="$(curl -s --max-time 2 "http://127.0.0.1:$API_PORT/api/v1/health/readiness" 2>/dev/null)"; say "  API readiness: ${R:-unreachable}"
   curl -sf --max-time 3 -o /dev/null "http://localhost:$WEB_PORT" && say "  web app: http://localhost:$WEB_PORT" || say "  web app: unreachable"
   B="$(backup_names | head -n1)"; say "  latest backup: ${B:-none} ($BACKUP_ROOT)"
+  if app_running; then say "  running mode: $(cat "$RUN/mode" 2>/dev/null || echo mock)"; fi
+  if [ "$AI_MODE" = live ] && pg_ready; then
+    S="$(ai_sql "SELECT coalesce(round(sum(cost_usd)::numeric, 4), 0) FROM llm_calls")"
+    say "  live AI: anthropic:$AI_MODEL; spend recorded in $AI_DB: USD ${S:-?} of the USD $AI_CAP_USD cap"
+  fi
+}
+
+# ------------------------------------------------------------------ live AI commands
+need_security() { command -v security >/dev/null 2>&1 || die "the macOS Keychain tool (security) is not available: live AI needs macOS"; }
+
+cmd_ai_key_set() {
+  local ws k
+  need_security
+  printf 'Anthropic Console workspace id of the dedicated workspace (wrkspc_...): '
+  read -r ws
+  case "$ws" in wrkspc_[A-Za-z0-9]*) ;; *) die "that is not a workspace id (it starts with wrkspc_); nothing was stored" ;; esac
+  security add-generic-password -U -s "$KC_WS_SVC" -a "$KC_ACCT" -l "Apex Capital OS: Anthropic workspace id" -w "$ws" \
+    || die "could not store the workspace id"
+  say "Now the API key. Paste it at the hidden prompt and press Enter (twice: the Keychain asks you to retype it)."
+  say "It is not shown, not written to any file and never sent anywhere but api.anthropic.com."
+  security add-generic-password -U -s "$KC_KEY_SVC" -a "$KC_ACCT" -l "Apex Capital OS: Anthropic API key" -w \
+    || die "the key was not stored"
+  { set +x; } 2>/dev/null
+  k="$(kc_read "$KC_KEY_SVC")"
+  case "$k" in
+    sk-ant-admin*) k=""; security delete-generic-password -s "$KC_KEY_SVC" -a "$KC_ACCT" >/dev/null 2>&1
+                   die "that is an Admin key; it was removed again. Store a normal API key of the dedicated workspace" ;;
+    sk-ant-?*) k=""; say "Stored in your login Keychain: the workspace id and the API key (not shown)." ;;
+    *) k=""; warn "the stored value does not start with sk-ant-: check it is an Anthropic API key (run ai-key-set again)" ;;
+  esac
+}
+
+cmd_ai_key_check() {
+  need_security
+  kc_has "$KC_KEY_SVC" && say "  API key: stored in the Keychain (not shown)" || say "  API key: not stored"
+  if kc_has "$KC_WS_SVC"; then say "  workspace id: $(kc_read "$KC_WS_SVC" | cut -c1-12)..."; else say "  workspace id: not stored"; fi
+}
+
+cmd_ai_key_delete() {
+  need_security
+  security delete-generic-password -s "$KC_KEY_SVC" -a "$KC_ACCT" >/dev/null 2>&1 && say "  API key removed" || say "  no API key was stored"
+  security delete-generic-password -s "$KC_WS_SVC" -a "$KC_ACCT" >/dev/null 2>&1 && say "  workspace id removed" || say "  no workspace id was stored"
+}
+
+need_ai() { [ "$AI_MODE" = live ] || die "run it in live AI mode: APEX_AI=live scripts/apex_local.sh $1"; }
+
+cmd_ai_preflight() {
+  need_ai ai-preflight
+  mkdir -p "$RUN"
+  if cmd_preflight; then say "AI PREFLIGHT PASS. No model call was made."; else die "AI preflight failed"; fi
+}
+
+cmd_ai_smoke() {   # the one deliberate, paid connectivity call: fixed synthetic prompt, no deal data
+  local ans
+  need_ai ai-smoke
+  cmd_preflight > "$RUN/preflight.log" 2>&1 || { cat "$RUN/preflight.log"; die "preflight failed; no call was made"; }
+  if ai_rehearsal; then say "REHEARSAL: the call goes to the local stand-in, not to Anthropic."
+  else
+    say "This sends ONE request to api.anthropic.com: a fixed synthetic prompt (\"Compute 2 + 3\"), no deal data."
+    say "Model anthropic:$AI_MODEL, at most 1,024 output tokens: it costs at most about USD 0.02."
+    printf 'Type SEND to make this paid call: '
+    read -r ans; [ "$ans" = SEND ] || die "cancelled; no call was made"
+  fi
+  (ai_inject || exit 3; cd "$BACKEND" && "$VENV_PY" -m llm_gateway.smoke --provider anthropic)
+  case $? in
+    0) say "AI SMOKE PASS: Claude answered through the gateway, from the pinned workspace." ;;
+    3) die "live AI credentials unavailable" ;;
+    *) die "AI smoke failed (the line above names the error code; no key or content is printed)" ;;
+  esac
+}
+
+cmd_ai_usage() {
+  need_ai ai-usage
+  pg_ready || die "PostgreSQL is not running (scripts/apex_local.sh db-up)"
+  say "Model calls recorded in $AI_DB (anthropic:$AI_MODEL; cap USD $AI_CAP_USD):"
+  ai_sql "SELECT '  ' || purpose || ': ' || count(*) || ' calls, ' || sum(input_tokens) || ' in / ' ||
+          sum(output_tokens) || ' out tokens, USD ' || coalesce(round(sum(cost_usd)::numeric, 4), 0)
+          FROM llm_calls GROUP BY purpose ORDER BY purpose"
+  ai_sql "SELECT '  statuses: ' || string_agg(status || ' ' || n, ', ') FROM
+          (SELECT status, count(*) n FROM llm_calls GROUP BY status ORDER BY status) t"
+  ai_sql "SELECT '  total: USD ' || coalesce(round(sum(cost_usd)::numeric, 4), 0) || ' of USD $AI_CAP_USD' FROM llm_calls"
+  say "  (ai-smoke calls are not in this ledger: see the Anthropic Console for the workspace's own total)"
 }
 
 cmd_logs() { tail -n "${2:-60}" "$RUN/${1:-api}.log"; }
@@ -576,5 +855,11 @@ case "${1:-}" in
   backups) cmd_backups ;;
   restore) shift; cmd_restore "${1:-}" ;;
   logs) shift; cmd_logs "$@" ;;
-  *) sed -n '2,39p' "$0"; exit 2 ;;
+  ai-key-set) cmd_ai_key_set ;;
+  ai-key-check) cmd_ai_key_check ;;
+  ai-key-delete) cmd_ai_key_delete ;;
+  ai-preflight) cmd_ai_preflight ;;
+  ai-smoke) cmd_ai_smoke ;;
+  ai-usage) cmd_ai_usage ;;
+  *) awk 'NR > 1 && /^set -u/ { exit } NR > 1' "$0"; exit 2 ;;
 esac

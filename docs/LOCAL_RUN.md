@@ -247,13 +247,8 @@ The individual steps `db-up`, `migrate`, `start` and `stop` still exist, and `up
   - an Apify token: `APIFY_TOKEN` or `APIFY_API_TOKEN`;
   - `APIFY_AUTH_MODE=proxy`. In proxy mode an HTTPS proxy supplies the Apify credential, so it counts as a live
     credential.
-- Live AI needs all of the following, and none of them is set by this setup:
-  - `APEX_WORKER=live`;
-  - `APEX_LLM_MODE=live`;
-  - a provider key;
-  - for deal data, `APEX_EXTERNAL_LLM_DEAL_DATA_AUTHORISED=true`.
-
-  Do not set any of these without written authorisation for that use.
+- Live AI is only ever switched on by `APEX_AI=live` (section 11). It is never on by default. Do not put a key or
+  any of the live AI settings in `backend/.env` or your shell profile.
 
 ## 8. Troubleshooting
 
@@ -276,8 +271,8 @@ The individual steps `db-up`, `migrate`, `start` and `stop` still exist, and `up
   - The optional production web mode (`APEX_WEB=prod scripts/apex_local.sh up`) runs `next build`. That needs
     internet once, to download the Google fonts. Offline, the build fails cleanly and nothing is left running.
     The default development mode does not need it.
-- **Onboarding claim extraction.** The legacy "extract claims" step reports that it was skipped, because no
-  language model is configured. That is expected in local mode. The data room, document intelligence, evidence,
+- **Onboarding claim extraction.** In the default (mock) mode the legacy "extract claims" step reports that it
+  was skipped, because no language model is configured. It works in live AI mode (section 11). The data room, document intelligence, evidence,
   financials, market, risks and IC reports are unaffected.
 - **Smoke test.** The first test in `frontend/e2e/smoke.spec.ts` passes only in CI (`APP_ENV=test`). It is
   expected to fail against a local development instance.
@@ -308,3 +303,67 @@ scripts/apex_local.sh up
 ```
 
 `up` recreates the database and migrates it.
+
+## 11. Live AI with Claude (`APEX_AI=live`)
+
+Live AI runs the same app with Anthropic's Claude in place of the mock worker. It uses the gateway that is already
+in the code. It runs as a separate instance: its own database (`apex_ai`), document store (`~/apex-blobstore-ai`)
+and backups (`~/apex-backups-ai`). Your mock-mode data in `apex_dev` is not touched and is never sent anywhere.
+
+**Only synthetic or public company information may go into the AI instance.** Every document uploaded there is
+sent to Anthropic when it is analysed. The app cannot tell confidential documents from public ones. Never upload
+DSGCP or portfolio-company material to it.
+
+### Store the key (once)
+
+```bash
+scripts/apex_local.sh ai-key-set
+```
+
+It asks for the workspace id of the dedicated Anthropic workspace (`wrkspc_...`), then for the API key at a hidden
+prompt (twice). Both go into your login Keychain. The key is never shown, written to a file or put on a command
+line. Check with `ai-key-check`; remove with `ai-key-delete`.
+
+### Check, then one paid test call
+
+```bash
+APEX_AI=live scripts/apex_local.sh ai-preflight
+```
+
+No model call is made. It checks the Keychain, the workspace pin, model and limits, the spending cap, that no key
+is in `backend/.env`, that Apify is off, and the gateway configuration.
+
+```bash
+APEX_AI=live scripts/apex_local.sh ai-smoke
+```
+
+This makes one paid call (a fixed "2 + 3" prompt, no deal data; at most about USD 0.02). You must type `SEND`.
+
+### Run, and watch the spend
+
+```bash
+APEX_AI=live scripts/apex_local.sh up
+```
+
+```bash
+APEX_AI=live scripts/apex_local.sh ai-usage
+```
+
+Stop with `scripts/apex_local.sh down`, as usual. To switch between mock and live mode, run `down` first; the
+launcher refuses to mix them.
+
+### What it does
+
+- **Claude is used by:** document evidence extraction, the ten-stage diligence run (business model, market,
+  competition, commercial, financial, founders, risks, red team, memo), the financial, market and investment
+  specialists, the IC report sections, and the legacy claim extraction, investor review and evaluate endpoints.
+- **Still deterministic:** the consumer specialist, the investment scoring and the IC recommendation, which are
+  computed by rules. The model cannot change them. Apify collection stays off.
+- **Limits:** model `claude-sonnet-5-5`, effort medium, at most 12,000 output tokens per call (thinking
+  included), 240 s timeout, 2 retries. A hard cap of USD 25 on all recorded spend in `apex_ai`, below the USD 30
+  limit of the Anthropic workspace; when it is reached, calls are refused before they are sent.
+- **The key** is given only to the API and worker processes when they start, never to the web app.
+
+Options, all optional: `APEX_AI_MODEL`, `APEX_AI_EFFORT` (low, medium, high), `APEX_AI_MAX_OUTPUT_TOKENS`
+(1024–16384), `APEX_AI_CAP_USD` (must stay below `APEX_AI_PROVIDER_LIMIT_USD`, default 30),
+`APEX_AI_MONTHLY_USD`.
