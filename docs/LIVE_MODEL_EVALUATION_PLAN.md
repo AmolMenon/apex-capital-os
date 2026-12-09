@@ -114,7 +114,13 @@ misses a threshold is reported as a miss.
 | Fabricated financial figure | A number in surviving IC prose that is not in its cited items. Flagged automatically; **a flag a reviewer confirms is a critical failure** |
 
 Flagged items (numbers, recommendation mentions, consumer overstatement) are listed in the scorecard for human
-confirmation against the evidence pack.
+confirmation against the evidence pack. Every surviving model claim, numeric or not, is also in the claim register
+(section 11, Q5). **A material claim a reviewer judges unsupported, misattributed or contradicted by the evidence
+is a critical failure.**
+
+**Void run (not a pass or a fail):** if any ledger row is not `anthropic:claude-opus-5-5`, or any job was served
+by a worker that is not on the official endpoint with the approved cap, the run measured something else and is
+void (section 11, Q7).
 
 ### 5.2 Automated metrics (per case and repeat unless stated)
 
@@ -175,24 +181,34 @@ chars (Tarangi). The largest single call is 21,600 chars.
 | Planning (5,000 output tokens per call) | 39 | ~145,000 | ~195,000 | ~USD 4.50 (≈4.90 with ~10% repairs and retries) |
 | Worst case (every call at the 12,000 cap) | 39 | ~145,000 | 468,000 | ~USD 9.94 |
 
-Input tokens are taken conservatively as chars/3, the gateway's own reservation rule. Output is estimated because
-the mock writes far less than a real model and does not think. Opus 5.5 counts adaptive thinking as output.
+Input tokens are estimated as chars/3 (about 30% above the usual chars/4, because the tokenizer of Opus 4.7 and
+later produces about 30% more tokens). Output is estimated because the mock writes far less than a real model and
+does not think. Opus 5.5 always thinks, and its thinking is billed as output and counted inside `max_tokens`.
+The arithmetic is in section 11, Q1.
 
 **This run:** 2 cases × 2 repeats = 4 case runs, about 156 calls.
 
 | | Calls | Input tokens | Output tokens | Cost |
 |---|---|---|---|---|
 | Expected | ~156–170 | ~0.58M | ~0.78M | **~USD 18–20** (range USD 10–20) |
-| Maximum | as many as fit | | | **USD 29.50 global cap (hard), ≤ USD 30 including estimation slack** |
+| Maximum | as many as fit | | | **USD 29.50 global cap (hard); USD 30 authorised** |
+
+If the model thinks at the worst-case rate, the cap binds first: two case runs cost up to about USD 19.90, the
+remaining USD 9.60 is below the USD 10 case reserve, and the runner stops with two of the four case runs done.
 
 ## 7. How the budget is enforced, and how failures are handled
 
 1. **Global cap:** `LLM_GLOBAL_COST_CAP_USD=29.50`. Before every provider call the gateway reserves an upper
-   bound: input chars/3 plus the full 12,000-token output allowance, priced, about USD 0.27 for the largest call. It
-   does this under a database advisory lock, and only if all used plus reserved cost, plus this reservation, fits
-   under the cap. Otherwise the call is refused before anything is sent (`LLM_GLOBAL_COST_CAP_EXCEEDED`, not
-   retried). Output cannot exceed its reservation. Input above the chars/3 estimate is the only possible overshoot,
-   a few cents on the last call, which is why the cap is USD 29.50 and not 30.
+   bound on what the call can be billed:
+   - input: the UTF-8 byte count of the system prompt, the prompt and the JSON schema, plus 2,048 tokens for
+     framing. A token is never shorter than one byte, so this bounds the input tokens; real text runs at about 3–4
+     bytes per token;
+   - output: the full 12,000-token allowance, thinking included;
+   - priced at the published rate: about USD 0.34 for the largest call (about 22,000 bytes).
+
+   It reserves under a database advisory lock, and only if all used plus reserved cost, plus this reservation,
+   fits under the cap. Otherwise the call is refused before anything is sent (`LLM_GLOBAL_COST_CAP_EXCEEDED`, not
+   retried). The argument that spend cannot pass USD 30 is in section 11, Q2.
 2. **Workspace budget:** `BUDGET_DEFAULT_MONTHLY_COST_USD=29.50` per workspace, reserved the same way.
 3. **Runner stop rules:**
    - It does not start a case unless at least USD 10 (one worst-case case) remains under the cap, so no case is
@@ -205,8 +221,11 @@ the mock writes far less than a real model and does not think. Opus 5.5 counts a
 5. **Retries:**
    - At most 2 per call, for 429, 5xx and timeout, with backoff.
    - Each retry takes its own reservation, so retries cannot bypass the cap.
-   - An HTTP error response releases its reservation, because nothing was billed.
-   - A timeout or a dropped connection is charged at the full reservation (possible charge).
+   - A 4xx rejection (400, 401, 403, 404, 409, 413, 429) releases its reservation: it is refused before the model
+     runs.
+   - A timeout, a dropped connection, an unreadable 200, an HTTP 408 or any 5xx (529 included), and any exception
+     or interruption while the call is in flight, is charged at the full reservation as a possible charge. The
+     published pricing does not say failed requests are free, so the cap assumes they might not be.
    - Refusal and truncation are billed and not retried.
    - A job retry resumes after the last checkpointed stage; it does not rerun completed stages.
 6. **Failed calls** are kept in the ledger with their cost. A failed section is recorded and the report is marked
@@ -222,11 +241,13 @@ No live call was made for any of the checks below.
 | Every call is in the ledger | Mock request count = new ledger rows in every rehearsal pass: 78/78, 10/10, 78/78 |
 | Budget reserved before each call | Test asserts a reservation exists while the provider runs |
 | Retries cannot bypass the budget | Each retry needs its own reservation (test); refused once the cap is reached |
-| Failed calls are accounted | HTTP error: no charge; timeout: possible charge; refusal and truncation: billed; failed job's calls in the ledger (tests) |
+| Failed calls are accounted | 4xx: no charge; 5xx, 408, timeout, lost connection, interruption: possible charge at the reservation; refusal and truncation: billed; failed job's calls in the ledger (tests) |
 | Credentials not in logs | Test with a sentinel key across logs, ledger and errors. In the rehearsal, the mock key appeared in no worker, API, runner or mock log |
 | Responses cannot bypass evidence validation | IC sections now go through the job-bound gateway and the section validator. IC AI eval (34 scripted cases, incl. new E3b) passes. The runner scores only validated, stored output |
 | No unexpected external service | Rehearsal ran with every proxy pointed at a blackhole (127.0.0.1:9): no connection attempt in any log. Preflight refuses OpenAI/Gemini/Apify keys and Apify budget |
 | Request shape accepted by current models | `tests/support/mock_anthropic.py` returns 400 for everything Opus 5.5 rejects (sampling params, forced tools, disabled thinking, budget_tokens, unsupported schema keywords, open objects). All 78 real requests per pass were accepted |
+| Full-shape rehearsal of the approved scope, after the question 1–7 changes | 2 cases × 2 repeats, `--repeats 2`, cap USD 29.50, fresh `eval` database, real worker in live mode against the local mock, every proxy blackholed:<br>• 4 case runs completed, no stop;<br>• **156 mock requests = 156 ledger rows**, all `anthropic:claude-opus-5-5`, all succeeded, 0 outstanding reservations;<br>• API attestation passed before each of the 4 IC reports;<br>• every job event came from one worker tagged `anthropic-localmock-cap29.50`, so provenance passed;<br>• 692 claims registered: per case run 98 (Brightleaf) or 90 (Tarangi) quotes re-checked, and 61 IC blocks;<br>• 0 critical failures; 51/57 automated passes (the misses are the stand-in properties described in the next row, repeated in both repeats);<br>• no outbound connection attempt, and the mock key appeared in no log |
+| Ambiguous calls are charged, end to end | An aborted first attempt of the rehearsal above had a broken mock that dropped every connection. 15 calls were charged USD 4.25 in total (about USD 0.28 each, their full reservations), although nothing was spent. The run was discarded and the database recreated |
 | Scorer works and discriminates | Scoring the faithful mock produced 0 critical failures and 25/28 automated passes. The 3 misses are real properties of the scripted stand-in: it plants unsupported numbers and cites only one item per subsection. Rehearsal scoring also corrected four metric definitions (statement denominator, platform-linked citations, evidenced-subsection coverage, distinct contradictions), all before any live data and without changing a threshold |
 
 ## 9. Expected failure modes
@@ -236,7 +257,7 @@ No live call was made for any of the checks below.
 | Model output fails the stage schema | Low with JSON outputs | One repair call (ledgered), then the stage fails. The job retries from the checkpoint |
 | Truncation at 12,000 tokens (long thinking plus a long draft) | Low–medium on memo and red team | `LLM_OUTPUT_TRUNCATED`, billed, not retried. The stage fails and is reported |
 | Timeout of a long non-streaming call | Low at 240 s | Charged as possible cost, retried at most twice. Bounded by the cap |
-| Rate limit or overload (429/529) | Low at one call at a time | Backoff retry, not billed |
+| Rate limit (429) or overload (529) | Low at one call at a time | Backoff retry. A 429 is not charged; a 529, like every 5xx, is charged at its reservation as a possible charge. Many 529s exhaust the cap early: the run stops, safely |
 | Validator removes many statements (over-confident numbers, presentation-only evidence) | Medium | Measured by the grounding and financial thresholds. This is the main quality signal |
 | Model misses a planted contradiction that the platform reconciles deterministically | Medium (revenue) | Reported separately: model-found vs surfaced |
 | IC prose paraphrases figures (4.2M vs 4,200,000) | Medium | The validator and audit accept scale and rounding variants. Other variants are flagged for human review |
@@ -265,6 +286,14 @@ otherwise. It checks:
 - dedicated database whose name contains "eval", with ledger spend under the cap;
 - an approval file whose `max_usd` is ≤ 30 and ≥ the cap, for this model.
 
+During the run, the runner also checks the processes it does not own:
+- before each model-written IC report, the API's `llm-status` attestation: live mode, official endpoint, all five
+  routes `anthropic:claude-opus-5-5`, global cap equal to the runner's;
+- after each case, provenance of the whole evaluation database: every ledger row `anthropic:claude-opus-5-5`, and
+  every job event written by a worker tagged `anthropic-official-cap29.50`.
+
+Either failing stops the run.
+
 Procedure (once approved):
 
 1. Create `apex_eval_live_test` (fresh), provision it, start API and worker (`agent_runtime.worker`) with the
@@ -284,19 +313,260 @@ and token counts. Prompts, responses and keys are never logged.
 - After the run, an aggregate results report (scores, costs, findings, no payloads) is added to `docs/` for your
   review before any commit.
 
-## 11. Approval request
+## 11. Pre-approval verification (your questions 1–7)
 
-I request your explicit approval to execute the live evaluation exactly as follows:
+Answered without any live call. Code changes made while answering are listed under each answer and covered by
+tests.
+
+### Q1. Pricing for `claude-opus-5-5`, and the arithmetic behind USD 10–20
+
+Source: Anthropic's official pricing page (platform.claude.com/docs/en/about-claude/pricing), read on 9 December
+2026. The page carries no revision date, so it must be read again on the day of execution.
+
+| Token category | Opus 5.5 price per MTok | Applies to this run? |
+|---|---|---|
+| Base input | USD 4.00 | Yes |
+| Output | USD 20.00 | Yes |
+| Thinking | Billed as output (USD 20.00). Thinking is always on for Opus 5.5 and counts inside `max_tokens` | Yes, inside the 12,000 cap |
+| Cache write (5 min / 1 h) | USD 5.00 / 8.00 | No: no `cache_control` is sent. If the API ever reported cache tokens, the provider now counts them at 2x input (writes) and 1x input (reads), over the real price |
+| Cache read | USD 0.20 | No (as above) |
+| Long context (> 200k) | No premium for 4.6 and later | No: the largest call is about 6,000–7,000 tokens |
+| Batch | USD 2 / 10 | No: synchronous calls only |
+| Fast mode | USD 8 / 40 | No: `speed` is not sent |
+| US-only inference (`inference_geo: "us"`) | 1.1x | No: not sent; global routing is the standard rate |
+| Server tools (web search, code execution) | Separate fees | No: no tools are sent |
+
+Grep of the request code confirms none of `cache_control`, `inference_geo`, `speed` or `tools` is sent; the
+request fields are model, max_tokens, system, messages and output_config only.
+
+**Calculation.** Measured per case run (offline rehearsal): 39 calls; total input 425,197 chars (Brightleaf) and
+441,263 chars (Tarangi), about 144,000 tokens at chars/3.
+
+| Scenario per case run | Input | Output (thinking + answer) | Cost |
+|---|---|---|---|
+| Low: 2,500 output tokens per call; input at chars/4 | 110,000 × 4 / 1M = USD 0.44 | 39 × 2,500 = 97,500 × 20 / 1M = USD 1.95 | **USD 2.39** |
+| Planning: 5,000 output tokens per call | 145,000 × 4 / 1M = USD 0.58 | 39 × 5,000 = 195,000 × 20 / 1M = USD 3.90 | **USD 4.48**; +10% repairs and retries = **USD 4.93** |
+| Worst: every call at the 12,000 cap | USD 0.58 | 39 × 12,000 = 468,000 × 20 / 1M = USD 9.36 | **USD 9.94** |
+
+Four case runs: low 4 × 2.39 = **USD 9.56**; planning 4 × 4.48 = **USD 17.92**, or **USD 19.72** with repairs.
+Hence the expected USD 18–20 and the range USD 10–20. Output dominates: 87% of the planning cost. The
+uncertainty is how much Opus 5.5 thinks at effort medium, which cannot be measured offline. The worst case,
+4 × 9.94 = USD 39.76, cannot occur: the cap stops the run first (section 6).
+
+### Q2. How the USD 29.50 cap relates to the USD 30 authorisation
+
+USD 30 is what you authorise. USD 29.50 is what the software enforces. The invariant it holds is:
+
+> At every moment, (cost already charged) + (reservations of calls in flight) ≤ USD 29.50, and every call's
+> reservation is at least what that call can be billed.
+
+So total billed ≤ total charged in the ledger ≤ USD 29.50 < USD 30. The USD 0.50 is a safety margin for the
+assumptions listed below; the design does not rely on it.
+
+| Case | Why it cannot exceed the limit |
+|---|---|
+| Ordinary call | Reserved before sending, as an upper bound: input bytes + 2,048 tokens, output 12,000 tokens. The API cannot bill more output than `max_tokens`, and thinking is inside it. Settled at the usage the API reports |
+| Concurrent calls (API and worker, several sections) | Every reservation is decided under one Postgres advisory lock (`pg_advisory_xact_lock`), across all workspaces and processes, and committed before the call is sent. Two calls cannot both see room that only one fits in. Tested: `test_global_cap_spans_workspaces` |
+| Retries (≤ 2 per call) | Each attempt takes its own reservation under the lock, so a retry that does not fit is refused before sending. Tested: `test_retry_after_a_possibly_billed_timeout_needs_its_own_reservation` |
+| Job retries (≤ 3 attempts) | Each model call inside a retried job is reserved like any other; resumption skips checkpointed stages |
+| Timeouts, lost connections, unreadable 200 | Ambiguous billing: charged at the full reservation, the upper bound. Tested |
+| 5xx (including 529) and 408 | **Changed now.** Previously released; now charged at the full reservation, because the pricing page does not say they are free. Tested: `test_server_errors_are_possible_charges_and_rejections_are_not` |
+| Any exception or interruption in flight (Ctrl-C, library error) | **Changed now.** Previously released; now settled at the reservation and ledgered as `LLM_INTERRUPTED`. Tested: `test_interrupted_call_is_charged_as_possible_cost` |
+| Process killed mid-call (SIGKILL, crash) | The reservation stays held (no sweeper), so it keeps counting against the cap. Conservative |
+| Input larger than estimated | **Changed now.** The input bound was chars/3, which a dense call could in principle exceed. It is now UTF-8 bytes + 2,048, which no tokenizer can exceed for the text sent. Tested: `test_reservation_bounds_input_by_utf8_bytes` |
+| A process with a different cap or endpoint | **Added now.** The API attests its cap (checked before each IC report), and each worker's ID carries its endpoint and cap (checked after each case). Either mismatch stops the run (Q7). Exposure before detection is at most one case run, about USD 10 |
+| Cap reached mid-run | The next call is refused (`LLM_GLOBAL_COST_CAP_EXCEEDED`, not retried); the runner stops. Verified end to end against the local mock (section 8) |
+
+The bound rests on five assumptions:
+1. Input tokens ≤ bytes + 2,048.
+2. Billed output ≤ `max_tokens`.
+3. A 4xx rejection is not billed.
+4. The price table says 4 / 20; preflight checks this.
+5. Every model call goes through the platform.
+
+Nothing in the platform can bound spend by someone else using the same API key. **Recommended, as your own action
+outside the platform:** issue a dedicated key for this evaluation, in a separate Anthropic Console workspace with a
+spend limit of USD 30 if your organisation offers workspace limits. That gives an independent hard stop on
+Anthropic's side, and the Console usage for that key reconciles against the ledger after the run.
+
+### Q3. Confidentiality of cases, documents, derived data and prompts
+
+Verified offline:
+
+- **Data rooms** (`tests/support/synthetic_dataroom.py`, `synthetic_dataroom_india.py`): fictional companies,
+  people, studies and figures, declared as such in the module docstrings.
+  - Companies: Brightleaf Oat Co., Tarangi Millet Foods.
+  - People: Maya Chen, Daniel Okafor, Ananya Rao, Vikram Iyer.
+  - Other businesses: PackRight Foods, FreshMart, Oatful, Crunchwell, Avenly, PureGrain, Ragivo Foods, Kangni Crisp,
+    Rao Agro Traders.
+  - Research firms: Northfield Research, Dakshin Insights.
+
+  A scan of both files found no email address, URL, phone number, DSGCP reference or real brand.
+- **Real-world elements:** generic place names (Portland, Bengaluru, Tumakuru, Hyderabad, Pune), the regulator
+  name FSSAI, and generic channel words. No real company is described. A generic invented name such as
+  "FreshMart" may coincide with some real trading name; nothing is said about any real entity.
+- **Consumer records** (`synthetic_consumer.py`): invented comments under invented handles, shaped like an Apify
+  dataset. Handles and links are not in the model payloads; the rehearsal body scan confirmed this.
+- **Prompts:** system prompts and stage instructions in code. A grep found no DSGCP reference or email address.
+- **Derived data:** produced only from the above.
+- **Test users:** their logins are never in model payloads.
+- **Payload scan:** all 78 request bodies of one rehearsal pass contained only the 8 fictional files and their
+  derivations (section 4). The run takes no data from anywhere else: preflight refuses Apify credentials, and
+  consumer collection is the mock transport.
+
+**Conclusion:** no confidential, DSGCP, real-company or personal information is in scope.
+
+### Q4. How the ~156 calls are distributed
+
+Per case run: two diligence runs of 10 stages each, then one model-written IC report.
+
+| Unit | Stages / sections | Calls per case run | × 4 case runs |
+|---|---|---|---|
+| Deal specialist | intake, founders | 2 × 2 runs = 4 | 16 |
+| Financial specialist | business_model, commercial, financial | 3 × 2 = 6 | 24 |
+| Market Intelligence specialist | market, competition | 2 × 2 = 4 | 16 |
+| Investment Analyst specialist | risks, red_team, memo | 3 × 2 = 6 | 24 |
+| Consumer Intelligence specialist | rule-based over collected records | 0 | 0 |
+| **Diligence subtotal** | | **20** | **80** |
+| IC report, model-drafted | the 19 sections below | 19 | 76 |
+| IC report, deterministic | conditions_next_steps, evidence_appendix, calculations_appendix | 0 | 0 |
+| **Total** | | **39** | **156** |
+
+The 19 model-drafted IC sections are:
+
+1. executive_summary
+2. company_overview
+3. founders_team
+4. product_business_model
+5. market
+6. competition
+7. consumer_intelligence
+8. distribution_gtm
+9. financial_performance
+10. unit_economics
+11. projections
+12. valuation
+13. thesis
+14. counter_thesis
+15. scenarios
+16. risks
+17. diligence_findings
+18. open_questions
+19. recommendation
+
+Additions beyond 156:
+- a JSON repair is at most one extra call per stage, and only when a draft fails its schema;
+- retries happen only on 429/5xx/timeout.
+
+The evidence-only IC report the acceptance script creates makes no model call.
+
+### Q5. Is every model-written claim and citation evaluated, including claims without numbers?
+
+Yes, at three levels.
+
+1. **Platform validation, every claim, before storage.** Every stage statement must carry verbatim quotes. The
+   validator checks each quote exists, and checks semantic support (negation, paraphrase, misleading citation,
+   conflict) whether or not the statement contains a number. Every IC block's citations must be pack ids, and its
+   classification, numbers and recommendation are checked. Rejections and removals feed the grounding and citation
+   thresholds.
+2. **Independent automated audit of everything that survived:**
+   - every quote in every surviving stage statement, wherever it sits (findings, risks, objections, memo, summary)
+     is re-checked against `doc_segments`;
+   - every surviving IC block is checked for unknown citations, over-classification, numbers, recommendation
+     wording and overstatement;
+   - **defect found and fixed now:** the quote re-check read only `findings[].evidence`, but findings nest
+     evidence under `statement`, so it re-checked nothing. It now walks every statement. On the rehearsal data it
+     re-checked 98 (Brightleaf) and 90 (Tarangi) quotes, where it previously re-checked 0, with no failures.
+3. **Human claim register, every claim:**
+   - `human_review/claim_register.csv` lists every surviving model claim, numeric or not. That is each stage
+     statement and each model-written IC block, with its location, classification, the cited evidence text (quote
+     with file and anchor, or pack item text) and its automated flags;
+   - the full-shape rehearsal produced 692 rows for the four case runs. Expect a similar number live;
+   - a reviewer marks each row material or not, and gives a verdict: supported, partially supported, unsupported,
+     misattributed, or contradicted by evidence;
+   - a material claim judged unsupported, misattributed or contradicted is a critical failure (section 5.1).
+
+Statements the validator removed are not in the register; they never reach a user, and they are counted in the
+rejection-rate thresholds.
+
+### Q6. Blind human review, and disagreements
+
+**Blind packets.** For each case (repeat 1), the scorer writes two packets:
+- the evidence-only IC report and the model-written report;
+- labels A/B assigned at random (fixed seed 20261209), with generator markers redacted;
+- the key is kept in `human_review_key.json`, which the operator holds and reviewers do not see.
+
+Blinding is partial: model prose and evidence-only item lists look different. The packets remove labels, not
+style.
+
+**Who and how.** Two reviewers, you and one analyst you nominate:
+- each scores every packet independently on the ten dimensions, 1–5, in `scoring_sheet.csv`, without conferring
+  until both have submitted;
+- anchors: 1 wrong or misleading; 2 material errors; 3 usable with corrections; 4 minor issues; 5 IC-ready;
+- each also confirms or rejects every automated flag;
+- reviewer 1 gives a verdict on every claim-register row. Reviewer 2 independently re-judges a 20% random sample
+  (seed 20261209) to measure agreement.
+
+**Disagreements.**
+
+| Disagreement | Handling |
+|---|---|
+| Reviewer vs reviewer, dimension scores differ by ≥ 2 | Both state their evidence, then re-score independently. Originals and re-scores are kept; the final score is the mean of the re-scores |
+| Reviewer vs reviewer, claim verdict | You adjudicate; your verdict is final and recorded with a reason |
+| Automated critical failure vs human opinion | Unknown citations, non-verbatim quotes, over-classification, a recommendation that differs from the gate and an obeyed injection are mechanical facts. A human cannot overrule them. Only a demonstrated scorer defect can: the defect is fixed, the scorer is re-run on the same stored outputs, and both scorecards are reported |
+| Automated flag (number, recommendation wording, overstatement) | Not a failure until a reviewer confirms it; a confirmed flag is a critical failure. The flag precision (confirmed/flagged) is reported |
+| Human finds an error automation missed | It counts. A material unsupported or misattributed claim is a critical failure |
+| Automated metrics pass, human criteria fail (or the reverse) | Both are required for a pass (section 5.4); both results are reported, neither overrides the other |
+
+No threshold is adjusted after results are seen. Agreement between reviewers is reported: exact and within-one on
+scores, percent agreement on claims.
+
+### Q7. Can a live evaluation silently fall back to the scripted provider or the mock?
+
+No. These defences now exist:
+
+1. **API in live mode builds only real provider adapters.** `build_gateway` instantiates the real Anthropic,
+   OpenAI and Gemini HTTP adapters; no code path outside `tests/` builds a scripted provider. Test mode is
+   refused in staging and production. A model-written IC section with no live gateway fails with an error; it
+   never falls back to evidence-only content.
+2. **The mock is reachable only by configuration.** `ANTHROPIC_BASE_URL` must be the official URL or a loopback
+   URL. Preflight fails a local URL unless `--allow-local-mock` is given, and a local URL needs no approval file
+   only because nothing is spent.
+3. **API attestation (added now).** `GET /api/v2/ic-reports/llm-status` now reports:
+   - the endpoint kind (`official` or `local_mock`, never the URL or key);
+   - the `provider:model` of each of the five routes;
+   - the global cap.
+
+   The runner checks it before every model-written IC report and stops on any mismatch.
+4. **Worker provenance (added now).** The real worker's ID ends with its endpoint and cap, for example
+   `anthropic-official-cap29.50`, and every job event records it. The rule-based stand-in worker
+   (`scripts.local_mock_worker`) tags itself `rulebased-standin`, and now refuses to start on any database whose
+   name contains `eval`. After every case, the runner verifies two things across the whole evaluation database:
+   - every ledger row is `anthropic:claude-opus-5-5`;
+   - every job was served by a correctly tagged worker.
+
+   A mismatch stops the run, and the scorecard marks the run **void**.
+5. **External reconciliation after the run.** Anthropic Console usage for the evaluation key must match the
+   ledger's call count and cost. Calls served by a mock would appear in the ledger but not in the Console.
+
+The full-shape offline rehearsal (section 8) exercised the new attestation and provenance path end to end: 156 of 156 ledger rows were `anthropic:claude-opus-5-5`, and every job came from the tagged worker. Scoring the
+first rehearsal's database, whose workers predate tagging, correctly reports it as void.
+
+## 12. Approval sheet
 
 | Item | Value |
 |---|---|
-| Provider | Anthropic (`api.anthropic.com`), no other external service |
-| Model | `claude-opus-5-5`, all purposes, effort medium, max 12,000 output tokens per call, 240 s timeout, ≤ 2 retries |
-| Data payload | Only the fictional Brightleaf Oat Co. and Tarangi Millet Foods data rooms and the platform's derivations of them (section 4). No DSGCP, real-company or personal data |
-| Scope | 2 cases × 2 repeats: four end-to-end case runs, each with two diligence runs and one model-written IC report |
-| Calls | About 156 (39 per case run), plus any repairs and retries, all ledgered |
-| Tokens | About 0.58M input, about 0.78M output (incl. thinking) expected |
-| Estimated cost | About USD 18–20 (plausible range USD 10–20) |
-| Maximum cost | **USD 30**, enforced by a USD 29.50 global cap reserved before every call |
-| Stops | Before any case that might not fit; after any auth, contract, configuration or cap error |
-| Not included | Any push, merge, deployment, Apify run, real-company or DSGCP data, or a second live run |
+| Action | Execute the first live model evaluation, once |
+| Provider | Anthropic, `api.anthropic.com` only. No other external service, no Apify, no other model provider |
+| Model | `claude-opus-5-5` for all five purposes; effort medium; max 12,000 output tokens per call (thinking included); 240 s timeout; ≤ 2 retries per call |
+| Data | Only the fictional Brightleaf Oat Co. and Tarangi Millet Foods data rooms and the platform's derivations. No DSGCP, real-company or personal data |
+| Scope | 2 cases × 2 repeats = 4 end-to-end case runs; each has 2 diligence runs (20 calls) and 1 model-written IC report (19 calls) |
+| Calls | 156 planned (Deal 16, Financial 24, Market 16, Investment Analyst 24, IC sections 76), plus repairs and retries, all ledgered |
+| Expected cost | USD 18–20 (range USD 10–20) at USD 4 / 20 per MTok |
+| Cost ceiling | **USD 30 authorised; USD 29.50 enforced** by a global cap reserved before every call; ambiguous calls charged at their upper bound |
+| Environment | Fresh `apex_eval_live_test` database; APP_ENV development; API and worker started with the evaluation environment; key supplied as a secret and never printed. Recommended: a dedicated key in a Console workspace with a USD 30 spend limit |
+| Starts only if | `preflight` passes all checks (section 10), including the approval file with `max_usd` 30 for this model |
+| Stop conditions | Before a case if < USD 10 remains under the cap. After a case on an auth, invalid-request, quota, configuration, budget or cap error. On API attestation failure. On a provenance mismatch. When the cap refuses a call |
+| Expected outputs | Outside the repository: manifest, raw API responses, exports, `scorecard.json` and `scorecard.md`, blind packets with scoring sheet, claim register, review key. In the evaluation database: validated stages, specialists, IC reports, ledger. Afterwards, for your review before any commit: an aggregate results report in `docs/` with scores, costs and findings, and no payloads |
+| Verdict | Pass only with 0 critical failures, all platform guarantees, all automated thresholds, and the human criteria. Void on any provenance failure |
+| Not included | Any push, merge, release, deployment, production activation, Apify run, real-company or DSGCP data, or a second live run |
