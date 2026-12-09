@@ -10,6 +10,10 @@ Unknown pricing stays unknown: cost is accumulated only for priced models; token
 use on unpriced models is tracked separately. A workspace with a *cost* limit
 cannot use an unpriced model (the limit could not be enforced), so such calls are
 refused with LLM_BUDGET_PRICING_UNKNOWN.
+
+Global cap (LLM_GLOBAL_COST_CAP_USD): when set, every reservation first takes one database-wide advisory lock, then
+checks the sum of used and reserved cost over every workspace and every period in this database. Concurrent calls in
+different workspaces therefore cannot jointly pass the cap either. Unpriced models are refused while it is set.
 """
 from __future__ import annotations
 
@@ -17,6 +21,7 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Callable, Optional
 
+from sqlalchemy import func, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from agent_runtime.common import utcnow
@@ -31,6 +36,13 @@ class BudgetExhausted(LLMBudgetExceeded):
 
 class BudgetPricingUnknown(LLMBudgetExceeded):
     code = "LLM_BUDGET_PRICING_UNKNOWN"
+
+
+class GlobalCapExhausted(LLMBudgetExceeded):
+    code = "LLM_GLOBAL_COST_CAP_EXCEEDED"
+
+
+GLOBAL_LOCK_KEY = 0x41504558   # 'APEX': serialises reservations while a global cap is set
 
 
 @dataclass
@@ -87,7 +99,17 @@ class BudgetService:
     def reserve(self, workspace_id: int, tokens: int, cost_usd: Optional[float]) -> Reservation:
         token_limit, cost_limit = self.limits(workspace_id)
         start = period_start(self.clock())
+        cap = settings.LLM_GLOBAL_COST_CAP_USD
         try:
+            if cap is not None:
+                # always taken before any row lock, so lock order is the same for every caller (no deadlock)
+                self.db.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": GLOBAL_LOCK_KEY})
+                if cost_usd is None:
+                    raise BudgetPricingUnknown("this model has no configured price and a global cost cap is set")
+                total = self.db.query(func.coalesce(func.sum(WorkspaceUsage.cost_used_usd
+                                                             + WorkspaceUsage.cost_reserved_usd), 0.0)).scalar()
+                if float(total) + cost_usd > cap:
+                    raise GlobalCapExhausted("the global model cost cap would be exceeded")
             u = self._locked_usage(workspace_id, start)
             if cost_limit is not None and cost_usd is None:
                 raise BudgetPricingUnknown("this model has no configured price and the workspace has a cost limit")

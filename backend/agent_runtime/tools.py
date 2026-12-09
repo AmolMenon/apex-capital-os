@@ -91,6 +91,16 @@ def ingest_document_version(ctx, version_id: str) -> dict:
             "segment_count": v.segment_count}
 
 
+class _JobGateway:
+    """The gateway interface IC report sections expect, routed through the agent context (budget + ledger)."""
+
+    def __init__(self, ctx):
+        self._ctx = ctx
+
+    def generate(self, req):
+        return self._ctx.llm(req)
+
+
 def generate_ic_report(ctx, report_id: str, section_key=None) -> dict:
     """Write the sections of an IC report version of the job's own decision (all, or one regenerated section)."""
     from db.models import ICReport
@@ -100,7 +110,9 @@ def generate_ic_report(ctx, report_id: str, section_key=None) -> dict:
     r = ctx.db.query(ICReport).filter_by(public_id=str(report_id), **scope).first()
     if r is None:
         raise ToolError("IC report not found for this job")
-    gw = S.gateway_or_none() if r.generator == "llm" else None
+    # model-written sections go through the job's own context: reserved against the workspace budget and written
+    # to the ledger with this job's id, exactly like every other agent call
+    gw = _JobGateway(ctx) if (r.generator == "llm" and S.llm_available()) else None
     if section_key is None:
         S.run_all(ctx.db, r, gw, ctx.user_id)
     else:

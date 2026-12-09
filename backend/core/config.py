@@ -45,6 +45,13 @@ class Settings(BaseSettings):
     # (None = unlimited; usage is always tracked).
     BUDGET_DEFAULT_MONTHLY_TOKENS: Optional[int] = None
     BUDGET_DEFAULT_MONTHLY_COST_USD: Optional[float] = None
+    # Hard cap on model spend across ALL workspaces and all periods recorded in this database (USD), enforced by
+    # the same pre-call reservation under one database-wide lock. Meant for a bounded evaluation or pilot run in its
+    # own database. None = no global cap (per-workspace budgets still apply).
+    LLM_GLOBAL_COST_CAP_USD: Optional[float] = None
+    # Thinking depth for Anthropic models that take output_config.effort (low|medium|high|xhigh|max). None = the
+    # model's own default.
+    LLM_EFFORT: Optional[str] = None
     # Document intelligence (docintel/): input safety limits and embeddings.
     DOCINTEL_MAX_BYTES: int = 50 * 1024 * 1024
     DOCINTEL_MAX_UNITS: int = 2000                 # pages / slides / sheets / body blocks
@@ -154,6 +161,9 @@ class Settings(BaseSettings):
     OPENAI_MODEL: str = "gpt-4o-mini"
     ANTHROPIC_API_KEY: Optional[str] = None
     ANTHROPIC_MODEL: str = "claude-sonnet-5-5"
+    # None or https://api.anthropic.com = the real API. Anything else is accepted only outside staging/production and
+    # only for a local mock of the Messages API (offline rehearsal); see validate_llm_routing.
+    ANTHROPIC_BASE_URL: Optional[str] = None
 
     LOG_LEVEL: str = "INFO"
 
@@ -177,6 +187,18 @@ class Settings(BaseSettings):
             value = getattr(self, name)
             if value is not None and value not in providers:
                 raise ValueError(f"{name} must be one of {providers}")
+        if self.LLM_EFFORT is not None and self.LLM_EFFORT not in ("low", "medium", "high", "xhigh", "max"):
+            raise ValueError("LLM_EFFORT must be low, medium, high, xhigh or max")
+        if self.LLM_GLOBAL_COST_CAP_USD is not None and self.LLM_GLOBAL_COST_CAP_USD < 0:
+            raise ValueError("LLM_GLOBAL_COST_CAP_USD cannot be negative")
+        if self.ANTHROPIC_BASE_URL and self.ANTHROPIC_BASE_URL.rstrip("/") != "https://api.anthropic.com":
+            from urllib.parse import urlparse
+
+            u = urlparse(self.ANTHROPIC_BASE_URL)
+            local = u.hostname in ("localhost", "127.0.0.1", "::1")
+            if self.APP_ENV in ("staging", "production") or not local or u.scheme != "http":
+                raise ValueError("ANTHROPIC_BASE_URL must be https://api.anthropic.com, or a local mock "
+                                 "(http://127.0.0.1:<port>) outside staging/production")
         return self
 
     @model_validator(mode='after')

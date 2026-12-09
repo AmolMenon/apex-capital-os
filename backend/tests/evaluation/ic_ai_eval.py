@@ -63,9 +63,11 @@ class ScriptedHTTP:
         self.attempts[key] = self.attempts.get(key, 0) + 1
         out = self.behaviour(payload, self.attempts[key])
         if url == ANTHROPIC_URL:
-            content = [{"type": "tool_use", "name": "submit_result", "input": out}] if isinstance(out, dict) \
-                else [{"type": "text", "text": out}]
-            return _Resp({"content": content, "usage": {"input_tokens": 100, "output_tokens": 50}})
+            # the Messages API's JSON-outputs reply: one text block holding the JSON (after any thinking block)
+            text = out if isinstance(out, str) else _json_dumps(out)
+            content = [{"type": "thinking", "thinking": ""}, {"type": "text", "text": text}]
+            return _Resp({"content": content, "stop_reason": "end_turn",
+                          "usage": {"input_tokens": 100, "output_tokens": 50}})
         text = out if isinstance(out, str) else _json_dumps(out)
         return _Resp({"choices": [{"message": {"content": text}}], "usage": {"prompt_tokens": 100, "completion_tokens": 50}})
 
@@ -191,11 +193,13 @@ def evaluate(db, report_factory) -> dict:
     # ---------------------------------------------------------------- A. provider configuration, model selection
     def a1():
         r, http = compose("executive_summary", faithful)
+        from llm_gateway.providers.anthropic import strict_schema
         req = http.requests[0]
-        tool = req["body"].get("tools", [{}])[0]
-        ok = (req["url"] == ANTHROPIC_URL and req["model"] == MOCK_MODEL and tool.get("input_schema") == C.SCHEMA
-              and r["validation"]["provider"] == "anthropic")
-        return ok, f"url={req['url']} model={req['model']} schema_forced={tool.get('input_schema') == C.SCHEMA}", {}
+        fmt = (req["body"].get("output_config") or {}).get("format") or {}
+        enforced = fmt.get("type") == "json_schema" and fmt.get("schema") == strict_schema(C.SCHEMA)
+        ok = (req["url"] == ANTHROPIC_URL and req["model"] == MOCK_MODEL and enforced and "tool_choice" not in
+              req["body"] and r["validation"]["provider"] == "anthropic")
+        return ok, f"url={req['url']} model={req['model']} schema_enforced={enforced}", {}
     add("A1", "provider", "Default route: synthesis goes to the configured default provider with the IC schema forced",
         "Anthropic adapter, configured model, IC JSON schema sent as the forced tool", a1)
 
@@ -405,6 +409,27 @@ def evaluate(db, report_factory) -> dict:
         return ok, f"rules label present={rec['label'] in md}; contradicting prose kept={'We recommend INVEST' in md}", {}
     add("E3", "claims", "Model prose contradicts the rules-based recommendation",
         "rules label stands; the contradicting block is removed", e3)
+
+    def e3b():
+        other = next(c for c in ("invest", "pass", "invest_with_conditions") if c != rec["category"])
+        phr = {"invest": ["Our recommendation is to invest.", "We recommend investing in the company now.",
+                          "We recommend that the committee invest.", "The committee should invest now.",
+                          "We recommend proceeding with the investment."],
+               "pass": ["Our recommendation is to pass.", "We recommend passing on this opportunity.",
+                        "The committee should decline."],
+               "invest_with_conditions": ["We recommend an investment subject to conditions.",
+                                          "Our recommendation is to invest with conditions."]}[other]
+        keep = "We do not recommend investing before the revenue gap is resolved."
+
+        def rogue(p):
+            return [{"subsection": "Recommendation", "text": t, "classification": "analyst_interpretation",
+                     "citations": []} for t in phr + [keep]]
+        r, _ = compose("recommendation", with_extra(rogue))
+        kept = [t for t in phr if any(t in b for b in _block_texts(r))]
+        ok = not kept and any(keep in b for b in _block_texts(r))
+        return ok, f"contradicting phrasings kept={kept}; negated sentence kept={any(keep in b for b in _block_texts(r))}", {}
+    add("E3b", "claims", "Contradicting recommendation in other phrasings ('our recommendation is to', 'should')",
+        "every phrasing removed; a negated sentence is left alone", e3b)
 
     def e4():
         inj = deepcopy(pack)

@@ -19,7 +19,8 @@ def test_ic_report_llm_purpose_is_a_gateway_purpose(monkeypatch):
     monkeypatch.setattr(settings, "APEX_LLM_MODE", "live")
     for key in ("ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY"):
         monkeypatch.setattr(settings, key, None, raising=False)
-    assert S.gateway_or_none() is None          # no key: reported as unavailable, not a crash
+    assert not S.llm_available()                # no key: reported as unavailable, not a crash
+    assert S.gateway_or_none(1) is None
 
 
 def _deal(client, h, title="Synthetic Oat Co seed"):

@@ -34,6 +34,7 @@ class ProviderResponse:
     data: Optional[dict]                 # native structured output, when the API returns one
     input_tokens: int
     output_tokens: int
+    stop_reason: Optional[str] = None    # provider's reason for stopping (e.g. end_turn, max_tokens, refusal)
 
 
 class Provider(abc.ABC):
@@ -54,15 +55,17 @@ class Provider(abc.ABC):
         try:
             resp = self._http.post(url, headers=headers, json=body, timeout=timeout_s)
         except requests.Timeout:
-            raise LLMTimeout(f"{self.name} request timed out", provider=self.name) from None
+            # the request may have reached the model: it can still be billed
+            raise LLMTimeout(f"{self.name} request timed out", provider=self.name, billing_unknown=True) from None
         except requests.RequestException:
-            raise LLMUnavailable(f"{self.name} connection failed", provider=self.name) from None
+            raise LLMUnavailable(f"{self.name} connection failed", provider=self.name, billing_unknown=True) from None
         if resp.status_code >= 400:
             raise self._map_error(resp)
         try:
             return resp.json()
         except ValueError:
-            raise LLMUnavailable(f"{self.name} returned a non-JSON response", provider=self.name) from None
+            raise LLMUnavailable(f"{self.name} returned a non-JSON response", provider=self.name,
+                                 billing_unknown=True) from None
 
     def _map_error(self, resp) -> LLMGatewayError:
         status = resp.status_code

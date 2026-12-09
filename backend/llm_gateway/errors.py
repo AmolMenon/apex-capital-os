@@ -13,10 +13,15 @@ class LLMGatewayError(LLMProviderException):
     code = "LLM_PROVIDER_ERROR"
     retryable = False
 
-    def __init__(self, message: str = "", *, provider: str | None = None, retry_after: float | None = None):
+    def __init__(self, message: str = "", *, provider: str | None = None, retry_after: float | None = None,
+                 billing_unknown: bool = False):
         super().__init__(message or self.code)
         self.provider = provider
         self.retry_after = retry_after
+        # True when the provider may have processed (and billed) the request although no usable answer came back:
+        # a timeout, a dropped connection, or a 200 whose body could not be read. The budget then keeps the call's
+        # full reservation as a possible charge instead of releasing it. An HTTP error status is not billed.
+        self.billing_unknown = billing_unknown
 
 
 class LLMNotConfigured(LLMNotConfiguredError, LLMGatewayError):
@@ -52,6 +57,17 @@ class LLMUnavailable(LLMGatewayError):
 
 class LLMInvalidOutput(LLMGatewayError):
     code = "LLM_INVALID_OUTPUT"
+
+
+class LLMRefused(LLMGatewayError):
+    """The model declined the request (stop_reason refusal). Billed; not retried."""
+    code = "LLM_REFUSED"
+
+
+class LLMOutputTruncated(LLMGatewayError):
+    """The answer hit the output-token cap (stop_reason max_tokens) and is incomplete. Billed; not retried or
+    repaired, because the same cap would cut the next answer too."""
+    code = "LLM_OUTPUT_TRUNCATED"
 
 
 class LLMBudgetExceeded(LLMGatewayError):

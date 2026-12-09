@@ -110,7 +110,25 @@ def test_gateway_refuses_deal_data_to_external_provider_unless_authorised():
     assert LLMGateway({"anthropic": p}, live, carries_deal_data=False).generate(
         LLMRequest(system="s", prompt="2+3")).data == "ok"
     authorised = Settings(_env_file=None, APEX_LLM_MODE="live", APEX_EXTERNAL_LLM_DEAL_DATA_AUTHORISED=True)
-    assert LLMGateway({"anthropic": p}, authorised).generate(LLMRequest(system="s", prompt="x")).data == "ok"
+    # authorised deal data still needs a workspace budget and a usage ledger bound to the call (fail closed)
+    with pytest.raises(LLMNotConfigured, match="budget"):
+        LLMGateway({"anthropic": p}, authorised).generate(LLMRequest(system="s", prompt="x"))
+    rows, held = [], []
+
+    class Budget:
+        def reserve(self, tokens, cost):
+            held.append(tokens)
+            return len(held)
+
+        def settle(self, r, tokens, cost):
+            pass
+
+        def release(self, r):
+            pass
+
+    assert LLMGateway({"anthropic": p}, authorised).generate(
+        LLMRequest(system="s", prompt="x"), recorder=rows.append, budget=Budget()).data == "ok"
+    assert held and rows                                     # reserved before the call, and recorded
 
 
 def test_ic_report_llm_generation_refused_without_authorisation(client, team, monkeypatch):  # noqa: F811

@@ -13,7 +13,7 @@ pytestmark = pytest.mark.unit
 REPO = Path(__file__).resolve().parents[2]
 KEY = "sk-test-SECRET-KEY-VALUE"
 
-OK = {"anthropic": {"content": [{"type": "tool_use", "name": "submit_result", "input": {"sum": 5}}],
+OK = {"anthropic": {"content": [{"type": "text", "text": '{"sum": 5}'}], "stop_reason": "end_turn",
                     "usage": {"input_tokens": 20, "output_tokens": 4}},
       "openai": {"choices": [{"message": {"content": '{"sum": 5}'}}], "usage": {"prompt_tokens": 20, "completion_tokens": 4}},
       "gemini": {"candidates": [{"content": {"parts": [{"text": '{"sum": 5}'}]}}],
@@ -54,7 +54,7 @@ def test_failure_reports_only_the_error_code():
 
 
 def test_wrong_answer_fails_without_printing_it():
-    wrong = {"content": [{"type": "tool_use", "name": "submit_result", "input": {"sum": 4242}}],
+    wrong = {"content": [{"type": "text", "text": '{"sum": 4242}'}], "stop_reason": "end_turn",
              "usage": {"input_tokens": 1, "output_tokens": 1}}
     code, out = _run("anthropic", FakeHTTP(FakeHTTPResponse(200, wrong)), ANTHROPIC_API_KEY=KEY)
     assert code == 1 and "WRONG_ANSWER" in out and "4242" not in out
@@ -106,3 +106,11 @@ def test_smoke_never_triggers_in_ci():
     assert set(doc.get("on", doc.get(True))) == {"workflow_dispatch"}
     ci = (REPO / ".github" / "workflows" / "ci.yml").read_text()
     assert "llm_gateway.smoke" not in ci and "ANTHROPIC_API_KEY" not in ci
+
+
+def test_smoke_output_cap_leaves_room_for_thinking():
+    """Thinking tokens count as output on current Anthropic models: a 64-token cap made every smoke call end at
+    max_tokens (now a typed failure). The cap must leave room for reasoning yet keep one call cheap."""
+    from llm_gateway import smoke
+
+    assert 512 <= smoke.SMOKE_MAX_OUTPUT_TOKENS <= 2048

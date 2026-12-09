@@ -11,7 +11,8 @@ from typing import Callable, Optional
 from pydantic import BaseModel, ValidationError
 
 from llm_gateway import config as cfg
-from llm_gateway.errors import LLMGatewayError, LLMInvalidOutput, LLMNotConfigured
+from llm_gateway.errors import (LLMGatewayError, LLMInvalidOutput, LLMNotConfigured, LLMOutputTruncated,
+                                 LLMRefused)
 from llm_gateway.providers import PROVIDER_CLASSES, Provider, ProviderCall
 from llm_gateway.types import LLMCallRecord, LLMRequest, LLMResult, Usage
 from services.llm_provider import BaseLLMProvider
@@ -52,6 +53,15 @@ class LLMGateway:
                                    "(APEX_EXTERNAL_LLM_DEAL_DATA_AUTHORISED is off)", provider=route.provider)
         if provider is None or not provider.configured():
             raise LLMNotConfigured(f"provider {route.provider} is not configured", provider=route.provider)
+        if getattr(self._settings, "APEX_LLM_MODE", None) == "live" and self._carries_deal_data:
+            # Fail closed: a live call that carries deal data must be reserved against a workspace budget and
+            # written to the llm_calls ledger. A caller that has neither is a wiring bug, not a reason to spend.
+            if budget is None:
+                raise LLMNotConfigured("live model call refused: no workspace budget is bound to this call",
+                                       provider=route.provider)
+            if (recorder or self._recorder) is None:
+                raise LLMNotConfigured("live model call refused: no usage ledger is bound to this call",
+                                       provider=route.provider)
 
         schema = req.json_schema
         if req.output_model is not None:
@@ -90,14 +100,20 @@ class LLMGateway:
     def _call_with_retries(self, provider, route, call, req, usage, attempts, recorder, budget=None):
         for retry in range(route.max_retries + 1):
             attempts += 1
-            reservation = budget.reserve(*self._estimate(route, call)) if budget is not None else None
+            estimate = self._estimate(route, call)
+            reservation = budget.reserve(*estimate) if budget is not None else None
             t0 = time.monotonic()
             try:
                 resp = provider.call(call)
             except LLMGatewayError as exc:
+                possible = getattr(exc, "billing_unknown", False)
                 if reservation is not None:
-                    budget.release(reservation)
-                self._record(recorder, route, req, attempts, exc.code, Usage(), t0)
+                    if possible:   # may have been billed: keep the whole reservation as spent (upper bound)
+                        budget.settle(reservation, estimate[0], estimate[1])
+                    else:
+                        budget.release(reservation)
+                self._record(recorder, route, req, attempts, exc.code, Usage(), t0,
+                             cost_override=estimate[1] if possible else None)
                 logger.warning("llm call failed provider=%s model=%s purpose=%s attempt=%d code=%s",
                                route.provider, route.model, req.purpose, attempts, exc.code)
                 if not exc.retryable or retry == route.max_retries:
@@ -115,6 +131,13 @@ class LLMGateway:
                 budget.settle(reservation, resp.input_tokens + resp.output_tokens,
                               cfg.cost_usd(self._prices, route.provider, route.model,
                                            resp.input_tokens, resp.output_tokens))
+            stop = getattr(resp, "stop_reason", None)
+            if stop in ("refusal", "max_tokens"):
+                err = LLMRefused if stop == "refusal" else LLMOutputTruncated
+                self._record(recorder, route, req, attempts, err.code, call_usage, t0)
+                logger.warning("llm call stopped provider=%s model=%s purpose=%s attempt=%d stop=%s",
+                               route.provider, route.model, req.purpose, attempts, stop)
+                raise err(f"{route.provider} stopped with {stop}", provider=route.provider)
             self._record(recorder, route, req, attempts, "succeeded", call_usage, t0)
             logger.info("llm call ok provider=%s model=%s purpose=%s attempt=%d in=%d out=%d",
                         route.provider, route.model, req.purpose, attempts, resp.input_tokens, resp.output_tokens)
@@ -147,14 +170,16 @@ class LLMGateway:
                                                             usage.input_tokens, usage.output_tokens),
                          latency_ms=int((time.monotonic() - started) * 1000), attempts=attempts)
 
-    def _record(self, recorder, route, req, attempt, status, usage: Usage, t0) -> None:
+    def _record(self, recorder, route, req, attempt, status, usage: Usage, t0, cost_override=None) -> None:
+        """cost_override: for a failed call that may have been billed, the reserved upper bound is recorded as
+        its cost (a possible charge), so the ledger never under-states spend."""
         sink = recorder or self._recorder
         if sink is None:
             return
+        cost = cost_override if cost_override is not None else cfg.cost_usd(
+            self._prices, route.provider, route.model, usage.input_tokens, usage.output_tokens)
         sink(LLMCallRecord(provider=route.provider, model=route.model, purpose=req.purpose, attempt=attempt,
-                           status=status, usage=usage,
-                           cost_usd=cfg.cost_usd(self._prices, route.provider, route.model,
-                                                 usage.input_tokens, usage.output_tokens),
+                           status=status, usage=usage, cost_usd=cost,
                            latency_ms=int((time.monotonic() - t0) * 1000), metadata=dict(req.metadata)))
 
 
@@ -162,8 +187,57 @@ def build_gateway(settings=None, *, http=None, recorder: Optional[Recorder] = No
     """Gateway with every provider adapter, keyed by central configuration."""
     if settings is None:
         from core.config import settings as settings  # noqa: PLW0127
-    providers = {name: cls(cfg.api_key(name, settings), http=http) for name, cls in PROVIDER_CLASSES.items()}
+    providers = {}
+    for name, cls in PROVIDER_CLASSES.items():
+        if name == "anthropic":
+            providers[name] = cls(cfg.api_key(name, settings), http=http,
+                                  base_url=getattr(settings, "ANTHROPIC_BASE_URL", None),
+                                  effort=getattr(settings, "LLM_EFFORT", None))
+        else:
+            providers[name] = cls(cfg.api_key(name, settings), http=http)
     return LLMGateway(providers, settings, recorder=recorder, **kw)
+
+
+def workspace_recorder(session_factory, workspace_id: int, *, job_id: Optional[int] = None, clock=None) -> Recorder:
+    """A ledger sink writing one llm_calls row per provider call (no prompt, output or key), in its own session."""
+    from datetime import datetime, timezone
+
+    now = clock or (lambda: datetime.now(timezone.utc))
+
+    def record(rec: LLMCallRecord) -> None:
+        from db.models import LLMCall
+
+        db = session_factory()
+        try:
+            db.add(LLMCall(workspace_id=workspace_id, job_id=job_id, provider=rec.provider, model=rec.model,
+                           purpose=rec.purpose, attempt=rec.attempt, status=rec.status,
+                           input_tokens=rec.usage.input_tokens, output_tokens=rec.usage.output_tokens,
+                           cost_usd=rec.cost_usd, latency_ms=rec.latency_ms, created_at=now()))
+            db.commit()
+        finally:
+            db.close()
+
+    return record
+
+
+class BoundGateway:
+    """A gateway bound to one workspace: every call is reserved against the workspace budget before it is sent and
+    written to the llm_calls ledger. Callers outside the agent runtime (e.g. IC report sections) use this."""
+
+    def __init__(self, gateway: LLMGateway, *, budget, recorder: Recorder):
+        self._gateway, self._budget, self._recorder = gateway, budget, recorder
+
+    def generate(self, req: LLMRequest) -> LLMResult:
+        return self._gateway.generate(req, recorder=self._recorder, budget=self._budget)
+
+
+def bind_to_workspace(gateway: LLMGateway, session_factory, workspace_id: int, *, job_id: Optional[int] = None,
+                      clock=None) -> BoundGateway:
+    from agent_runtime.budget import WorkspaceBudgetGuard
+
+    kw = {"clock": clock} if clock else {}
+    return BoundGateway(gateway, budget=WorkspaceBudgetGuard(session_factory, workspace_id, **kw),
+                        recorder=workspace_recorder(session_factory, workspace_id, job_id=job_id, clock=clock))
 
 
 class GatewayLLMProvider(BaseLLMProvider):
@@ -180,25 +254,9 @@ class GatewayLLMProvider(BaseLLMProvider):
         """M9: every v1 call is reserved against the workspace's monthly budget before it is sent and recorded in
         the llm_calls ledger (job_id empty), exactly as v2 agent calls are."""
         from agent_runtime.budget import WorkspaceBudgetGuard
-        from datetime import datetime, timezone
 
-        now = clock or (lambda: datetime.now(timezone.utc))
         self._budget = WorkspaceBudgetGuard(session_factory, workspace_id)
-
-        def record(rec) -> None:
-            from db.models import LLMCall
-
-            db = session_factory()
-            try:
-                db.add(LLMCall(workspace_id=workspace_id, job_id=None, provider=rec.provider, model=rec.model,
-                               purpose=rec.purpose, attempt=rec.attempt, status=rec.status,
-                               input_tokens=rec.usage.input_tokens, output_tokens=rec.usage.output_tokens,
-                               cost_usd=rec.cost_usd, latency_ms=rec.latency_ms, created_at=now()))
-                db.commit()
-            finally:
-                db.close()
-
-        self._recorder = record
+        self._recorder = workspace_recorder(session_factory, workspace_id, clock=clock)
         return self
 
     def _generate(self, req: LLMRequest):

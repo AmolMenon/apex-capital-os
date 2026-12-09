@@ -31,19 +31,29 @@ def _uid() -> str:
     return str(uuid.uuid4())
 
 
-def gateway_or_none():
-    """The configured LLM gateway in live mode; None when no model can be called (the caller reports it)."""
+def llm_available() -> bool:
+    """True when model-written sections could be generated: live mode and a key for the synthesis route."""
     from core.config import settings
 
     if settings.APEX_LLM_MODE != "live":
-        return None
+        return False
     from llm_gateway import config as cfg
-    from llm_gateway.gateway import build_gateway
 
     route = cfg.resolve_route(C.LLM_PURPOSE, settings)
-    if not cfg.api_key(route.provider, settings):
+    return bool(cfg.api_key(route.provider, settings))
+
+
+def gateway_or_none(workspace_id: int, session_factory=None):
+    """The live LLM gateway bound to the report's workspace, so every section call is reserved against its budget
+    and written to the llm_calls ledger; None when no model can be called (the caller reports it)."""
+    if not llm_available():
         return None
-    return build_gateway(settings)
+    from core.config import settings
+    from llm_gateway.gateway import bind_to_workspace, build_gateway
+
+    if session_factory is None:
+        from db.database import SessionLocal as session_factory
+    return bind_to_workspace(build_gateway(settings), session_factory, workspace_id)
 
 
 def create(db, workspace_id: int, decision_id: int, user_id: Optional[int], generator: str) -> ICReport:

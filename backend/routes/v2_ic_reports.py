@@ -55,9 +55,10 @@ def _dispatch(db, user, r: ICReport, section_key: Optional[str] = None) -> None:
     runs inline so API tests are deterministic; the queued path is exercised by the agent tests."""
     if settings.APP_ENV == "test":
         if section_key is None:
-            S.run_all(db, r, S.gateway_or_none() if r.generator == "llm" else None, user.id)
+            S.run_all(db, r, S.gateway_or_none(r.workspace_id) if r.generator == "llm" else None, user.id)
         else:
-            S.generate_section(db, r, section_key, S.gateway_or_none() if r.generator == "llm" else None, user.id)
+            S.generate_section(db, r, section_key, S.gateway_or_none(r.workspace_id) if r.generator == "llm" else None,
+                               user.id)
             r.validation = S.summary(S.current_sections(db, r))
             r.status = "complete" if not r.validation["failed"] else "incomplete"
             db.commit()
@@ -100,10 +101,10 @@ def _external_llm_guard() -> None:
 
 @router.get("/ic-reports/llm-status")
 def llm_status(user=Depends(get_current_active_user)):
-    gw = S.gateway_or_none()
-    return {"llm_available": gw is not None, "mode": settings.APEX_LLM_MODE,
+    available = S.llm_available()
+    return {"llm_available": available, "mode": settings.APEX_LLM_MODE,
             "external_deal_data_authorised": bool(settings.APEX_EXTERNAL_LLM_DEAL_DATA_AUTHORISED),
-            "note": "evidence_only reports need no model" if gw is None else "LLM generation available"}
+            "note": "LLM generation available" if available else "evidence_only reports need no model"}
 
 
 class GenerateRequest(BaseModel):

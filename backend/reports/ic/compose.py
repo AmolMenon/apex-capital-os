@@ -259,18 +259,51 @@ def _close(n: Decimal, allowed: set[Decimal]) -> bool:
 # a management claim stays a management claim, whatever label the model gives it.
 _STRENGTH = {"verified_fact": 4, "analyst_calculation": 3, "third_party_claim": 2, "management_claim": 1,
              "analyst_interpretation": 0, "hypothesis": 0, "unavailable": 0, "assumption": 0}
+# A recommendation the prose asserts. The section validator removes a block whose stated recommendation differs
+# from the rule-based one: the model may explain the recommendation, never change it. Phrasings covered: "we
+# recommend X", "our recommendation is to X", "recommendation: X", "we recommend that the committee X",
+# "the committee should X", "proceed with the investment". A negated form ("we do not recommend investing",
+# "recommend against investing") asserts no category and is left alone.
+_REC_TERM = (r"(?P<term>invest(?:ing|ment)?\s+(?:subject\s+to|with|on)\s+(?:\w+\s+){0,2}conditions|conditional(?:ly)?\s+"
+             r"invest(?:ing|ment)?|further\s+diligence|invest(?:ing)?|pass(?:ing)?|declin(?:e|ing)|"
+             r"proceed(?:ing)?\s+with\s+(?:the|an|this)\s+investment)\b")
 _REC_STATED = re.compile(
-    r"\brecommend(?:s|ed|ation)?\b\W{0,3}(?:is\s+|to\s+|that\s+we\s+)?(?:an?\s+)?"
-    r"(invest\s+(?:subject\s+to|with)\s+conditions|further\s+diligence|invest|pass)\b", re.IGNORECASE)
+    r"\brecommend(?:s|ed|ing|ation)?\b(?P<gap>(?:[\s:,\-]+(?:that|is|to|be|would|will|we|our|an?|the|committee|ic|"
+    r"fund|firm|partners?|investors?|apex|should|now|at|this|stage|time|for|us){0,8})*?)[\s:,\-]+" + _REC_TERM,
+    re.IGNORECASE)
+_SHOULD_STATED = re.compile(r"\b(?:we|the\s+committee|the\s+ic|ic|the\s+fund|the\s+firm|investors?)\s+should\s+"
+                            r"(?:now\s+)?" + _REC_TERM, re.IGNORECASE)
+_NEGATED = re.compile(r"\b(?:not|never|against|n't)\b", re.IGNORECASE)
+
+
+def _rec_category(term: str) -> str:
+    w = re.sub(r"\s+", " ", term.lower())
+    if "condition" in w:
+        return "invest_with_conditions"
+    if "diligence" in w:
+        return "further_diligence"
+    if w.startswith(("pass", "declin")):
+        return "pass"
+    return "invest"
+
+
+def stated_recommendations(text: str) -> list[str]:
+    """Every recommendation category the prose asserts, in order (negated forms excluded)."""
+    out = []
+    for rx in (_REC_STATED, _SHOULD_STATED):
+        for m in rx.finditer(text or ""):
+            lead = (text or "")[max(0, m.start() - 24):m.start()]
+            span = m.group(0)[:m.start("term") - m.start()]
+            if _NEGATED.search(span) or re.search(r"\b(?:not|never|n't)\s*\w*\s*$", lead, re.IGNORECASE):
+                continue
+            out.append((m.start(), _rec_category(m.group("term"))))
+    return [c for _, c in sorted(out)]
 
 
 def _stated_recommendation(text: str) -> Optional[str]:
-    """The recommendation category a block's prose asserts, if any (e.g. 'we recommend INVEST')."""
-    m = _REC_STATED.search(text or "")
-    if not m:
-        return None
-    w = re.sub(r"\s+", " ", m.group(1).lower())
-    return "invest_with_conditions" if "conditions" in w else "further_diligence" if "diligence" in w else w
+    """The first recommendation category a block's prose asserts, if any (e.g. 'we recommend INVEST')."""
+    found = stated_recommendations(text)
+    return found[0] if found else None
 
 
 def _significant(nums: set[Decimal]) -> set[Decimal]:
@@ -395,8 +428,8 @@ def llm(key: str, pack: dict, rec: dict, gateway, *, model: Optional[str] = None
                     issues.append({"issue": "unsupported_number_block_removed", "numbers": stray,
                                    "text": text_[:200]})
                     continue
-        stated = _stated_recommendation(text_)
-        if stated and stated != rec.get("category"):
+        stated = next((x for x in stated_recommendations(text_) if x != rec.get("category")), None)
+        if stated:
             issues.append({"issue": "recommendation_contradicted_removed", "stated": stated,
                            "rules": rec.get("category"), "text": text_[:200]})
             continue

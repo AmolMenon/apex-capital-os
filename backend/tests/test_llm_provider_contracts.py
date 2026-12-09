@@ -15,8 +15,8 @@ KEY = "test-api-key-123"
 SCHEMA = {"type": "object", "properties": {"v": {"type": "integer"}}, "required": ["v"]}
 
 SUCCESS = {
-    "anthropic": {"content": [{"type": "tool_use", "name": "submit_result", "input": {"v": 1}}],
-                  "usage": {"input_tokens": 12, "output_tokens": 3}},
+    "anthropic": {"content": [{"type": "thinking", "thinking": ""}, {"type": "text", "text": '{"v": 1}'}],
+                  "stop_reason": "end_turn", "usage": {"input_tokens": 12, "output_tokens": 3}},
     "openai": {"choices": [{"message": {"content": '{"v": 1}'}}], "usage": {"prompt_tokens": 12, "completion_tokens": 3}},
     "gemini": {"candidates": [{"content": {"parts": [{"text": '{"v": 1}'}]}}],
                "usageMetadata": {"promptTokenCount": 12, "candidatesTokenCount": 3}},
@@ -41,13 +41,64 @@ def test_request_shape_and_credentials(name):
     assert "SYS" in body and "PROMPT" in body and ("model-x" in body or "model-x" in req["url"])
 
 
-def test_anthropic_forces_structured_tool():
+def test_anthropic_uses_json_outputs_without_forced_tools_or_sampling():
+    # Current Claude models (Opus 5.5, Sonnet 5.5, Fable 5.1/5.2) return HTTP 400 for a forced tool_choice and for
+    # any sampling parameter, so the adapter asks for structured output through output_config.format instead.
     http = FakeHTTP(FakeHTTPResponse(200, SUCCESS["anthropic"]))
-    AnthropicProvider(KEY, http=http).call(_call())
-    body = http.requests[0]["json"]
-    assert body["tool_choice"] == {"type": "tool", "name": "submit_result"}
-    assert body["tools"][0]["input_schema"] == SCHEMA
-    assert http.requests[0]["headers"]["anthropic-version"]
+    r = AnthropicProvider(KEY, http=http).call(_call())
+    req = http.requests[0]
+    body = req["json"]
+    assert req["url"] == "https://api.anthropic.com/v1/messages"
+    assert "tool_choice" not in body and "tools" not in body
+    assert not {"temperature", "top_p", "top_k"} & set(body)
+    assert "thinking" not in body                     # the model's default (adaptive) is used
+    assert body["output_config"]["format"] == {"type": "json_schema",
+                                               "schema": SCHEMA | {"additionalProperties": False}}
+    assert "effort" not in body["output_config"]      # only when LLM_EFFORT is configured
+    assert req["headers"]["anthropic-version"]
+    assert (r.text, r.data, r.stop_reason) == ('{"v": 1}', None, "end_turn")   # thinking block skipped
+
+
+def test_anthropic_effort_and_local_base_url():
+    http = FakeHTTP(FakeHTTPResponse(200, SUCCESS["anthropic"]))
+    AnthropicProvider(KEY, http=http, base_url="http://127.0.0.1:9999/", effort="medium").call(_call())
+    assert http.requests[0]["url"] == "http://127.0.0.1:9999/v1/messages"
+    assert http.requests[0]["json"]["output_config"]["effort"] == "medium"
+    with pytest.raises(ValueError):
+        AnthropicProvider(KEY, http=http, effort="extreme")
+
+
+def test_strict_schema_drops_unsupported_constraints_and_closes_objects():
+    from llm_gateway.providers.anthropic import strict_schema
+
+    schema = {"type": "object", "properties": {
+        "name": {"type": "string", "minLength": 1, "maxLength": 9, "pattern": "^a"},
+        "n": {"type": "integer", "minimum": 0, "maximum": 5},
+        "when": {"type": "string", "format": "date-time"}, "odd": {"type": "string", "format": "x-custom"},
+        "items": {"type": "array", "maxItems": 3, "items": {"$ref": "#/$defs/Item"}}},
+        "$defs": {"Item": {"type": "object", "properties": {"q": {"type": "string", "maxLength": 4}}}}}
+    out = strict_schema(schema)
+    assert out["additionalProperties"] is False and out["$defs"]["Item"]["additionalProperties"] is False
+    assert out["properties"]["name"] == {"type": "string"} and out["properties"]["n"] == {"type": "integer"}
+    assert out["properties"]["when"]["format"] == "date-time" and "format" not in out["properties"]["odd"]
+    assert "maxItems" not in out["properties"]["items"] and "maxLength" not in str(out)
+    assert schema["properties"]["name"]["maxLength"] == 9     # the caller's schema is not modified
+
+
+def test_strict_schema_refuses_recursive_definitions():
+    from llm_gateway.providers.anthropic import strict_schema
+
+    rec = {"type": "object", "properties": {"n": {"$ref": "#/$defs/Node"}},
+           "$defs": {"Node": {"type": "object", "properties": {"child": {"$ref": "#/$defs/Node"}}}}}
+    with pytest.raises(LLMInvalidRequest):
+        strict_schema(rec)
+
+
+@pytest.mark.parametrize("stop", ["refusal", "max_tokens"])
+def test_anthropic_reports_stop_reason(stop):
+    body = SUCCESS["anthropic"] | {"stop_reason": stop}
+    r = AnthropicProvider(KEY, http=FakeHTTP(FakeHTTPResponse(200, body))).call(_call())
+    assert r.stop_reason == stop
 
 
 def test_openai_uses_json_schema_response_format():
@@ -68,7 +119,7 @@ def test_gemini_requests_json_and_states_schema():
 def test_success_parsing_and_usage(name):
     r = CLASSES[name](KEY, http=FakeHTTP(FakeHTTPResponse(200, SUCCESS[name]))).call(_call())
     assert (r.input_tokens, r.output_tokens) == (12, 3)
-    assert r.data == {"v": 1} if name == "anthropic" else r.text == '{"v": 1}'
+    assert r.text == '{"v": 1}'
 
 
 @pytest.mark.parametrize("name", CLASSES)

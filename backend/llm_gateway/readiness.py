@@ -18,7 +18,7 @@ from dataclasses import asdict, dataclass
 from llm_gateway.config import PROVIDERS, api_key, price_table, resolve_route
 
 PURPOSES = ("extraction", "reasoning", "synthesis", "grader", "agent")
-MAX_TIMEOUT_S = 120.0
+MAX_TIMEOUT_S = 300.0   # non-streaming calls with thinking and a large output cap can take minutes
 MAX_RETRIES = 3
 MAX_OUTPUT_TOKENS = 16384
 
@@ -72,6 +72,14 @@ def check(settings) -> dict:
         f"{'on' if settings.APEX_EXTERNAL_LLM_DEAL_DATA_AUTHORISED else 'off'} (off: only fixed, synthetic, "
         "non-deal prompts may leave the machine; a live evaluation on synthetic deals also needs it on, with approval)",
         info=True)
+    cap = getattr(settings, "LLM_GLOBAL_COST_CAP_USD", None)
+    add("global cost cap", True, f"LLM_GLOBAL_COST_CAP_USD={cap} (a hard ceiling across every workspace, enforced "
+        "at reservation)" if cap is not None else "LLM_GLOBAL_COST_CAP_USD not set (only workspace budgets apply)",
+        info=True)
+    base = getattr(settings, "ANTHROPIC_BASE_URL", None)
+    add("anthropic endpoint", True, "official API" if not base or base.rstrip("/") == "https://api.anthropic.com"
+        else f"LOCAL MOCK at {base} (no external call)", info=True)
+    add("effort", True, f"LLM_EFFORT={getattr(settings, 'LLM_EFFORT', None) or 'model default'}", info=True)
     configured = [p for p in PROVIDERS if api_key(p, settings)]
     add("providers with keys", True, ", ".join(configured) or "none", info=True)
     failed = [c for c in out if c.status == "FAIL"]

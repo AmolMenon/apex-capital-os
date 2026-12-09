@@ -23,6 +23,9 @@ SYSTEM = "You are a calculator used for an automated connectivity check."
 PROMPT = "Compute 2 + 3. Respond with the result as the integer field `sum`."  # synthetic, no customer data
 
 
+SMOKE_MAX_OUTPUT_TOKENS = 1024
+
+
 class SmokeAnswer(BaseModel):
     sum: int
 
@@ -41,8 +44,10 @@ def run(provider_arg: str, settings, http=None, out=print) -> int:
         if name not in configured:
             out(f"provider={name} outcome=SKIPPED_NOT_CONFIGURED")
             continue
+        # thinking models count their reasoning as output, so a tiny cap ends every call at max_tokens;
+        # 1,024 tokens bounds the cost of one smoke call to a few cents at current prices
         overrides = settings.model_copy(update={"LLM_DEFAULT_PROVIDER": name, "LLM_MAX_RETRIES": 1,
-                                                "LLM_MAX_OUTPUT_TOKENS": 64})
+                                                "LLM_MAX_OUTPUT_TOKENS": SMOKE_MAX_OUTPUT_TOKENS})
         gateway = build_gateway(overrides, http=http, carries_deal_data=False)   # fixed prompt, no deal data
         try:
             r = gateway.generate(LLMRequest(system=SYSTEM, prompt=PROMPT, output_model=SmokeAnswer))
